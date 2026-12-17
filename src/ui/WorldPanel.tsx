@@ -144,7 +144,7 @@ function Research({ state: s, act }: Props) {
 }
 
 /**
- * Every place scouts came upon, newest first: name, sentence, day and finder, and a way there
+ * Every place you or the scouts came upon, newest first: name, sentence, day and finder, and a way there
  * (REWORK R3). Places found before the journal was kept follow, without a day.
  */
 function Journal({ state: s, show }: Props) {
@@ -154,7 +154,9 @@ function Journal({ state: s, show }: Props) {
     .map((t) => ({ x: t.x, y: t.y, day: 0, by: '' }));
   const list = [...[...s.journal].reverse(), ...older];
   if (!list.length)
-    return <p>Nothing yet. Send a scout into the mist, and what they find is written here.</p>;
+    return (
+      <p>Nothing yet. Walk out or send a scout into the mist, and what is found is written here.</p>
+    );
   return (
     <ul class="journal">
       {list.map((e) => {
@@ -164,7 +166,9 @@ function Journal({ state: s, show }: Props) {
             <strong>{placeName(s, kind, e.x, e.y)}</strong>
             <span>{placeLine(s, kind, e.x, e.y)}</span>
             <span class="note">
-              {e.by ? `Found by ${e.by} on day ${e.day}.` : 'Found before the journal was kept.'}
+              {e.by
+                ? `Found by ${e.by === 'You' ? 'you' : e.by} on day ${e.day}.`
+                : 'Found before the journal was kept.'}
             </span>
             <button class="secondary" onClick={() => show(e)}>
               Show

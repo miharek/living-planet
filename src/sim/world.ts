@@ -1,6 +1,6 @@
-import { START } from '../balance';
+import { START, VIEW } from '../balance';
 import { hash2 } from './hash';
-import { planetTerrain, startRegion, wrapX } from './planet';
+import { planetTerrain, startRegion, W, wrapX } from './planet';
 
 /** What a cell is. Ice lies at the poles and cannot be crossed (docs/PLANET.md section 4). */
 export type Terrain = 'water' | 'sand' | 'grass' | 'forest' | 'rock' | 'ice';
@@ -135,13 +135,26 @@ export function findStart(seed: number): { x: number; y: number } {
   throw new Error(`No start tile within ${SEARCH_LIMIT} tiles for seed ${seed}`);
 }
 
-/** The set of revealed tiles, rebuilt from the reveal operations. Keys come from `key`. */
+/**
+ * The set of revealed tiles, rebuilt from the reveal operations. Keys come from `key`. Walking
+ * makes the list long, so the set is kept for each list: do not change what it returns.
+ * Near the far side of the planet, where game cells wrap from east to west, a tile is also
+ * known by its twin a world away, so the land drawn there is explored on both sides.
+ */
 export function revealed(state: Pick<Land, 'reveals'>): Set<string> {
+  const kept = made.get(state.reveals);
+  if (kept && kept.n === state.reveals.length) return kept.tiles;
   const tiles = new Set<string>();
+  const edge = W / 2 - 2 * VIEW.radius;
   for (const [x, y, r] of state.reveals)
-    for (const [tx, ty] of disc(x, y, r)) tiles.add(key(tx, ty));
+    for (const [tx, ty] of disc(x, y, r)) {
+      tiles.add(key(tx, ty));
+      if (Math.abs(tx) > edge) tiles.add(key(tx - Math.sign(tx) * W, ty));
+    }
+  made.set(state.reveals, { n: state.reveals.length, tiles });
   return tiles;
 }
+const made = new WeakMap<readonly Reveal[], { n: number; tiles: Set<string> }>();
 
 /** Unrevealed tiles with a revealed neighbour in one of the four main directions. */
 export function frontier(state: Land, land = revealed(state)): [number, number][] {

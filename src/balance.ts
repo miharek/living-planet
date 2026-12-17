@@ -85,6 +85,10 @@ export const WALK = {
   speed: 2.2,
   /** The longest a single walk action may last, in seconds. */
   longest: 1,
+  /** Land within this many cells of where the explorer walks becomes explored (P1b). */
+  sees: 6,
+  /** A new stretch is explored once the explored land reaches less than this past them. */
+  revealGap: 3,
 };
 
 /** What a new world reveals and guarantees in sight of its start tile (SPEC section 8). */

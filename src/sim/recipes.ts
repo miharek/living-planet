@@ -205,7 +205,7 @@ const benchNear = (state: State) =>
 
 /** The land a building may be set on: what is explored, and what the explorer stands beside. */
 function landNear(state: State): Set<string> {
-  const land = revealed(state);
+  const land = new Set(revealed(state));
   const [mx, my] = [Math.round(state.me.x), Math.round(state.me.y)];
   for (const [x, y] of disc(mx, my, Math.ceil(VIEW.reach))) land.add(key(x, y));
   return land;

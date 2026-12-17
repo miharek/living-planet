@@ -23,6 +23,9 @@ Step P1a put the town on a planet the character walks (`docs/PLANET.md` sections
 sections 3 onwards still hold around home; where they speak of the island, the mist or the
 fixed view, read the planet, the hazed land not yet explored, and the follow camera.
 
+Step P1b made the town work wherever the explorer walks (section 14): land the explorer
+walks to is explored, so building, plans, clearing and finds work there as around home.
+
 ## 2. Hard rules
 
 These apply to every version (`docs/PLANET.md` section 3).
@@ -638,6 +641,18 @@ A gentle survival layer. Hard rule 4 still holds: nothing is ever lost.
   trees in autumn, snow in winter.
 
 ## 14. Exploring
+
+On foot (P1b):
+
+- The explorer explores as they walk. When no reveal reaches 3 cells past where they
+  stand (`WALK.revealGap`), the walk adds a reveal of 6 cells around them (`WALK.sees`).
+  Everything that reads explored land (building, plans, clearing, finds, a building's
+  surroundings) works there as it does around home. The save format does not change.
+- A place first seen on foot goes into the journal as found by "You", on that day, with a
+  toast: "You found the Heron Stones in the forest."
+- Half a world from home, where game cells wrap from east to west, an explored cell also
+  counts under its twin a world away, so the land there shows no seam.
+- Scouts stay, as a way to see further without walking.
 
 Scouts (REWORK R3):
 

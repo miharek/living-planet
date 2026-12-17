@@ -390,3 +390,39 @@ Tests that prove it:
   reads "Chop for wood"; holding E gathers once; with full stores the button says the storage
   is full and a hut beside brings Look closer; on a 390 px phone a tapped tile sheet lies
   wholly on screen with its Close button in view.
+
+## P1b, the town on the planet: the plan, 17 December 2026
+
+What stopped the town working out on the planet: land counted as explored only where a scout
+had been, and a new world reveals three cells. A player who walked out could gather there but
+not build, plan, clear or search a find: the sheet said "Unknown land" and offered a scout.
+
+1. Walking explores. When the explorer stands where no reveal reaches at least `WALK.revealGap`
+   cells past them, the walk action adds a reveal of `WALK.sees` cells around where they stand.
+   Reveals are already in the save, so the save format does not change. Building, plans,
+   clearing, finds, the stores' reach, seasons and research all read the same explored land,
+   so all of them work wherever the explorer has been. Scouts stay, as a way to see further.
+2. A place first seen on foot goes into the journal as found by you, on that day, with a toast
+   ("You found the Heron Stones in the forest."), as a scout's finds do.
+3. The explored set is rebuilt from the reveals once per list of reveals, not on every call,
+   as walking makes the list long. Near the far side of the planet from home, where east and
+   west meet in game cells, each explored cell is also known by its twin a world away, so the
+   land is not hazed on one side of that line.
+
+Tests that prove it:
+
+- Sim: walking east around the whole world (8192 cells, by walk actions of the longest
+  stride) arrives home, and explores land along the way: a cell beside the path half a world
+  away can take a hut.
+- Sim: before walking, a hut 12 cells east cannot be planned ("Explore this land first"); after
+  walking there it can, and a find reached on foot can be searched and is in the journal as
+  found by you. Walking over land a scout saw adds nothing to the journal.
+- Sim: a scripted new player, by actions only, walks to the trees, gathers by hand, builds a
+  hut and a woodcutter, and within five minutes of game time a helper works the woodcutter
+  and wood comes in.
+- E2E: at the place where east and west meet, a screenshot across that line shows no seam:
+  the colour change between the pixel columns on either side of it is no larger than between
+  neighbouring columns elsewhere.
+- E2E: the explorer walks out past the start's land, taps a cell there, and the sheet offers
+  to build instead of "Unknown land"; a hut built there brings a helper.
+- E2E: the drawing budget holds (the existing test).

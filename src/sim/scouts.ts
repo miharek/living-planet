@@ -134,7 +134,7 @@ function walk(state: State): State {
     for (let i = t.walked!; i < reached; i++) {
       const [x, y] = path[i]!;
       const sees = t.sees! + (sightAt(state, x, y) === 'lookout' ? SCOUT.lookout : 0);
-      land ??= revealed({ ...state, reveals });
+      land ??= new Set(revealed({ ...state, reveals }));
       const fresh = disc(x, y, sees).filter(([cx, cy]) => !land!.has(key(cx, cy)));
       if (!fresh.length) continue;
       reveals.push([x, y, sees]);

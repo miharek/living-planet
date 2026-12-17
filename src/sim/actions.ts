@@ -15,11 +15,12 @@ import {
 import { deliver, planAt } from './plans';
 import { addCapped, caps } from './economy';
 import { callOff, cannotSend, scout, send, tripTo } from './scouts';
-import { findAt, findGifts, findHere } from './finds';
+import { findAt, findGifts, findHere, placeAt } from './finds';
 import { settle } from './progress';
 import { cannotGather, gather } from './gather';
 import { RESOURCES, type Placed, type Resource, type State } from './state';
-import { AROUND, key, revealed, terrain } from './world';
+import { AROUND, disc, key, revealed, terrain, type Reveal } from './world';
+import { clock } from './time';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type RecipeId } from './recipes';
 import { cannotEat, eat, worn } from './night';
@@ -305,8 +306,31 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
     ok: true,
     state: {
       ...state,
+      ...seeOnFoot(state, place.x, place.y),
       me: { ...place, facing: Math.atan2(ux, uy) },
       mapped: seen.length ? [...state.mapped, ...seen] : state.mapped,
     },
+  };
+}
+
+/**
+ * Land the explorer walks to becomes explored, as a scout's does (P1b): where no reveal reaches
+ * `WALK.revealGap` cells past them, a reveal of `WALK.sees` cells, and the places it shows
+ * first go into the journal as found by you.
+ */
+function seeOnFoot(state: State, x: number, y: number): Pick<State, 'reveals' | 'journal'> {
+  const [cx, cy] = [Math.round(x), Math.round(y)];
+  const far = ([rx, ry]: Reveal) => Math.hypot(nearX(rx - cx), ry - cy);
+  if (state.reveals.some((r) => far(r) + WALK.revealGap <= r[2])) return state;
+  const near = state.reveals.filter((r) => far(r) <= r[2] + WALK.sees + 1);
+  const seen = (tx: number, ty: number) =>
+    near.some(([rx, ry, r]) => nearX(tx - rx) ** 2 + (ty - ry) ** 2 <= r * r + r);
+  const day = clock(state).day;
+  const places = disc(cx, cy, WALK.sees)
+    .filter(([tx, ty]) => !seen(tx, ty) && placeAt(state, tx, ty))
+    .map(([tx, ty]) => ({ x: tx, y: ty, day, by: 'You' }));
+  return {
+    reveals: [...state.reveals, [cx, cy, WALK.sees]],
+    journal: places.length ? [...state.journal, ...places] : state.journal,
   };
 }

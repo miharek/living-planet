@@ -76,6 +76,9 @@ is the one this game was copied from, and it shrinks to a home base as that land
   stores and producers, growing from empty to full. The ledger in the world panel has the
   amounts, caps, rates, helpers and plans. With nothing selected, the only number on screen
   is the day. Production runs on a real clock: one day lasts 8 minutes.
+- Walking explores: land within a few cells of where you walk lifts out of the haze, and you
+  can build, plan, clear and search finds there as at home. A place you come upon is in the
+  journal as found by you. Walk east around the whole world and you arrive home.
 - Tap the mist at the edge to send a scout. They walk out from the nearest explorer camp
   and back, and the mist rolls back around them. Each scout takes up to three trips in turn,
   and trips wait for supplies like plans. Water stops them until a harbour stands.

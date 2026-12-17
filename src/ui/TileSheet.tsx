@@ -117,7 +117,8 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
       body = (
         <>
           <p class="status">
-            Mist. {home ? `${personAt(s.seed, ...home)} can walk out and see what lies here.` : ''}
+            Mist. Walk here to see it and build on it
+            {home ? `, or ${personAt(s.seed, ...home)} can go and look.` : '.'}
           </p>
           <button
             class="primary"
