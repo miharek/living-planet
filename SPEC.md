@@ -490,6 +490,10 @@ section 6):
 | Cottage | helpers raise their huts to cottages | a carved lintel | workbench | start |
 | House | helpers raise their cottages to houses | a pane of glass, an iron hinge | workbench | found |
 | Logging camp | helpers raise their woodcutters | a saw blade | workbench | start |
+| Road | building, laid flat: vehicles 1.5x on it | 2 stone | by hand | start |
+| Garage | building | 40 wood, 20 stone, 8 metal | by hand | start |
+| Car | ridden: 4x walking on land | 10 wood, 20 metal, an engine, a steering wheel | garage | start |
+| Van | ridden: 3x walking, carries 120 | 30 wood, 25 metal, a gearbox, a cargo bed | garage | found |
 
 - The explorer carries a pack of tools and parts (`state.pack`) and knows the
   recipes found (`state.recipes`). Materials stay in the stores.
@@ -522,6 +526,26 @@ section 6):
   its wheels turning with the ground, in the animals' mesh so it costs no draw
   call. A rider woken at home after a worn-out night comes home on it. A test
   rides to a level 2 part on seeds 1 to 3 in a third of the time on foot.
+- Car, van, roads and deliveries (P3b). The car and the van are level 2 recipes
+  made at a garage with metal from the furnace; ridden like the bike, at
+  `VEHICLES.car.pace` (4) and `VEHICLES.van.pace` (3) times walking, rock
+  stopping both. A road is a crafted building on grass or sand, laid from the
+  book or with Lay road, which shows while on a vehicle and lays it on the cell
+  underfoot; only the player lays roads. On a road every vehicle goes
+  `ROADS.pace` (1.5) times faster. Roads are drawn into the ground's colour,
+  joined to the roads beside them, at no draw call. Taking one up gives back half
+  of its recipe (every crafted building's refund is half its recipe, however many
+  stand).
+- A plan farther than `DELIVERY.far` (30) cells from home and every store
+  building is far: the stores do not fill it, and its sheet says it fills by van.
+  With the van ridden or within reach near the stores, Load the van takes what
+  the far plans still need, in plan order, up to `VEHICLES.van.carries` (120),
+  into `state.cargo`. Beside a far plan, Unload gives it what it needs; the rest
+  stays in the van, and at the stores with nothing to load Unload puts it back.
+  Once a van is made, a far plan with a road from within `DELIVERY.near` (3)
+  cells of the stores to within `DELIVERY.near` of it, each road cell within
+  `DELIVERY.step` (1.5) of the next, fills from the stores like a near plan: the
+  van is sent along the road. Nothing in the van is lost.
 - `{ type: 'craft', recipe, x?, y? }` makes a tool, using up its parts, or sets
   a crafted building down on open ground within reach. A workbench is "close by"
   within 2.5 cells. The build menu never offers a crafted building and `build`
@@ -1088,7 +1112,9 @@ Performance of the scene:
   helpers' works, the improvements made, and buildings left as they are (`asIs`),
   and gives any thing now placed at a find already searched; version 9 adds the
   vehicles and where each stands (`vehicles`) and the one ridden (`riding`), a
-  bike made before standing where the explorer stands.
+  bike made before standing where the explorer stands; version 10 adds the van's
+  load (`cargo`), empty, and gives the car's and van's things now placed at a
+  find already searched.
 - Autosave every 5 seconds when something changed, and when the page is hidden.
 - Each version change adds a migration function and a test with a sample save
   of the old version. Old saves must always load.

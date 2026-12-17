@@ -29,7 +29,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NIGHT, SCOUT, SIGHTS } from '../balance';
+import { NIGHT, SCOUT, SIGHTS, type VehicleId } from '../balance';
 import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
 import { cellsOf, quarterOf, roomAt, roomOf, rooms, walled, type Room } from '../sim/rooms';
@@ -64,6 +64,8 @@ import { buildTerrain, type TerrainCache } from './terrain';
 /** A raised landmark grows a little taller each level; an upgraded building grows more. */
 const tall = (b: Placed) =>
   1 + (BUILDINGS[b.type].unique ? 0.12 : 0.3) * Math.min((b.level ?? 1) - 1, 5);
+/** A kind standing this many times or fewer is drawn in the merged mesh, not instanced. */
+const FEW = 4;
 const wide = (b: Placed) => (BUILDINGS[b.type].unique ? 1 : 1 + 0.08 * ((b.level ?? 1) - 1));
 
 /** A night light's pool on the ground is this many cells across, before warmth widens it. */
@@ -256,8 +258,11 @@ export interface WorldView {
   ): void;
   /** Where the character stands and faces; the drawing glides there. */
   setMe(me: { x: number; y: number; facing: number }): void;
-  /** Where the bike stands, or null if there is none, and whether the character rides it. */
-  setBike(at: { x: number; y: number } | null, riding: boolean): void;
+  /** Where each vehicle stands, and the one the character rides, or null (P3a, P3b). */
+  setVehicles(
+    at: Partial<Record<VehicleId, { x: number; y: number }>>,
+    riding: VehicleId | null,
+  ): void;
   /** Which way the player is asking the character to walk, in game cells, at most 1 long. */
   intent(): { dx: number; dy: number };
   /** Where the map's explored chunks are, for the globe, and where home is on the planet. */
@@ -804,6 +809,8 @@ export function createScene(
     bit: models.drillBit,
     bike: models.bikeFrame,
     wheel: models.bikeWheel,
+    car: models.car,
+    van: models.van,
   };
   const shapes = Object.fromEntries(
     Object.entries(kinds).map(([kind, model]) => {
@@ -814,7 +821,7 @@ export function createScene(
   ) as Record<keyof typeof kinds, Record<'pos' | 'normal' | 'color', Float32Array>>;
   // Room for every animal, every person and their load, and the crops of 60 farms.
   const herdRoom =
-    (LIFE.animals + 2 * LIFE.most + 60 + DRILLS_DRAWN + 3) *
+    (LIFE.animals + 2 * LIFE.most + 60 + DRILLS_DRAWN + 5) *
     Math.max(...Object.values(shapes).map((s) => s.pos.length));
   const herd = new Mesh(
     new BufferGeometry()
@@ -897,7 +904,7 @@ export function createScene(
         z: b.y,
         facing: time.value * 2.4 + n,
       })),
-      ...bikeShapes(),
+      ...vehicleShapes(),
     ];
     const [pos, normal, color] = (['position', 'normal', 'color'] as const).map(
       (name) => herd.geometry.getAttribute(name) as BufferAttribute,
@@ -1072,34 +1079,46 @@ export function createScene(
   poseLimbs(0);
   let stride = 0;
   scene.add(character);
-  // The bike (P3a), drawn with the animals so it costs no draw of its own: under the
-  // character while ridden, its wheels turning with the ground, or standing where it was left.
-  const bike = {
-    at: null as { x: number; y: number } | null,
-    riding: false,
+  // Vehicles (P3a, P3b), drawn with the animals so they cost no draw of their own: under the
+  // character while ridden, the bike's wheels turning with the ground, or standing where left.
+  const wheels = {
+    at: {} as Partial<Record<VehicleId, { x: number; y: number }>>,
+    facing: {} as Partial<Record<VehicleId, number>>,
+    riding: null as VehicleId | null,
     turn: 0,
-    facing: 0,
   };
   /** The saddle lifts the rider this much. */
   const SADDLE = 0.03;
-  /** The bike's frame and its two wheels as the animals' mesh draws them, or none. */
-  function bikeShapes() {
-    const at = bike.riding ? { x: meDrawn.x, y: meDrawn.y } : bike.at;
-    if (!at || !land) return [];
-    const facing = bike.riding ? meDrawn.facing : bike.facing;
-    const y = groundAt(at.x, at.y);
-    const { radius, axle } = models.BIKE;
-    return [
-      { kind: 'bike' as const, x: at.x, y, z: at.y, facing },
-      ...[-1, 1].map((side) => ({
-        kind: 'wheel' as const,
-        x: at.x + side * axle * Math.sin(facing),
-        y: y + radius,
-        z: at.y + side * axle * Math.cos(facing),
-        facing,
-        spin: bike.turn + side,
-      })),
-    ];
+  /** Each vehicle's shapes as the animals' mesh draws them: the bike a frame and two wheels. */
+  type Shape = {
+    kind: 'bike' | 'wheel' | 'car' | 'van';
+    x: number;
+    y: number;
+    z: number;
+    facing: number;
+    spin?: number;
+  };
+  function vehicleShapes(): Shape[] {
+    if (!land) return [];
+    return (Object.keys(wheels.at) as VehicleId[]).flatMap((id): Shape[] => {
+      const ridden = wheels.riding === id;
+      const at = ridden ? { x: meDrawn.x, y: meDrawn.y } : wheels.at[id]!;
+      const facing = ridden ? meDrawn.facing : (wheels.facing[id] ?? 0);
+      const y = groundAt(at.x, at.y);
+      if (id !== 'bike') return [{ kind: id, x: at.x, y, z: at.y, facing }];
+      const { radius, axle } = models.BIKE;
+      return [
+        { kind: 'bike' as const, x: at.x, y, z: at.y, facing },
+        ...[-1, 1].map((side) => ({
+          kind: 'wheel' as const,
+          x: at.x + side * axle * Math.sin(facing),
+          y: y + radius,
+          z: at.y + side * axle * Math.cos(facing),
+          facing,
+          spin: wheels.turn + side,
+        })),
+      ];
+    });
   }
 
   function placeSun() {
@@ -1145,13 +1164,16 @@ export function createScene(
     // On the bike the legs pedal, the arms hold the bars and the wheels turn with the ground.
     const walking = moving && !reduced();
     stride = walking ? stride + dt * 11 : stride * (1 - k);
-    const swing = walking ? Math.sin(stride) * (bike.riding ? 0.45 : 0.7) : 0;
+    const cycling = wheels.riding === 'bike';
+    const swing = walking ? Math.sin(stride) * (cycling ? 0.45 : 0.7) : 0;
     poseLimbs(swing);
-    const bob = walking && !bike.riding ? Math.abs(Math.cos(stride)) * 0.008 : 0;
-    character.position.set(meDrawn.x, h + bob + (bike.riding ? SADDLE : 0), meDrawn.y);
+    const bob = walking && !wheels.riding ? Math.abs(Math.cos(stride)) * 0.008 : 0;
+    character.position.set(meDrawn.x, h + bob + (cycling ? SADDLE : 0), meDrawn.y);
+    // In a car or a van the explorer sits inside, out of sight.
+    character.visible = !wheels.riding || cycling;
     character.rotation.set(0, meDrawn.facing, 0);
-    if (bike.riding && moving) {
-      if (walking) bike.turn += (Math.hypot(dx, dy) * k) / models.BIKE.radius;
+    if (wheels.riding && moving) {
+      if (walking) wheels.turn += (Math.hypot(dx, dy) * k) / models.BIKE.radius;
       if (!flowing()) placeLife();
     }
     view.follow(meDrawn.x, h, meDrawn.y);
@@ -1186,6 +1208,7 @@ export function createScene(
       pads,
       season: seasonNow,
       worn: wornNow,
+      roads: new Set(placed.filter((b) => BUILDINGS[b.type].laid).map((b) => key(b.x, b.y))),
       known: knownNow,
     });
     const meshes = buildTerrain(land, seasonNow, terrainCache);
@@ -1366,7 +1389,12 @@ export function createScene(
     pools.instanceMatrix.needsUpdate = true;
     const byType = new Map<Placed['type'], Placed[]>();
     for (const b of placed)
-      if (!walled(b.type)) byType.set(b.type, [...(byType.get(b.type) ?? []), b]);
+      // Roads are drawn into the ground (P3b).
+      if (!BUILDINGS[b.type].laid) byType.set(b.type, [...(byType.get(b.type) ?? []), b]);
+    // Rooms, and kinds that stand only a few times, go in one merged mesh below (P3b: a garage
+    // or a workshop must not cost draws of its own).
+    const merged = (b: Placed) => walled(b.type) || (byType.get(b.type)?.length ?? 0) <= FEW;
+    for (const type of [...byType.keys()]) if (merged(byType.get(type)![0]!)) byType.delete(type);
     buildingMeshes = [...byType].map(([type, list]) => {
       let geometry = buildingGeometry.get(type);
       if (!geometry) buildingGeometry.set(type, (geometry = models.buildingModels[type]()));
@@ -1387,14 +1415,18 @@ export function createScene(
     // however many kinds stand. Each is drawn closed, or open for the one the explorer stands
     // in, its roof off and walls cut low so the inside shows (step 5, rooms).
     const roomParts = placed.flatMap((b, i) => {
-      if (!walled(b.type)) return [];
-      const kind = [b.type, b.wide ? 'wide' : '', i === insideNow ? 'open' : ''].join(' ');
+      if (BUILDINGS[b.type].laid || !merged(b)) return [];
+      const kind = walled(b.type)
+        ? [b.type, b.wide ? 'wide' : '', i === insideNow ? 'open' : ''].join(' ')
+        : b.type;
       let geometry = buildingGeometry.get(kind);
       if (!geometry) buildingGeometry.set(kind, (geometry = modelOf(kind)));
       const at = centre(b);
       dummy.position.set(at.x, baseOf(b), at.y);
       dummy.rotation.set(0, turnOf(b), 0);
+      if (!walled(b.type)) dummy.scale.set(wide(b), tall(b), wide(b));
       dummy.updateMatrix();
+      dummy.scale.set(1, 1, 1);
       return [geometry.clone().applyMatrix4(dummy.matrix)];
     });
     if (roomParts.length) {
@@ -1516,10 +1548,13 @@ export function createScene(
       }
       schedule();
     },
-    setBike(at, riding) {
-      bike.at = at;
-      bike.riding = riding && at !== null;
-      bike.facing = meTarget.facing;
+    setVehicles(at, riding) {
+      // One left behind keeps the way it faced when it was got off.
+      for (const id of Object.keys(at) as VehicleId[])
+        if (id === wheels.riding || wheels.facing[id] === undefined)
+          wheels.facing[id] = meTarget.facing;
+      wheels.at = at;
+      wheels.riding = riding;
       placeLife();
       requestRender();
     },

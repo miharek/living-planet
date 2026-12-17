@@ -176,6 +176,11 @@ export const RECIPE_NUMBERS = {
   cottage: {},
   house: {},
   'logging-camp': {},
+  // P3b: roads, a stone a cell or two; the garage and its vehicles need metal from the furnace.
+  road: { stone: 2 },
+  garage: { wood: 40, stone: 20, metal: 8 },
+  car: { wood: 10, metal: 20 },
+  van: { wood: 30, metal: 25 },
 };
 
 /**
@@ -205,15 +210,31 @@ export const TOOLS = {
   handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5, ore: 1.5 },
   // Ridden, not used to gather: see VEHICLES.
   bike: {},
+  car: {},
+  van: {},
 };
 
 /**
  * What the explorer rides (P3a, docs/PLANET.md section 7). `pace` is times walking; `barred`
- * is land it cannot cross besides water and ice; it is got on within `reach` cells.
+ * is land it cannot cross besides water and ice; it is got on within `reach` cells; it holds
+ * up to `carries` of goods (P3b).
  */
 export const VEHICLES = {
-  bike: { pace: 3, barred: ['rock'] as const, reach: 1.5 },
+  bike: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 0 },
+  car: { pace: 4, barred: ['rock'] as const, reach: 1.5, carries: 0 },
+  van: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 120 },
 };
+
+/** On a road every vehicle goes this many times faster (P3b). */
+export const ROADS = { pace: 1.5 };
+
+/**
+ * Deliveries (P3b): a plan farther than `far` cells from home and every store building waits
+ * for the van. The van loads and unloads within `near` cells, and a road links a far plan when
+ * it runs from within `near` of the stores to within `near` of the plan, each road cell within
+ * `step` of the next.
+ */
+export const DELIVERY = { far: 30, near: 3, step: 1.5 };
 export type VehicleId = keyof typeof VEHICLES;
 
 /** A workbench or workshop is close by when it stands this near the explorer, in cells. */
@@ -289,6 +310,8 @@ export const BUILDING_NUMBERS = {
   },
   belt: { cost: RECIPE_NUMBERS.belt },
   workshop: { cost: RECIPE_NUMBERS.workshop },
+  road: { cost: RECIPE_NUMBERS.road },
+  garage: { cost: RECIPE_NUMBERS.garage },
 };
 
 /**

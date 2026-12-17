@@ -7,7 +7,7 @@ import { AROUND, disc, revealed, revealedTiles, terrain } from '../../src/sim/wo
 import { apply } from '../../src/sim/actions';
 import { canBuild, idle } from '../../src/sim/buildings';
 import { helpers } from '../../src/sim/economy';
-import { noResources, newWorld, type State } from '../../src/sim/state';
+import { noResources, newWorld, type Placed, type State } from '../../src/sim/state';
 import { toSave } from '../../src/save/format';
 import { LIFE, people, pose } from '../../src/render/life';
 import { DAY_SECONDS, START_HOUR } from '../../src/balance';
@@ -515,8 +515,19 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
 }) => {
   // SPEC section 20. Frame time can't be measured here (the test browser draws in software),
   // so this guards what decides it on a phone: draw calls and triangles.
-  // With the bike standing beside the explorer (P3a).
-  const world: State = { ...bigWorld(), pack: ['bike'], vehicles: { bike: { x: 0.5, y: 0 } } };
+  // With the bike standing beside the explorer (P3a), and a car, a van, a garage and a road
+  // across the town (P3b).
+  const big = bigWorld();
+  const world: State = {
+    ...big,
+    buildings: [
+      ...big.buildings,
+      { type: 'garage', x: 0, y: -2 },
+      ...Array.from({ length: 21 }, (_, i): Placed => ({ type: 'road', x: i - 10, y: 1 })),
+    ],
+    pack: ['bike', 'car', 'van'],
+    vehicles: { bike: { x: 0.5, y: 0 }, car: { x: -0.6, y: 0.4 }, van: { x: 0.4, y: -0.7 } },
+  };
   const [calls, triangles] = await budget(context, world);
   expect(calls).toBeLessThanOrEqual(40);
   expect(triangles).toBeLessThanOrEqual(600_000);

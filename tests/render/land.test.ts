@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLand, WATER_LEVEL } from '../../src/render/land';
 import { buildTerrain, outline, type TerrainCache } from '../../src/render/terrain';
@@ -144,4 +145,28 @@ describe('the land meshes', () => {
         );
     // Three builds of a 2,000-cell island: over 5 s on CI's slower machines.
   }, 30_000);
+});
+
+describe('roads (P3b)', () => {
+  it('pave a road cell and the line to the road beside it, and nothing away from them', () => {
+    const s = newWorld(1);
+    const make = (roads: Set<string>) =>
+      createLand({
+        seed: s.seed,
+        origin: s.origin,
+        tiles: revealedTiles(s),
+        season: 'summer',
+        roads,
+      });
+    const bare = make(new Set());
+    const paved = make(new Set(['1,1', '2,1']));
+    const shift = (x: number, z: number) => {
+      const [a, b] = [bare.color(x, z, new Color()), paved.color(x, z, new Color())];
+      return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
+    };
+    expect(shift(1, 1)).toBeGreaterThan(0.1);
+    expect(shift(1.5, 1)).toBeGreaterThan(0.1);
+    expect(shift(1.5, 1.45)).toBe(0);
+    expect(shift(1, 2)).toBe(0);
+  });
 });

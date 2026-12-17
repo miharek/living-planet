@@ -31,6 +31,11 @@ interface Rules {
   crafted?: true;
   /** Stands only on an ore vein (step 4, machines). */
   onVein?: true;
+  /**
+   * Laid flat in the ground, a road (P3b): set down underfoot first, drawn into the ground,
+   * passed over by the one button.
+   */
+  laid?: true;
 }
 
 const RULES: Record<BuildingId, Rules> = {
@@ -182,6 +187,19 @@ const RULES: Record<BuildingId, Rules> = {
     placedOn: ['grass', 'sand'],
     crafted: true,
   },
+  road: {
+    name: 'Road',
+    does: 'Packed stone laid flat: every vehicle goes faster on it, and a van takes goods along it.',
+    placedOn: ['grass', 'sand'],
+    crafted: true,
+    laid: true,
+  },
+  garage: {
+    name: 'Garage',
+    does: 'A wide shed with a pit and a hoist, where cars and vans are put together.',
+    placedOn: ['grass', 'sand'],
+    crafted: true,
+  },
 };
 
 export interface BuildingDef extends Rules {
@@ -277,6 +295,7 @@ export function canPlace(
 /**
  * What the next building of this kind costs: its table cost, 15% more for each one of the
  * kind already standing, rounded (SPEC section 11). `standing` is for the refund on removal.
+ * A crafted one costs its recipe however many stand (P3b: many roads must not grow the refund).
  */
 export function costOf(
   state: State,
@@ -286,7 +305,7 @@ export function costOf(
   return Object.fromEntries(
     Object.entries(BUILDINGS[type].cost).map(([res, n]) => [
       res,
-      Math.round(n * COST_GROWTH ** standing),
+      Math.round(n * (BUILDINGS[type].crafted ? 1 : COST_GROWTH ** standing)),
     ]),
   );
 }

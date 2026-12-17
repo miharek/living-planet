@@ -1,4 +1,4 @@
-import { CLEAR, NIGHT, PLANET, UPGRADE, VEHICLES, WALK, type VehicleId } from '../balance';
+import { CLEAR, NIGHT, PLANET, ROADS, UPGRADE, VEHICLES, WALK, type VehicleId } from '../balance';
 import { covered, rooms, walls } from './rooms';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
@@ -26,6 +26,7 @@ import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type RecipeId } from './recipes';
 import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
+import { cannotHaul, haul, onRoad } from './roads';
 
 export { raiseCost };
 
@@ -49,6 +50,8 @@ export type Action =
   | { type: 'eat' }
   /** Gets on the vehicle in reach, or off the one ridden, leaving it there (P3a). */
   | { type: 'ride' }
+  /** Loads the van at the stores, or unloads it at a far plan (P3b). */
+  | { type: 'haul' }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -104,6 +107,10 @@ function move(state: State, action: Action): Result {
     case 'ride': {
       const why = cannotRide(state);
       return why ? fail(why) : { ok: true, state: ride(state) };
+    }
+    case 'haul': {
+      const why = cannotHaul(state);
+      return why ? fail(why) : { ok: true, state: haul(state) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -324,7 +331,9 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
   // On a vehicle they go faster, and more land stops them (P3a).
   const vehicle = state.riding ? VEHICLES[state.riding] : null;
   const barred: readonly Terrain[] = vehicle ? [...BARRIER, ...vehicle.barred] : BARRIER;
-  const far = stride(seconds) * (vehicle?.pace ?? 1);
+  // A road makes any vehicle faster (P3b).
+  const paved = vehicle && onRoad(state, state.me.x, state.me.y) ? ROADS.pace : 1;
+  const far = stride(seconds) * (vehicle?.pace ?? 1) * paved;
   // Walls stop them too, but for the doors (step 5, rooms).
   const near = rooms(state.seed, state.buildings).filter(
     (r) => r && Math.hypot(r.x - state.me.x, r.y - state.me.y) < far + 2,

@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -55,18 +55,7 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   // Version 8 places parts by the seed and has helpers improve their own buildings (P2): no
   // work begun and no improvement made. A find already searched where a thing now lies gives
   // it now, so no part is out of reach.
-  7: (old) => {
-    const next: Record<string, unknown> = { ...old, version: 8, works: [], made: {} };
-    if (!isInt(old.seed) || !isObj(old.origin) || !Array.isArray(old.found)) return next;
-    const pack = Array.isArray(old.pack) ? [...(old.pack as string[])] : [];
-    const recipes = Array.isArray(old.recipes) ? [...(old.recipes as string[])] : [];
-    for (const [cell, loot] of stash(old as unknown as State)) {
-      if (!old.found.includes(cell)) continue;
-      if ('part' in loot && !pack.includes(loot.part)) pack.push(loot.part);
-      if ('recipe' in loot && !recipes.includes(loot.recipe)) recipes.push(loot.recipe);
-    }
-    return { ...next, pack, recipes };
-  },
+  7: (old) => giveFound({ ...old, version: 8, works: [], made: {} }),
   // Version 9 rides (P3a): a bike made before stands where the explorer stands, nobody on it.
   8: (old) => {
     const me = isObj(old.me) ? old.me : {};
@@ -74,7 +63,33 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     const vehicles = made ? { bike: { x: me.x, y: me.y } } : {};
     return { ...old, version: 9, vehicles, riding: null };
   },
+  // Version 10 has the van (P3b): it holds nothing yet. The car's and van's things now lie at
+  // finds; one already searched gives its thing now.
+  9: (old) =>
+    giveFound({ ...old, version: 10, cargo: {} }, [
+      ...RECIPES.car.parts,
+      ...RECIPES.van.parts,
+      'van',
+    ]),
 };
+
+/**
+ * Gives what now lies at finds a save searched before it was placed there, so no part is out
+ * of reach: everything, or only the things named in `only`. Things already carried or known
+ * are not given twice.
+ */
+function giveFound(old: Record<string, unknown>, only?: string[]): Record<string, unknown> {
+  if (!isInt(old.seed) || !isObj(old.origin) || !Array.isArray(old.found)) return old;
+  const pack = Array.isArray(old.pack) ? [...(old.pack as string[])] : [];
+  const recipes = Array.isArray(old.recipes) ? [...(old.recipes as string[])] : [];
+  for (const [cell, loot] of stash(old as unknown as State)) {
+    if (!old.found.includes(cell)) continue;
+    if (only && !only.includes('part' in loot ? loot.part : loot.recipe)) continue;
+    if ('part' in loot && !pack.includes(loot.part)) pack.push(loot.part);
+    if ('recipe' in loot && !recipes.includes(loot.recipe)) recipes.push(loot.recipe);
+  }
+  return { ...old, pack, recipes };
+}
 
 export function toSave(state: State, savedAt: number): Save {
   return { version: SAVE_VERSION, ...structuredClone(state), savedAt };
@@ -191,6 +206,7 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
       ([id, v]) => Object.hasOwn(VEHICLES, id) && isObj(v) && isNum(v.x) && isNum(v.y),
     ) &&
     (s.riding === null || (typeof s.riding === 'string' && Object.hasOwn(s.vehicles, s.riding))) &&
+    some(s.cargo) &&
     isObj(s.body) &&
     [s.body.warmth, s.body.fullness].every((n) => isNum(n) && n >= 0 && n <= 1) &&
     isNum(s.savedAt);

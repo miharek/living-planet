@@ -533,3 +533,69 @@ Along the way:
   a shape's own axis, for the wheels. It casts no shadow, as the animals do not.
 - The bike stays in the pack as well as standing in the world, so the recipe book still says
   it is made, and the vehicle's place in `vehicles` follows the rider on every walk.
+
+## P3b, car, van, roads and deliveries: the plan, 17 December 2026
+
+P3a rode the bike. P3b adds the rest of the wheels of level 2 (docs/PLANET.md sections 6, 7
+and 17):
+
+1. **Roads.** A road is a crafted building, known from the start, a little stone a cell, laid
+   flat on grass or sand. Only the player lays one: from the recipe book, or with a Lay road
+   button while on a vehicle, which lays it on the cell underfoot. On a road every vehicle goes
+   `ROADS.pace` times faster. Roads are drawn into the ground's colour, joined to the roads
+   beside them, so however many are laid they cost no draw call.
+2. **The garage and the car.** A garage is a crafted building (wood, stone and metal from the
+   furnace). The car is a level 2 recipe, known from the start, made at a garage from an engine
+   and a steering wheel, with metal. It goes `VEHICLES.car.pace` (4) times walking, more on
+   roads, and rock stops it as it stops the bike.
+3. **The van** is a level 2 recipe found in ruins, made at a garage from a gearbox and a cargo
+   bed. It goes 3 times walking and carries up to `VEHICLES.van.carries` of goods: `cargo` in
+   the state, what the van holds now.
+4. **Far plans.** A plan farther than `DELIVERY.far` (30) cells from home and every store
+   building is far, past the level 1 band, the town's short walk: the stores do not fill it on their own. Its sheet says so and says how to fill it.
+   It fills in either of two ways:
+   - **Driven.** With the van (ridden, or standing within reach) near the stores, one button,
+     Load the van, fills it with what the far plans still need, in plan order, up to what it
+     carries. Near a far plan, Unload gives the plan what it needs from the cargo; what it does
+     not need stays in the van. Near the stores with nothing to load, Unload puts the cargo
+     back in the stores. Nothing in the van is ever lost.
+   - **Sent along a road.** Once the van is made, a far plan with a road from within
+     `DELIVERY.near` of the stores to within `DELIVERY.near` of it (road cells joined cell to
+     cell, diagonals too) fills from the stores as a near plan does: the van is sent along it.
+5. Vehicles and their cargo are saved. Save version 10 adds `cargo`, empty. A version 9 save
+   keeps its bike; a find searched before where a new level 2 part now lies gives it now, as
+   the version 8 migration did.
+6. Removing a crafted building gives back half of its recipe, not of a cost grown by how many
+   stand: with many roads the old rule would have given back far more than a road cost.
+
+Tests that prove it:
+
+- A road is set down only on open ground in reach; the build action refuses it; on a road a
+  ridden vehicle goes `ROADS.pace` times as far, a walker no farther.
+- The car is level 2, made at a garage with metal from its two parts; it goes four times
+  walking, and the van three.
+- A plan near home fills from the stores; a far plan does not, however long the world runs.
+- Driven: the van loads what the far plan needs at the stores, is driven out, unloads, and
+  the plan becomes its building. Cargo it does not need stays in the van.
+- Sent: a far plan linked to home by a line of roads fills from the stores once a van is
+  made, and not before; a gap in the road stops it.
+- Vehicles and the cargo survive a save and days of the world running, parked where they were
+  left; a version 9 save loads into version 10 with an empty van.
+- No dead ends (40 seeds) still holds with the new level 2 parts and the van's recipe.
+- E2E: the player gets in the car, lays a road with the button, drives it with the keys, and
+  the car goes faster on the road than off it. The van loads, drives to a far plan and unloads,
+  and the plan stands. The drawing budget holds with a car, a van and roads.
+
+Along the way:
+
+- `DELIVERY.far` is 30, not the 10 first tried: at 10 most existing tests' towns, and the
+  town P1b lets the explorer build wherever they walk, would have stopped filling before a
+  van can be made (level 2). Past the level 1 band is where the bike is for.
+- The far sites test (cove at 40 cells, seam at 60) now brings the plan's materials by van,
+  as a player must; what it checks, the site's boost, is unchanged. The levels test supplies
+  metal with the wood and stone, as the car and van need it.
+- A kind of building that stands four times or fewer is drawn in the rooms' merged mesh, not
+  as instances of its own: a garage would have cost two draw calls (itself and its shadow)
+  over the budget of 40. The budget test now has a car, a van, a garage and a road.
+- The van's load is one `cargo` in the state, as there is one van. A second carrier would
+  need a load each.

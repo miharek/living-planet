@@ -186,6 +186,10 @@ const SLATE = '#5A6470';
 /** Raw ore, and smelted metal (step 4, machines). */
 const ORE_RED = '#9C5A3C';
 const METAL = '#AEB8C2';
+/** The car's paint, the van's, and window glass (P3b). */
+const CAR = '#B8452F';
+const VAN = '#3F6E9A';
+const GLASS = '#8FB3C8';
 
 /** How a walled building looks (step 5, rooms): its walls, roof and what stands inside. */
 interface RoomLook {
@@ -572,6 +576,20 @@ export const buildingModels = {
         SLATE,
       ),
     ),
+  // A road is drawn into the ground's colour (land.ts); this slab is never drawn (P3b).
+  road: () => box(0.9, 0.01, 0.9, 0, 0, 0, P.rockShade),
+  // A wide shed open at the front over a pit, a hoist beam across it and a tool rack (P3b).
+  garage: () =>
+    merge(
+      box(0.8, 0.42, 0.04, 0, 0, -0.3, P.walls, P.wallShade),
+      box(0.04, 0.42, 0.6, -0.38, 0, 0, P.walls, P.wallShade),
+      box(0.04, 0.42, 0.6, 0.38, 0, 0, P.walls, P.wallShade),
+      box(0.86, 0.04, 0.68, 0, 0.42, 0, SLATE, P.roofs[1]),
+      box(0.3, 0.01, 0.4, 0, 0, 0, P.rockShade),
+      box(0.7, 0.03, 0.03, 0, 0.36, 0.05, METAL),
+      box(0.02, 0.14, 0.02, 0.05, 0.22, 0.05, SLATE),
+      box(0.2, 0.12, 0.04, -0.22, 0.12, -0.26, P.trunk, P.plank),
+    ),
 } satisfies Record<string, () => BufferGeometry>;
 
 /** The drill's bit and its turning wheel, turned about y by the drawing clock (scene.ts). */
@@ -747,6 +765,38 @@ export function bikeFrame() {
     paint(new BoxGeometry(0.075, 0.01, 0.01).translate(0, R + 0.065, 0.06), BOOTS),
   );
 }
+
+/** Four fixed wheels at the corners of a body `long` along z and `wide` across (P3b). */
+const fourWheels = (long: number, wide: number) =>
+  [-1, 1].flatMap((sz) =>
+    [-1, 1].map((sx) =>
+      paint(
+        new CylinderGeometry(0.03, 0.03, 0.02, 8)
+          .rotateZ(Math.PI / 2)
+          .translate((sx * wide) / 2, 0.03, (sz * long) / 2 - sz * 0.05),
+        '#2B2B2B',
+      ),
+    ),
+  );
+
+/** The car: a low red body and a glass cabin on four wheels, facing +z (P3b). */
+export const car = () =>
+  merge(
+    box(0.14, 0.05, 0.26, 0, 0.025, 0, CAR),
+    box(0.12, 0.05, 0.12, 0, 0.075, -0.02, GLASS, CAR),
+    box(0.1, 0.012, 0.01, 0, 0.04, 0.131, '#F4E6B0'),
+    ...fourWheels(0.26, 0.15),
+  );
+
+/** The van: a cab in front and a tall box behind, on four wheels, facing +z (P3b). */
+export const van = () =>
+  merge(
+    box(0.15, 0.05, 0.1, 0, 0.025, 0.11, VAN),
+    box(0.13, 0.05, 0.08, 0, 0.075, 0.1, GLASS, VAN),
+    box(0.16, 0.12, 0.22, 0, 0.025, -0.05, VAN, '#E9E4D8'),
+    box(0.1, 0.012, 0.01, 0, 0.04, 0.161, '#F4E6B0'),
+    ...fourWheels(0.32, 0.16),
+  );
 
 /** One wheel with its spokes, centred on its axle, to be turned about x. */
 export const bikeWheel = () =>

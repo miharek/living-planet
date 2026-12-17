@@ -17,6 +17,7 @@ import { newWorld, type State } from '../../src/sim/state';
 import { disc, revealed, terrain } from '../../src/sim/world';
 import { placeReasons } from '../../src/ui/text';
 import { must, near, place, rich } from './helpers';
+import { needOf, planAt } from '../../src/sim/plans';
 
 /** The world with everything within `radius` of the start explored. */
 const opened = (state: State, radius = 30): State => ({ ...state, reveals: [[0, 0, radius]] });
@@ -276,7 +277,20 @@ describe.each(SITES.map((site) => [site.kind, site] as const))(
       const build = { type: 'build' as const, building: site.building, ...at! };
       expect(apply(s, build)).toEqual({ ok: false, reason: 'Search here first' });
       const searched = must(s, { type: 'search', x: at!.x, y: at!.y });
-      const built = must(searched, build);
+      let built = must(searched, build);
+      // Far out, the plan waits for the van (P3b), which brings what it needs.
+      const i = planAt(built, at!.x, at!.y);
+      if (i >= 0)
+        built = must(
+          {
+            ...built,
+            me: { ...built.me, x: at!.x, y: at!.y },
+            pack: [...built.pack, 'van'],
+            vehicles: { van: { x: at!.x, y: at!.y } },
+            cargo: needOf(built, i),
+          },
+          { type: 'haul' },
+        );
       const b = built.buildings.at(-1)!;
       expect(siteBoost(built, b)).toBe(2);
       expect(siteBoost(built, { ...b, type: 'hut' })).toBe(1);

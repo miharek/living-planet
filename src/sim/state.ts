@@ -148,6 +148,8 @@ export interface State extends Land {
   vehicles: Partial<Record<VehicleId, { x: number; y: number }>>;
   /** The vehicle the explorer is on, or null (P3a). */
   riding: VehicleId | null;
+  /** The goods the van holds, on their way to a far plan (P3b). */
+  cargo: Partial<Resources>;
   /** The explorer's warmth and fullness, each 0 (run out) to 1 (whole) (step 3, the night). */
   body: { warmth: number; fullness: number };
 }
@@ -200,5 +202,6 @@ export function newWorld(seed: number): State {
     made: {},
     vehicles: {},
     riding: null,
+    cargo: {},
   };
 }

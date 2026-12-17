@@ -4,7 +4,8 @@ import { addCapped } from './economy';
 import type { Resource, State } from './state';
 export { veinAt, VEINS } from './ore';
 
-const isStore = (type: keyof typeof BUILDINGS) =>
+/** A building that keeps stock: what machines, belts and roads lead to. */
+export const isStore = (type: keyof typeof BUILDINGS) =>
   !BUILDINGS[type].machine && Object.keys(BUILDINGS[type].storage).length > 0;
 
 /**

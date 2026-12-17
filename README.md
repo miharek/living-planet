@@ -60,6 +60,14 @@ Play it at https://miharek.github.io/living-planet/
   cottage, a stone or brick house and the long hall cover two cells when the cell beside
   them is free.
 
+- Car, van and roads: the car (an engine and a steering wheel) and the van (its recipe
+  and parts lie in level 2 ruins) are made at a garage with metal from the furnace. The car
+  goes four times as fast as walking. Lay roads from the book, or with Lay road while
+  driving; on a road every vehicle goes half as fast again.
+- Deliveries: a plan more than 30 cells from home and every storehouse waits for the van.
+  Load the van at the stores, drive it to the plan and Unload, or lay a road from the stores
+  to it and the van takes what it needs along the road on its own.
+
 Next, chosen by the owner: the first neighbouring town, a bike ride away. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:
 

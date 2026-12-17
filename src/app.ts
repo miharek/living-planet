@@ -27,7 +27,8 @@ import { article, BUILDINGS, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gather';
-import { lootAt, lootLine, RECIPES } from './sim/recipes';
+import { craftSpot, lootAt, lootLine, missing, RECIPES } from './sim/recipes';
+import { haulVerb } from './sim/roads';
 import { foundLine, personAt } from './sim/names';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
@@ -412,17 +413,26 @@ effect(() => {
   view.setLand(tiles, frontier(land, known), now.value, known, new Set(spent.value.split(' ')));
 });
 effect(() => view.setMe(state.value.me));
-// The bike where it stands; while ridden it goes with the character, so only getting on or off
-// redraws it (P3a).
+// Vehicles where they stand; the one ridden goes with the character, so only getting on or
+// off, or making one, redraws them (P3a, P3b).
 const riding = computed(() => state.value.riding);
-const bikeLeft = computed(() => {
-  const at = state.value.vehicles.bike;
-  return riding.value || !at ? '' : `${at.x},${at.y}`;
-});
+const parked = computed(() =>
+  Object.entries(state.value.vehicles)
+    .map(([id, at]) => (id === riding.value ? id : `${id} ${at.x},${at.y}`))
+    .join(' '),
+);
 effect(() => {
-  const at = state.peek().vehicles.bike;
-  void bikeLeft.value;
-  view.setBike(at ?? null, riding.value === 'bike');
+  void parked.value;
+  view.setVehicles(state.peek().vehicles, riding.value);
+});
+/** Load the van or Unload, for its button, or null (P3b). */
+const haulWord = computed(() => haulVerb(state.value));
+/** Lay road, while on a vehicle where a road can be laid underfoot, or null (P3b). */
+const lay = computed(() => {
+  const s = state.value;
+  if (!s.riding || missing(s, 'road').length) return null;
+  const at = craftSpot(s, 'road');
+  return at && at.x === Math.round(s.me.x) && at.y === Math.round(s.me.y) ? at : null;
 });
 /** Ride or Get off, for the button, or null when neither can be done here. */
 const ride = computed(() =>
@@ -467,7 +477,8 @@ const nearest = computed((): { x: number; y: number; verb: string; gather: boole
     gather: true,
   };
   if (hand && cell.kind !== 'grass') return hand;
-  const built = look(closest([...s.buildings, ...s.plans]));
+  // Roads lie underfoot: the button passes over them (P3b).
+  const built = look(closest([...s.buildings.filter((b) => !BUILDINGS[b.type].laid), ...s.plans]));
   if (built || hand) return built ?? hand;
   // A full store is said on the button, so a cell in reach does not quietly stop.
   for (const [cx, cy] of disc(Math.round(x), Math.round(y), Math.ceil(VIEW.reach))) {
@@ -585,6 +596,8 @@ render(
     doNearest,
     canEat,
     ride,
+    haul: haulWord,
+    lay,
   }),
   document.getElementById('ui')!,
 );

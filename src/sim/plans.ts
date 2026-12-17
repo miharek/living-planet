@@ -1,5 +1,7 @@
-import { costOf, level, raiseCost, widen, type BuildingId } from './buildings';
+import { DELIVERY, VEHICLES, type VehicleId } from '../balance';
+import { BUILDINGS, costOf, level, raiseCost, widen, type BuildingId } from './buildings';
 import { effectiveRates } from './economy';
+import { isStore } from './machines';
 import { heldSupplies } from './scouts';
 import { RESOURCES, type Resource, type Resources, type State } from './state';
 
@@ -33,6 +35,47 @@ export function needOf(state: State, i: number): Partial<Resources> {
   return need;
 }
 
+type At = { x: number; y: number };
+const apart = (a: At, b: At) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Home and every store building: where stock is kept. */
+export const stores = (state: State): At[] => [
+  { x: 0, y: 0 },
+  ...state.buildings.filter((b) => isStore(b.type)),
+];
+
+/** Whether (x, y) lies past `DELIVERY.far` of home and every store (P3b). */
+export const farOff = (state: State, at: At) =>
+  stores(state).every((e) => apart(e, at) > DELIVERY.far);
+
+/** Whether a vehicle that carries goods has been made (P3b). */
+export const hasVan = (state: State) =>
+  (Object.keys(state.vehicles) as VehicleId[]).some((id) => VEHICLES[id].carries > 0);
+
+/**
+ * The road cells a van can be sent along from the stores: those within `DELIVERY.near` of a
+ * store, and every road cell within `DELIVERY.step` of one of them, on and on.
+ */
+function roadsFromStores(state: State): At[] {
+  const roads = state.buildings.filter((b) => BUILDINGS[b.type].laid);
+  const ends = stores(state);
+  const on = roads.filter((r) => ends.some((e) => apart(r, e) <= DELIVERY.near));
+  for (let i = 0; i < on.length; i++)
+    for (const r of roads) if (!on.includes(r) && apart(r, on[i]!) <= DELIVERY.step) on.push(r);
+  return on;
+}
+
+/**
+ * Whether plan `i` waits for the van (P3b): it lies far from the stores, and no road from them
+ * reaches it, or no van has been made to be sent along one.
+ */
+export function awaitsVan(state: State, i: number, linked?: At[]): boolean {
+  const plan = state.plans[i]!;
+  if (!farOff(state, plan)) return false;
+  if (!hasVan(state)) return true;
+  return !(linked ?? roadsFromStores(state)).some((r) => apart(r, plan) <= DELIVERY.near);
+}
+
 /**
  * Moves stock into plans, each resource to the first plan that still needs it, and turns
  * each plan that has all it needs into a building. Food and wood go a little at a time only
@@ -43,12 +86,15 @@ export function needOf(state: State, i: number): Partial<Resources> {
 export function deliver(state: State): State {
   let s = state;
   const held = heldSupplies(state);
+  // Far plans the stores cannot reach wait for the van (P3b); roads are walked once.
+  const linked = state.plans.some((p) => farOff(state, p)) ? roadsFromStores(state) : [];
   while (s.plans.length) {
     let net: Resources | undefined;
     const trickles = (res: Resource) =>
       (res !== 'food' && res !== 'wood') || (net ??= effectiveRates(s))[res] >= 0;
     const resources = { ...s.resources };
     const plans = s.plans.map((p, i) => {
+      if (awaitsVan(s, i, linked)) return p;
       const delivered = { ...p.delivered };
       for (const [res, n] of Object.entries(needOf(s, i)) as [Resource, number][]) {
         const give = Math.min(resources[res] - (res === 'supplies' ? held : 0), n);

@@ -37,6 +37,10 @@ interface Props {
   canEat: ReadonlySignal<boolean>;
   /** Ride or Get off, when the bike can be got on or off here, or null (P3a). */
   ride: ReadonlySignal<'Ride' | 'Get off' | null>;
+  /** Load the van or Unload, when the van can do either here, or null (P3b). */
+  haul: ReadonlySignal<'Load the van' | 'Unload' | null>;
+  /** The cell underfoot a road can be laid on while riding, or null (P3b). */
+  lay: ReadonlySignal<{ x: number; y: number } | null>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -131,6 +135,19 @@ export function Game(props: Props) {
       {props.ride.value && !selected.value && props.who.value === null && !modal && (
         <button class="ride card" onClick={() => act({ type: 'ride' })}>
           {props.ride.value}
+        </button>
+      )}
+      {props.haul.value && !selected.value && props.who.value === null && !modal && (
+        <button class="haul card" onClick={() => act({ type: 'haul' })}>
+          {props.haul.value}
+        </button>
+      )}
+      {props.lay.value && !selected.value && props.who.value === null && !modal && (
+        <button
+          class="lay card"
+          onClick={() => act({ type: 'craft', recipe: 'road', ...props.lay.value! })}
+        >
+          Lay road
         </button>
       )}
       {modal}

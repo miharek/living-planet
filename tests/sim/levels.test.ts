@@ -86,7 +86,7 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
           // With what the seed placed, and the materials and the place, it can be made.
           got = {
             ...got,
-            resources: { ...got.resources, wood: 150, stone: 150 },
+            resources: { ...got.resources, wood: 150, stone: 150, metal: 150 },
           };
           if (RECIPES[id].at) {
             const bench = craftSpot(got, RECIPES[id].at!)!;

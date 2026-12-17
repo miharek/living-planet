@@ -21,7 +21,16 @@ import {
   surroundings,
   type BuildingId,
 } from '../sim/buildings';
-import { blocked, needOf, nextCost, planAt, planCost, planReady, readyIn } from '../sim/plans';
+import {
+  awaitsVan,
+  blocked,
+  needOf,
+  nextCost,
+  planAt,
+  planCost,
+  planReady,
+  readyIn,
+} from '../sim/plans';
 import { Cost } from './Cost';
 import { exploreCost } from '../sim/explore';
 import { cannotSend, scoutFor, tripTo } from '../sim/scouts';
@@ -140,7 +149,10 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     const plan = s.plans[planned]!;
     title = `${BUILDINGS[plan.type].name}, planned`;
     const need = needOf(s, planned);
-    const ready = readyText(planReady(s, planned), blocked(s, need, planned));
+    const far = awaitsVan(s, planned);
+    const ready = far
+      ? 'Waiting for a delivery'
+      : readyText(planReady(s, planned), blocked(s, need, planned));
     // Stock arrives in fractions; what the button promises is said in whole amounts.
     const given = Object.fromEntries(
       Object.entries(plan.delivered)
@@ -150,8 +162,16 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     body = (
       <>
         <p class="status">
-          {BUILDINGS[plan.type].does} Materials go to it as they come in
-          {planned > 0 ? ', after the plans before it' : ''}.
+          {BUILDINGS[plan.type].does}{' '}
+          {far ? (
+            // P3b: the stores do not reach a far plan.
+            'It is far from the stores, so it fills only by van: load the van at the stores and drive it here, or lay a road from the stores to it.'
+          ) : (
+            <>
+              Materials go to it as they come in
+              {planned > 0 ? ', after the plans before it' : ''}.
+            </>
+          )}
         </p>
         <p class="why">{ready ?? 'Ready now'}</p>
         <p class="note">

@@ -64,11 +64,31 @@ export const PARTS = {
     said: 'Long and toothed, with only a little rust.',
     at: ['ruins', 'cairn'],
   },
+  engine: {
+    name: 'An engine',
+    said: 'Iron cylinders and a crank, seized with rust but whole.',
+    at: ['ruins'],
+  },
+  'steering-wheel': {
+    name: 'A steering wheel',
+    said: 'Bent wood bound in leather, worn smooth by old hands.',
+    at: ['ruins', 'driftwood'],
+  },
+  gearbox: {
+    name: 'A gearbox',
+    said: 'A heavy iron case; turn the shaft and the gears inside still mesh.',
+    at: ['ruins', 'cairn'],
+  },
+  'cargo-bed': {
+    name: 'A cargo bed',
+    said: 'Long planks on iron rails, made to carry a load.',
+    at: ['ruins', 'driftwood'],
+  },
 } satisfies Record<string, { name: string; said: string; at: FindId[] }>;
 export type PartId = keyof typeof PARTS;
 
-/** The place a recipe is made at: a workbench or a workshop close by, or none, by hand. */
-export type Place = 'workbench' | 'workshop';
+/** The place a recipe is made at: a workbench, workshop or garage close by, or none, by hand. */
+export type Place = 'workbench' | 'workshop' | 'garage';
 
 interface Recipe {
   name: string;
@@ -216,6 +236,41 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     parts: ['saw-blade'],
     at: 'workbench',
     known: true,
+    level: 2,
+  },
+  // P3b. New recipes go last: the stash places things in this order, so old ones stay put.
+  road: {
+    name: 'Road',
+    does: 'A cell of packed stone, laid where you stand: every vehicle goes faster on it, and a road to a far plan lets the van take goods there.',
+    makes: { building: 'road' },
+    parts: [],
+    at: null,
+    known: true,
+  },
+  garage: {
+    name: 'Garage',
+    does: 'A wide shed with a pit and a hoist, set down beside you. Cars and vans are made in it.',
+    makes: { building: 'garage' },
+    parts: [],
+    at: null,
+    known: true,
+  },
+  car: {
+    name: 'Car',
+    does: 'An engine on four wheels: four times as fast as walking, and faster still on roads.',
+    makes: { tool: 'car' },
+    parts: ['engine', 'steering-wheel'],
+    at: 'garage',
+    known: true,
+    level: 2,
+  },
+  van: {
+    name: 'Van',
+    does: 'A slower car with a long bed behind: it carries goods from the stores to plans far away.',
+    makes: { tool: 'van' },
+    parts: ['gearbox', 'cargo-bed'],
+    at: 'garage',
+    known: false,
     level: 2,
   },
 };
@@ -401,10 +456,11 @@ export function craftSpot(state: State, type: BuildingId): { x: number; y: numbe
       .filter(([cx, cy]) => Math.hypot(cx - x, cy - y) <= VIEW.reach)
       .filter(([cx, cy]) => canPlace(state, type, cx, cy, land) === null)
       .map(([cx, cy]) => ({ x: cx, y: cy }))
-      // Not on the cell the explorer stands on, unless there is nowhere else.
+      // Not on the cell the explorer stands on, unless there is nowhere else; a road there first.
       .sort(
         (a, b) =>
-          +(key(a.x, a.y) === here) - +(key(b.x, b.y) === here) ||
+          (BUILDINGS[type].laid ? -1 : 1) *
+            (+(key(a.x, a.y) === here) - +(key(b.x, b.y) === here)) ||
           Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
       )[0] ?? null
   );

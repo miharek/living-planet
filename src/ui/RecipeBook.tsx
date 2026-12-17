@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { RECIPE_NUMBERS } from '../balance';
+import { RECIPE_NUMBERS, VEHICLES } from '../balance';
 import type { Action } from '../sim/actions';
 import {
   carried,
@@ -65,7 +65,11 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
                 <span>Takes {takes(id)}</span>
                 {has(id) ? (
                   <span class="note">
-                    {'grow' in r.makes ? 'Your helpers know it.' : 'Carried.'}
+                    {'grow' in r.makes
+                      ? 'Your helpers know it.'
+                      : 'tool' in r.makes && r.makes.tool in VEHICLES
+                        ? 'Made: it stands where you left it.'
+                        : 'Carried.'}
                   </span>
                 ) : left.length ? (
                   <>

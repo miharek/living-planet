@@ -987,6 +987,23 @@ button {
   bottom: calc(204px + env(safe-area-inset-bottom));
 }
 
+/* The van's and the road's buttons, above Ride; the left is the thumb stick's (P3b). */
+.haul,
+.lay {
+  position: fixed;
+  right: 16px;
+  bottom: calc(260px + env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  font: inherit;
+  color: var(--ink);
+}
+
+.lay {
+  bottom: calc(316px + env(safe-area-inset-bottom));
+}
+
 /* The dark closes in around the explorer at night; fires and lit windows glow through it. */
 #scene::after {
   content: '';

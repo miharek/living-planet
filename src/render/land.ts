@@ -60,11 +60,17 @@ export interface LandInput {
   worn?: Set<string>;
   /** Cells the town has explored and may build on; the rest are drawn but hazed. All, if absent. */
   known?: Set<string>;
+  /** Cells with a road laid, as `x,y` (P3b): drawn joined to the roads beside them. */
+  roads?: Set<string>;
 }
 
 /** A worn path's colour, and how far either side of its line it shows. */
 const PATH = new Color('#B9A27A');
 const PATH_WIDTH = 0.16;
+/** A road's colour, and how far either side of its line it is paved, fading out to `ROAD_EDGE`. */
+const ROAD = new Color('#A39D90');
+const ROAD_WIDTH = 0.3;
+const ROAD_EDGE = 0.42;
 
 export interface Land {
   /** Ground height: the bed under water. */
@@ -139,7 +145,33 @@ export function createLand({
   season,
   worn = new Set(),
   known,
+  roads = new Set(),
 }: LandInput): Land {
+  /**
+   * How paved the ground is at a point, 0 to 1: a road cell is paved around its centre and
+   * along the line to each road beside it, straight or diagonal.
+   */
+  const paved = (x: number, z: number) => {
+    if (!roads.size) return 0;
+    const [fx, fz] = [Math.floor(x), Math.floor(z)];
+    const on = (a: number, b: number) => roads.has(`${a},${b}`);
+    const [u, v] = [x - fx, z - fz];
+    let d = ROAD_EDGE;
+    for (const [cx, cz] of [
+      [fx, fz],
+      [fx + 1, fz],
+      [fx, fz + 1],
+      [fx + 1, fz + 1],
+    ] as const)
+      if (on(cx, cz)) d = Math.min(d, Math.hypot(x - cx, z - cz));
+    if (on(fx, fz) && on(fx + 1, fz)) d = Math.min(d, v);
+    if (on(fx, fz + 1) && on(fx + 1, fz + 1)) d = Math.min(d, 1 - v);
+    if (on(fx, fz) && on(fx, fz + 1)) d = Math.min(d, u);
+    if (on(fx + 1, fz) && on(fx + 1, fz + 1)) d = Math.min(d, 1 - u);
+    if (on(fx, fz) && on(fx + 1, fz + 1)) d = Math.min(d, Math.abs(u - v) / Math.SQRT2);
+    if (on(fx + 1, fz) && on(fx, fz + 1)) d = Math.min(d, Math.abs(u + v - 1) / Math.SQRT2);
+    return 1 - smoothstep(ROAD_WIDTH, ROAD_EDGE, d);
+  };
   /** How worn the ground is at a point: 1 on a path's line, fading to 0 at PATH_WIDTH. */
   const wear = (x: number, z: number) => {
     if (!worn.size) return 0;
@@ -302,7 +334,7 @@ export function createLand({
       const m =
         1 + MOTTLE * 2 * (valueNoise(seed ^ 0x51ed, x * MOTTLE_GRAIN, z * MOTTLE_GRAIN) - 0.5);
       out.setRGB((r / sw) * m, (g / sw) * m, (b / sw) * m);
-      return out.lerp(PATH, 0.55 * wear(x, z));
+      return out.lerp(PATH, 0.55 * wear(x, z)).lerp(ROAD, 0.95 * paved(x, z));
     },
     kindAt(x, z) {
       const ix = Math.floor(x);
@@ -347,7 +379,8 @@ export function createLand({
         'wsgfri'[kind[i]!]! +
         (explored[i] ? '' : '?') +
         (Number.isNaN(padAt[i]!) ? '' : '*') +
-        (path ? '~' : '')
+        (path ? '~' : '') +
+        (roads.has(`${x},${y}`) ? '=' : '')
       );
     },
     top,

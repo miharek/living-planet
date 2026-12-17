@@ -101,10 +101,14 @@ const SPEC: Record<string, Row> = {
 const LANDMARKS: BuildingId[] = ['lighthouse', 'long-hall', 'tower'];
 const TERRAINS: Terrain[] = ['water', 'sand', 'grass', 'forest', 'rock'];
 
-it('has exactly the twenty-two buildings of SPEC section 11 and six crafted, with stable ids', () => {
-  // The workbench, the campfire, the machines and the workshop come from the recipe book.
+it('has exactly the twenty-two buildings of SPEC section 11 and eight crafted, with stable ids', () => {
+  // The workbench, the campfire, the machines, the workshop, roads and the garage come from the
+  // recipe book.
   expect(Object.keys(BUILDINGS).sort()).toEqual(
-    [...Object.keys(SPEC), 'workbench', 'campfire', 'furnace', 'drill', 'belt', 'workshop'].sort(),
+    [
+      ...Object.keys(SPEC),
+      ...['workbench', 'campfire', 'furnace', 'drill', 'belt', 'workshop', 'road', 'garage'],
+    ].sort(),
   );
 });
 

@@ -150,6 +150,29 @@ describe('save', () => {
     expect(() => fromSave(off)).toThrow('This save could not be read');
   });
 
+  it('opens a version 9 world with an empty van, and gives new parts at finds searched', () => {
+    const { state } = fromSave(sample(9));
+    expect(state.cargo).toEqual({});
+    expect(state.vehicles).toEqual({ bike: { x: 3, y: -2 } });
+    // A find searched before the car's engine was placed there gives it now, and nothing else
+    // already used up is given back.
+    const old = sample(9);
+    const engine = [...stash(old)].find(([, loot]) => 'part' in loot && loot.part === 'engine')!;
+    old.found.push(engine[0]);
+    const frame = [...stash(old)].find(([, loot]) => 'part' in loot && loot.part === 'frame')!;
+    old.found.push(frame[0]);
+    expect(fromSave(old).state.pack).toEqual(['stone-axe', 'cracked-gear', 'bike', 'engine']);
+  });
+
+  it('keeps a version 10 van where it was left, with its load', () => {
+    const { state } = fromSave(sample(10));
+    expect(state.vehicles.van).toEqual({ x: -1.5, y: 0.5 });
+    expect(state.cargo).toEqual({ wood: 12, stone: 4 });
+    const odd = sample(10);
+    odd.cargo = { gold: 3 };
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;
