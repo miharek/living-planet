@@ -7,6 +7,7 @@ import {
 } from '../balance';
 import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { findHere } from './finds';
+import { veinAt } from './ore';
 import { unlocked } from './insights';
 import { AROUND, key, revealed, terrain, type Terrain } from './world';
 
@@ -25,6 +26,8 @@ interface Rules {
   news?: string;
   /** Made from the recipe book and set down by hand, never planned (step 2, crafting). */
   crafted?: true;
+  /** Stands only on an ore vein (step 4, machines). */
+  onVein?: true;
 }
 
 const RULES: Record<BuildingId, Rules> = {
@@ -151,6 +154,25 @@ const RULES: Record<BuildingId, Rules> = {
     placedOn: ['grass', 'sand'],
     crafted: true,
   },
+  furnace: {
+    name: 'Furnace',
+    does: 'A stone furnace that smelts ore into metal, burning wood. It needs no helper.',
+    placedOn: ['grass', 'sand'],
+    crafted: true,
+  },
+  drill: {
+    name: 'Drill',
+    does: 'A timber drill set on a vein: it digs ore on its own, burning wood. It needs no helper.',
+    placedOn: ['rock'],
+    crafted: true,
+    onVein: true,
+  },
+  belt: {
+    name: 'Belt',
+    does: 'Planks on rollers that carry what machines make on to the stores, cell by cell.',
+    placedOn: ['grass', 'sand', 'rock'],
+    crafted: true,
+  },
 };
 
 export interface BuildingDef extends Rules {
@@ -169,6 +191,8 @@ export interface BuildingDef extends Rules {
   raised: Partial<Record<Resource, number>>;
   /** Knowledge a minute while working, for study (docs/EVOLVE.md, E2). */
   teaches: number;
+  /** A machine: what it burns and uses, and makes, a minute without helpers (step 4). */
+  machine?: { uses: Partial<Record<Resource, number>>; makes: Partial<Record<Resource, number>> };
 }
 
 /** The buildings table: rules from here, numbers from balance.ts (SPEC section 11). */
@@ -226,6 +250,7 @@ export function canPlace(
   if (findHere(state, x, y)) return 'Search here first';
   const here = terrain(state, x, y);
   if (!def.placedOn.includes(here)) return `${aName(type)} goes on ${def.placedOn.join(' or ')}`;
+  if (def.onVein && !veinAt(state, x, y)) return `${aName(type)} goes on a copper or iron vein`;
   const needs = def.needsNearby;
   if (
     needs &&

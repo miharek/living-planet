@@ -30,10 +30,10 @@ function withBench(state = rich(1, 100)): State {
 }
 
 describe('recipes', () => {
-  it('start with the axe, pickaxe, workbench and campfire known, and no found recipe', () => {
+  it('start with the axe, pickaxe, workbench, campfire and machines known, and no found recipe', () => {
     const fresh = newWorld(1);
     expect(ids.filter((id) => knows(fresh, id)).sort()).toEqual(
-      ['campfire', 'pickaxe', 'stone-axe', 'workbench'].sort(),
+      ['campfire', 'pickaxe', 'stone-axe', 'workbench', 'furnace', 'drill', 'belt'].sort(),
     );
     expect(fresh.pack).toEqual([]);
     expect(fresh.recipes).toEqual([]);

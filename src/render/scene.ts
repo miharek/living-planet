@@ -32,6 +32,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NIGHT, SCOUT, SIGHTS } from '../balance';
 import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
+import { veinKind } from '../sim/ore';
 import { noResources, RESOURCES, type Placed, type Resource } from '../sim/state';
 import type { Season } from '../sim/time';
 import { key, type Terrain, type Tile } from '../sim/world';
@@ -68,6 +69,7 @@ const wide = (b: Placed) => (BUILDINGS[b.type].unique ? 1 : 1 + 0.08 * ((b.level
 const POOL = 1.5;
 /** Where a building's light sits at night, from its centre: x, height, z. */
 const LIGHTS: Partial<Record<Placed['type'], [number, number, number]>> = {
+  furnace: [0, 0.08, 0.2],
   hut: [0.12, 0.13, 0.22],
   'stilt-house': [0.1, 0.32, 0.2],
   'stone-house': [0.13, 0.13, 0.24],
@@ -82,6 +84,11 @@ const LIGHTS: Partial<Record<Placed['type'], [number, number, number]>> = {
   'brick-house': [0.14, 0.22, 0.22],
   campfire: [0, 0.12, 0],
 };
+
+/** The most drills whose bit is drawn turning. */
+const DRILLS_DRAWN = 40;
+/** How a vein's boulder is stained (step 4, machines). */
+const VEIN_TINT = { copper: new Color('#E0905A'), iron: new Color('#B0664E') };
 
 /** Where each worker stands, from the building's centre; anything else uses WORK_SPOT. */
 const WORK_SPOTS: Partial<Record<Placed['type'], [number, number, number][]>> = {
@@ -225,6 +232,8 @@ const PILE_PIECES = [0, 1, 3, 5, 6];
 /** The piles a building keeps: what it stores, or else the first thing it makes. */
 function pilesOf(type: Placed['type']): [Resource, [number, number, number]][] {
   const def = BUILDINGS[type];
+  // A machine's hopper is not drawn: two more piles would pass the drawing budget (step 4).
+  if (def.machine) return [];
   const stores = Object.keys(def.storage) as Resource[];
   if (stores.length > 1) return STORE_SPOTS.filter(([res]) => stores.includes(res));
   const res = stores[0] ?? (Object.keys(def.produces)[0] as Resource | undefined);
@@ -646,12 +655,21 @@ export function createScene(
     const way = ways.find(([dx, dy]) => terrainOf.get(key(x + dx!, y + dy!)) === 'water');
     return way ? Math.atan2(way[0]!, way[1]!) : 0;
   };
+  /** A belt lies toward the nearest belt, machine or store beside it, else north to south. */
+  const alongBelt = (b: Placed) => {
+    const next = placed
+      .filter((o) => o !== b && Math.hypot(o.x - b.x, o.y - b.y) <= 1.5)
+      .sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
+    return next ? Math.atan2(next.x - b.x, next.y - b.y) : 0;
+  };
   /** A building's turn: docks face the water, the rest a seeded quarter turn and a little. */
-  const turnOf = (b: Placed) =>
+  const turnOf = (b: Placed): number =>
     b.type === 'dock'
       ? towardWater(b.x, b.y)
-      : Math.floor(hash2(seed + 101, b.x, b.y) * 4) * (Math.PI / 2) +
-        (hash2(seed + 102, b.x, b.y) - 0.5) * 2 * TURN_WOBBLE;
+      : b.type === 'belt'
+        ? alongBelt(b)
+        : Math.floor(hash2(seed + 101, b.x, b.y) * 4) * (Math.PI / 2) +
+          (hash2(seed + 102, b.x, b.y) - 0.5) * 2 * TURN_WOBBLE;
   /** Where a building stands: on its pad, or at the old waterline for one on water. */
   const baseOf = (b: Placed) =>
     terrainOf.get(key(b.x, b.y)) === 'water' || !land ? 0 : land.ground(b.x, b.y);
@@ -753,6 +771,7 @@ export function createScene(
     person: models.helper,
     crop: models.crops,
     load: () => models.pieces.supplies.model().scale(0.45, 0.45, 0.45),
+    bit: models.drillBit,
   };
   const shapes = Object.fromEntries(
     Object.entries(kinds).map(([kind, model]) => {
@@ -763,7 +782,7 @@ export function createScene(
   ) as Record<keyof typeof kinds, Record<'pos' | 'normal' | 'color', Float32Array>>;
   // Room for every animal, every person and their load, and the crops of 60 farms.
   const herdRoom =
-    (LIFE.animals + 2 * LIFE.most + 60) *
+    (LIFE.animals + 2 * LIFE.most + 60 + DRILLS_DRAWN) *
     Math.max(...Object.values(shapes).map((s) => s.pos.length));
   const herd = new Mesh(
     new BufferGeometry()
@@ -785,6 +804,8 @@ export function createScene(
     }),
   );
   let chimneys: { x: number; y: number; z: number }[] = [];
+  /** Drills whose bit turns, drawn with the animals. */
+  let drills: Placed[] = [];
   const DROPS = 500;
   const drops = new Points(
     new BufferGeometry().setAttribute(
@@ -833,6 +854,14 @@ export function createScene(
         facing: turnOf(b),
         stretch: g.height,
         tint: g.ripe ? RIPE : GREEN,
+      })),
+      // A drill's bit turns by the drawing clock, so it moves only while the page draws.
+      ...drills.map((b, n) => ({
+        kind: 'bit' as const,
+        x: b.x,
+        y: baseOf(b),
+        z: b.y,
+        facing: time.value * 2.4 + n,
       })),
     ];
     const [pos, normal, color] = (['position', 'normal', 'color'] as const).map(
@@ -1078,7 +1107,8 @@ export function createScene(
     // Trees and rocks stand only inside the haze: past it they would cost triangles unseen.
     const [mx, my] = [meTarget.x, meTarget.y];
     const near = tilesNow.filter((t) => Math.hypot(t.x - mx, t.y - my) <= PROPS_RADIUS);
-    const props = layout(seed, land, near, frontierNow, seasonNow, swaying, spentNow);
+    const built = new Set(padKey.split(' '));
+    const props = layout(seed, land, near, frontierNow, seasonNow, swaying, spentNow, built);
     landMeshes = [ground, walls, water, ...props.batches.map(instanced)];
     scene.add(...landMeshes);
 
@@ -1194,13 +1224,21 @@ export function createScene(
       }),
     );
     placePeople();
-    chimneys = placed
-      .filter((b) => BUILDINGS[b.type].homes > 0)
-      .slice(0, 10)
-      .map((b) => {
-        const p = around(b, [0.14, 0, -0.12], turnOf(b));
-        return { ...p, y: baseOf(b) + 0.5 * tall(b) };
-      });
+    chimneys = [
+      ...placed
+        .filter((b) => BUILDINGS[b.type].homes > 0)
+        .slice(0, 10)
+        .map((b) => {
+          const p = around(b, [0.14, 0, -0.12], turnOf(b));
+          return { ...p, y: baseOf(b) + 0.5 * tall(b) };
+        }),
+      // Furnaces smoke too (step 4, machines).
+      ...placed
+        .filter((b) => b.type === 'furnace')
+        .slice(0, 10)
+        .map((b) => ({ ...around(b, [0.11, 0, -0.1], turnOf(b)), y: baseOf(b) + 0.83 })),
+    ];
+    drills = placed.filter((b) => b.type === 'drill').slice(0, DRILLS_DRAWN);
     placeLife();
     lit = placed.flatMap((b) => {
       const l = LIGHTS[b.type];
@@ -1470,6 +1508,8 @@ function layout(
   season: Season,
   swaying: MeshLambertMaterial,
   spent: Set<string>,
+  /** Cells with a building or plan: rock there is cleared of peaks and boulders. */
+  built: Set<string>,
 ) {
   const C = SEASON_COLORS[season];
   const smooth = solid(new MeshLambertMaterial({ vertexColors: true }));
@@ -1598,7 +1638,14 @@ function layout(
         const hue = pine ? C.pine : C.crowns[Math.floor(r(32 + i) * C.crowns.length)]!;
         (pine ? pines : round).colors.push(new Color(hue).multiplyScalar(0.94 + 0.12 * r(36 + i)));
       });
-    } else if (kind === 'rock') {
+    } else if (kind === 'rock' && !built.has(`${x},${y}`)) {
+      // A vein shows as a boulder stained copper or rust (step 4, machines).
+      const vein = veinKind(seed, x, y);
+      if (vein) {
+        while (stones.colors.length < stones.matrices.length) stones.colors.push(plain);
+        put(stones, x - 0.18, land.ground(x, y) - 0.02, y + 0.16, r(7) * 6.28, 0.75 * size);
+        stones.colors.push(VEIN_TINT[vein]);
+      }
       // Peaks crown the summits of the rock in sight, even where hidden rock beyond rises
       // higher; lower rock gets a few boulders or stays bare.
       const summit = [

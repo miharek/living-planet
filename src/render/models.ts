@@ -180,6 +180,9 @@ const log = (x: number, y: number, z: number) =>
 const BRICK = '#B5523B';
 const BRICK_SHADE = '#8C3A28';
 const SLATE = '#5A6470';
+/** Raw ore, and smelted metal (step 4, machines). */
+const ORE_RED = '#9C5A3C';
+const METAL = '#AEB8C2';
 
 export const buildingModels = {
   hut: () => merge(...house(0.42, 0.3, 0, 0, P.roofs[0])),
@@ -422,7 +425,70 @@ export const buildingModels = {
       paint(new ConeGeometry(0.07, 0.18, 6).translate(0, 0.17, 0), P.light),
       paint(new ConeGeometry(0.04, 0.11, 6).translate(0.03, 0.14, 0.02), '#F08A3A'),
     ),
+  // A squat stone furnace with a glowing mouth and a tall chimney (step 4, machines).
+  furnace: () =>
+    merge(
+      box(0.4, 0.3, 0.36, 0, 0, 0, P.stone[0], P.stone[1]),
+      box(0.3, 0.06, 0.28, 0, 0.3, 0, P.stone[1], P.stone[0]),
+      box(0.14, 0.1, 0.02, 0, 0.04, 0.18, '#F08A3A'),
+      box(0.18, 0.03, 0.04, 0, 0.14, 0.19, P.stone[1]),
+      box(0.1, 0.5, 0.1, 0.11, 0.3, -0.1, P.rockShade, P.rock),
+      box(0.12, 0.03, 0.12, 0.11, 0.8, -0.1, P.stone[1]),
+      paint(
+        new CylinderGeometry(0.05, 0.06, 0.08, 6).translate(-0.24, 0.04, 0.12),
+        ORE_RED,
+        ORE_RED,
+      ),
+    ),
+  // A timber tower over the vein, its engine box to one side; the bit turns apart (scene.ts).
+  drill: () =>
+    merge(
+      ...[
+        [-0.17, -0.17],
+        [0.17, -0.17],
+        [-0.17, 0.17],
+        [0.17, 0.17],
+      ].map(([x, z]) =>
+        paint(
+          new BoxGeometry(0.035, 0.66, 0.035)
+            .translate(0, 0.33, 0)
+            .rotateX(-z! * 0.35)
+            .rotateZ(x! * 0.35)
+            .translate(x!, 0, z!),
+          P.trunk,
+        ),
+      ),
+      box(0.22, 0.04, 0.22, 0, 0.62, 0, P.plank, P.trunk),
+      box(0.3, 0.03, 0.03, 0, 0.32, 0.12, P.trunk),
+      box(0.3, 0.03, 0.03, 0, 0.32, -0.12, P.trunk),
+      box(0.16, 0.14, 0.14, 0.3, 0, 0.12, SLATE, P.stone[1]),
+      box(0.04, 0.12, 0.04, 0.33, 0.14, 0.1, P.rockShade),
+    ),
+  // Planks on two rollers, laid along z (step 4, machines).
+  belt: () =>
+    merge(
+      box(0.32, 0.03, 1.0, 0, 0.07, 0, P.plank, P.trunk),
+      ...[-0.36, 0, 0.36].map((z) =>
+        paint(
+          new CylinderGeometry(0.04, 0.04, 0.36, 6).rotateZ(Math.PI / 2).translate(0, 0.05, z),
+          SLATE,
+        ),
+      ),
+      ...[-0.36, 0.36].flatMap((z) => [
+        box(0.03, 0.07, 0.03, -0.17, 0, z, P.trunk),
+        box(0.03, 0.07, 0.03, 0.17, 0, z, P.trunk),
+      ]),
+    ),
 } satisfies Record<string, () => BufferGeometry>;
+
+/** The drill's bit and its turning wheel, turned about y by the drawing clock (scene.ts). */
+export const drillBit = () =>
+  merge(
+    paint(new CylinderGeometry(0.03, 0.03, 0.62, 6).translate(0, 0.31, 0), SLATE),
+    paint(new ConeGeometry(0.06, 0.1, 6).rotateX(Math.PI).translate(0, 0.02, 0), P.stone[1]),
+    box(0.22, 0.03, 0.04, 0, 0.5, 0, '#C9A04A'),
+    box(0.04, 0.03, 0.22, 0, 0.5, 0, '#C9A04A'),
+  );
 
 // Stock (REWORK R2): one piece of a pile, resting on y = 0. Piles are built of these.
 
@@ -465,6 +531,18 @@ export const pieces = {
     model: () => box(0.11, 0.045, 0.06, 0, 0, 0, BRICK, BRICK_SHADE),
     across: 0.068,
     up: 0.046,
+  },
+  // A lump of ore, and a bar of metal (step 4, machines).
+  ore: {
+    model: () =>
+      paint(new DodecahedronGeometry(0.045, 0).translate(0, 0.04, 0), ORE_RED, '#6E3E2A'),
+    across: 0.085,
+    up: 0.07,
+  },
+  metal: {
+    model: () => box(0.12, 0.035, 0.05, 0, 0, 0, '#D8DEE4', METAL),
+    across: 0.06,
+    up: 0.036,
   },
 };
 

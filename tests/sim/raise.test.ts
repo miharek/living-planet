@@ -53,7 +53,15 @@ describe('raising a landmark', () => {
     const tower = landmark('tower');
     const quarried = place(tower.s, 'quarry');
     const at = tower.at;
-    expect(raisedBonus(quarried)).toEqual({ wood: 0, stone: 0, food: 0, supplies: 0, bricks: 0 });
+    expect(raisedBonus(quarried)).toEqual({
+      wood: 0,
+      stone: 0,
+      food: 0,
+      supplies: 0,
+      bricks: 0,
+      ore: 0,
+      metal: 0,
+    });
     const twice = raise(raise(quarried, at), at);
     expect(raisedBonus(twice).stone).toBeCloseTo(0.2);
     expect(rates(twice).stone / rates(quarried).stone).toBeCloseTo(1.2);
@@ -64,6 +72,8 @@ describe('raising a landmark', () => {
       food: 0.05,
       supplies: 0.05,
       bricks: 0,
+      ore: 0,
+      metal: 0,
     });
     const light = landmark('lighthouse');
     expect(raisedBonus(raise(light.s, light.at)).supplies).toBeCloseTo(0.1);

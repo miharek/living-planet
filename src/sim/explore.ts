@@ -1,4 +1,4 @@
-import { caps, idle, type BuildingId } from './buildings';
+import { BUILDINGS, caps, idle, type BuildingId } from './buildings';
 import { effectiveRates, hunger, rates, warmth, wellFed } from './economy';
 import { EXPLORE } from '../balance';
 import {
@@ -52,6 +52,10 @@ export interface AwayReport {
   finished: BuildingId[];
   /** Places scouts came upon in the meantime, in the order they were found. */
   discovered: Entry[];
+  /** What machines made in the meantime: only they make these while the explorer is away. */
+  machined: Partial<Resources>;
+  /** Ore the furnaces smelted in the meantime. */
+  smelted: number;
 }
 
 function wintersBetween(from: number, to: number): number {
@@ -100,5 +104,15 @@ export function awayReport(before: State, after: State): AwayReport {
       .filter((b) => before.plans.some((p) => p.x === b.x && p.y === b.y && p.type === b.type))
       .map((b) => b.type),
     discovered: after.journal.slice(before.journal.length),
+    smelted: Math.max(0, before.resources.ore + gained.ore - after.resources.ore),
+    machined: Object.fromEntries(
+      [
+        ...new Set(
+          after.buildings.flatMap((b) => Object.keys(BUILDINGS[b.type].machine?.makes ?? {})),
+        ),
+      ]
+        .filter((res) => gained[res as Resource] >= 1)
+        .map((res) => [res, gained[res as Resource]]),
+    ),
   };
 }

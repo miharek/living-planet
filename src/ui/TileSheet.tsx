@@ -1,6 +1,6 @@
 import type { Signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { CLEAR, FINDS, WELL_FED } from '../balance';
+import { CLEAR, FINDS, MACHINES, WELL_FED } from '../balance';
 import {
   cannotClear,
   cannotRaise,
@@ -43,6 +43,7 @@ import {
 import { season, type Season } from '../sim/time';
 import { RESOURCES, type Resource, type State } from '../sim/state';
 import { key, revealed, terrain } from '../sim/world';
+import { linked, machineWhy, veinAt, VEINS } from '../sim/machines';
 import {
   amounts,
   capital,
@@ -216,6 +217,7 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
         research={research}
         teaches={teachesAt(s, s.buildings[index]!) * Math.min(hunger(s), warmth(s))}
         wait={(cost) => readyText(readyIn(s, cost), blocked(s, cost))}
+        machine={machineLine(s, index)}
       />
     );
   } else if (findHere(s, t.x, t.y)) {
@@ -263,7 +265,8 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     const kind = terrain(s, t.x, t.y);
     // A sight, or a find already looked at, keeps its name and its story.
     const place = placeAt(s, t.x, t.y);
-    title = place ? placeName(s, place, t.x, t.y) : capital(kind);
+    const vein = veinAt(s, t.x, t.y);
+    title = place ? placeName(s, place, t.x, t.y) : vein ? VEINS[vein].name : capital(kind);
     // What has been discovered, and no landmark that already stands.
     const fits = (Object.keys(BUILDINGS) as BuildingId[]).filter(
       (id) =>
@@ -279,6 +282,11 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     const site = s.found.includes(key(t.x, t.y)) ? siteOf(findAt(s, t.x, t.y)) : undefined;
     body = (
       <>
+        {!place && vein && (
+          <p class="note">
+            {VEINS[vein].said} Mine it with a pickaxe for ore, or set a drill on it.
+          </p>
+        )}
         {place && (
           <p class="note">
             {placeLine(s, place, t.x, t.y)}
@@ -360,6 +368,18 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
       </p>
     </section>
   );
+}
+
+/** A machine's status line (step 4): what it makes a minute, or what it waits for. */
+function machineLine(s: State, index: number): string | null {
+  const type = s.buildings[index]!.type;
+  if (type === 'belt')
+    return linked(s)[index]
+      ? 'Linked to the stores: machines within reach of it work'
+      : `Not linked yet: lay it within ${MACHINES.reach} cells of home, a storehouse or a linked belt`;
+  const m = BUILDINGS[type].machine;
+  if (!m) return null;
+  return machineWhy(s, index) ?? `Working · ${amounts(m.makes)} a minute, using ${amounts(m.uses)}`;
 }
 
 /** What a building that makes nothing is for, said on its card: "Home for 2". */
@@ -470,6 +490,8 @@ function BuildingInfo(props: {
   teaches: number;
   /** When a cost would be in the stores, said calmly; null if it is there now. */
   wait: (cost: Partial<Record<Resource, number>>) => string | null;
+  /** A machine's line: running, or what it waits for; null for anything else. */
+  machine: string | null;
 }) {
   const { type, working, tile, act, now, foodShare, fireShare } = props;
   const pace = (res: Resource) =>
@@ -514,7 +536,8 @@ function BuildingInfo(props: {
           : Object.keys(def.storage).length
             ? `${article(grownTo)} holds ${holds(def.storage, next)} instead of ${holds(def.storage, props.level)}.`
             : null;
-  if (crew && props.resting)
+  if (props.machine) status = props.machine;
+  else if (crew && props.resting)
     status = `Resting · its ${crew > 1 ? 'helpers are' : 'helper is'} free for other work`;
   else if (crew) {
     status = working

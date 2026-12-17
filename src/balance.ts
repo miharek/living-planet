@@ -120,7 +120,15 @@ export const DAY_SECONDS = 8 * 60;
  * Resources a new world starts with (SPEC section 10). No wood and no stone: the first hut is
  * chopped for by hand (step 1, gather by hand).
  */
-export const START_RESOURCES = { wood: 0, stone: 0, food: 30, supplies: 12, bricks: 0 };
+export const START_RESOURCES = {
+  wood: 0,
+  stone: 0,
+  food: 30,
+  supplies: 12,
+  bricks: 0,
+  ore: 0,
+  metal: 0,
+};
 
 /** Each raise of a landmark costs this many times the one before, from its building cost. */
 export const RAISE_GROWTH = 2;
@@ -153,15 +161,19 @@ export const RECIPE_NUMBERS = {
   'fishing-rod': { wood: 8 },
   sickle: { wood: 4, stone: 6 },
   handcart: { wood: 40, stone: 10 },
+  // Machines (step 4): set down by hand like a campfire.
+  furnace: { stone: 20, wood: 10 },
+  drill: { wood: 20, stone: 10, metal: 6 },
+  belt: { wood: 3, metal: 1 },
 };
 
 /** How many times more a gather gives with each tool carried, by terrain; factors multiply. */
 export const TOOLS = {
   'stone-axe': { forest: 2 },
-  pickaxe: { rock: 2 },
+  pickaxe: { rock: 2, ore: 2 },
   'fishing-rod': { water: 2 },
   sickle: { grass: 2 },
-  handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5 },
+  handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5, ore: 1.5 },
 };
 
 /** A workbench is close by when it stands this near the explorer, in cells. */
@@ -223,7 +235,33 @@ export const BUILDING_NUMBERS = {
   // Crafted from the recipe book and set down by hand, not planned (step 2, crafting).
   workbench: { cost: RECIPE_NUMBERS.workbench },
   campfire: { cost: RECIPE_NUMBERS.campfire },
+  // Machines (step 4): no helpers. What each burns and uses, and makes, a minute while linked
+  // to the stores; `storage` is the hopper each adds to its output's cap.
+  furnace: {
+    cost: RECIPE_NUMBERS.furnace,
+    storage: { metal: 50 },
+    machine: { uses: { wood: 2, ore: 2 }, makes: { metal: 1 } },
+  },
+  drill: {
+    cost: RECIPE_NUMBERS.drill,
+    storage: { ore: 100 },
+    machine: { uses: { wood: 1 }, makes: { ore: 4 } },
+  },
+  belt: { cost: RECIPE_NUMBERS.belt },
 };
+
+/**
+ * How machines reach the stores (step 4): a machine or belt within `reach` cells of home or a
+ * store building is linked; belts link to each other within `belt` cells. While any machine
+ * stands, time runs in steps of at most `step` seconds, so time away runs them as play does.
+ */
+export const MACHINES = { reach: 3, belt: 1.5, step: 30 };
+
+/**
+ * Ore veins on rock (step 4), from the seed: each kind's share of rock cells. Both smelt to
+ * metal for now; kept apart so later recipes can tell them apart.
+ */
+export const ORE = { copper: 0.12, iron: 0.1 };
 
 /**
  * What each study costs in knowledge, and what it gives (docs/EVOLVE.md, E2). A school
@@ -292,10 +330,12 @@ export const GATHER = {
   rock: { stone: 2 },
   water: { food: 2 },
   grass: { food: 1 },
+  // A vein on rock, mined with a pickaxe (step 4). Not a terrain: see sim/gather.ts, kindAt.
+  ore: { ore: 2 },
 };
 
 /** Game seconds a gathered cell stays spent before it grows back, by its terrain. */
-export const REGROW = { forest: 180, rock: 300, water: 60, grass: 90 };
+export const REGROW = { forest: 180, rock: 300, water: 60, grass: 90, ore: 240 };
 
 /** The most spent cells kept; past this the oldest grows back early. */
 export const SPENT_MOST = 64;
@@ -498,5 +538,6 @@ export const NIGHT = {
     'long-hall': 3,
     lantern: 1.5,
     kiln: 1.5,
+    furnace: 1.5,
   } as Partial<Record<string, number>>,
 };

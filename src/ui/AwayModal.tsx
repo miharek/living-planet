@@ -26,7 +26,13 @@ export function AwayModal({
 }) {
   // Food is said after eating and wood after burning, so the headline is what the store
   // actually gained or lost.
-  const used: Resources = { ...noResources(), food: report.eaten, wood: report.burned };
+  const used: Resources = {
+    ...noResources(),
+    food: report.eaten,
+    wood: report.burned,
+    ore: report.smelted,
+  };
+  const machined = Object.entries(report.machined) as [Resource, number][];
   const change = (res: Resource) => Math.round(report.gained[res] - used[res]);
   const gains = RESOURCES.filter((res) => change(res) !== 0);
   const nights =
@@ -80,6 +86,12 @@ export function AwayModal({
           {report.hungry || report.cold
             ? `. The ${report.hungry && report.cold ? 'food and firewood' : report.hungry ? 'food' : 'firewood'} ran out, so work is slower until there is more.`
             : '.'}
+        </p>
+      )}
+      {machined.length > 0 && (
+        <p>
+          Your machines made {listOf(machined.map(([res, n]) => `${Math.floor(n)} ${res}`))}, with
+          no helper at them.
         </p>
       )}
       <h3>In the stores</h3>

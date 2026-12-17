@@ -516,6 +516,28 @@ section 6):
   and the warm pools of fires and lit windows are drawn as wide as the warmth
   they give, from the one pool mesh.
 
+### 13d. Machines that automate (step 4, docs/DECISIONS.md)
+
+- Ore and metal are resources. Ore shows in the bar once some is mined; metal
+  once a furnace stands.
+- Copper and iron veins lie on rock from the seed alone (`ORE` in balance.ts,
+  sim/ore.ts), each with a name and a sentence, drawn as a stained boulder.
+  With a pickaxe the one button says Mine on a vein and gives ore; without one
+  a vein is rock and gives stone.
+- Three recipes known from the start, set down from the book: a furnace (20
+  stone, 10 wood), a drill (20 wood, 10 stone, 6 metal; on a vein only) and a
+  belt (3 wood, 1 metal). A machine's `machine` entry in `BUILDING_NUMBERS`
+  says what it uses and makes a minute: the drill burns 1 wood for 4 ore, the
+  furnace 2 wood and 2 ore for 1 metal. Each adds a hopper to its output's cap.
+- Machines take no helpers. One works only while linked: within 3 cells of
+  home or a store building, or of a belt that is; belts link within 1.5 cells.
+  It takes what it uses from the stores and puts what it makes in, as far as
+  stores, fuel and inputs go, a share when short. `runMachines` runs in
+  `advance`, in steps of at most 30 seconds while a machine stands, so time
+  away runs them within store capacity. The away report says what they made.
+- A machine's sheet says whether it works or what it waits for. The drill's bit
+  turns, the furnace smokes and glows at night and warms 1.5 cells.
+
 Production:
 
 - `rates(state)` returns the per-minute rate for each resource from all working
@@ -991,7 +1013,7 @@ Performance of the scene:
   given (version 4), scouts' trips, explorations and the journal (version 5),
   resources, lifetime totals, insights, game clock, and the real time of the
   last save. Version 4 of this game adds the explorer's pack and found recipes;
-  version 5 adds the explorer's warmth and fullness.
+  version 5 adds the explorer's warmth and fullness; version 6 adds ore and metal.
 - Autosave every 5 seconds when something changed, and when the page is hidden.
 - Each version change adds a migration function and a test with a sample save
   of the old version. Old saves must always load.

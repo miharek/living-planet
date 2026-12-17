@@ -8,7 +8,7 @@ import { findStart, type Land } from './world';
  * Every resource, in the order the bar shows them. A material is added here alone: empty
  * stocks, caps and saves are built from this list (docs/LOOP.md, the ladder).
  */
-export const RESOURCES = ['wood', 'stone', 'food', 'supplies', 'bricks'] as const;
+export const RESOURCES = ['wood', 'stone', 'food', 'supplies', 'bricks', 'ore', 'metal'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Resources = Record<Resource, number>;
 /** The four every world has from the start; materials join them as the world climbs. */
@@ -134,9 +134,10 @@ export function known(state: State, res: Resource): boolean {
     BASICS.includes(res) ||
     state.resources[res] > 0 ||
     state.produced[res] > 0 ||
-    state.buildings.some(
-      (b) => res in ((BUILDING_NUMBERS[b.type] as { produces?: object }).produces ?? {}),
-    )
+    state.buildings.some((b) => {
+      const n = BUILDING_NUMBERS[b.type] as { produces?: object; machine?: { makes: object } };
+      return res in (n.produces ?? {}) || res in (n.machine?.makes ?? {});
+    })
   );
 }
 

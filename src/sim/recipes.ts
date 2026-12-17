@@ -1,5 +1,5 @@
 import { BENCH_NEAR, RECIPE_NUMBERS, TOOLS, VIEW } from '../balance';
-import { aName, canPlace, type BuildingId } from './buildings';
+import { aName, BUILDINGS, canPlace, type BuildingId } from './buildings';
 import { findAt, type FindId } from './finds';
 import { hash2 } from './hash';
 import { RESOURCES, type Resource, type State } from './state';
@@ -97,6 +97,30 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     parts: ['whetstone'],
     at: 'workbench',
     known: false,
+  },
+  furnace: {
+    name: 'Furnace',
+    does: 'Set down near the stores, it smelts ore into metal on its own, burning wood.',
+    makes: { building: 'furnace' },
+    parts: [],
+    at: null,
+    known: true,
+  },
+  drill: {
+    name: 'Drill',
+    does: 'Set down on a vein near the stores, it digs ore on its own, burning wood.',
+    makes: { building: 'drill' },
+    parts: [],
+    at: null,
+    known: true,
+  },
+  belt: {
+    name: 'Belt',
+    does: 'One cell of planks on rollers: lay them in a line to link a far machine to the stores.',
+    makes: { building: 'belt' },
+    parts: [],
+    at: null,
+    known: true,
   },
   handcart: {
     name: 'Handcart',
@@ -224,7 +248,11 @@ export function missing(state: State, id: RecipeId): string[] {
     if (carried(state, p) < n) out.push(`${PARTS[p].name}, ${PARTS[p].where}`);
   if (r.at === 'workbench' && !benchNear(state)) out.push('A workbench close by');
   if ('building' in r.makes && !craftSpot(state, r.makes.building))
-    out.push(`Open ground within reach for ${aName(r.makes.building).toLowerCase()}`);
+    out.push(
+      BUILDINGS[r.makes.building].onVein
+        ? 'A copper or iron vein within reach'
+        : `Open ground within reach for ${aName(r.makes.building).toLowerCase()}`,
+    );
   return out;
 }
 

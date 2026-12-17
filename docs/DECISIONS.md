@@ -257,3 +257,51 @@ Tests that prove it:
 - E2E: at night away from warmth the title card says the explorer is cold and warmth falls;
   a campfire set down beside them warms them up again; a hungry explorer eats with the Eat
   button.
+
+## Step 4, machines that automate: the plan, 17 December 2026
+
+1. Two new resources join the bar's list: `ore` and `metal`. Ore shows once the explorer has
+   mined some; metal once the first furnace stands, as bricks do with the kiln. Save version 6
+   adds both, at 0, to the stores and the lifetime totals, with a migration and samples.
+2. Ore lies in veins on rock from the seed alone (`ORE` in `balance.ts`): a copper vein or an
+   iron vein, each with a name and a sentence. Both give ore for now; they are kept apart in
+   the table so later recipes can tell them apart. Veins are drawn as a tinted boulder from
+   the existing rock batch, so the drawing budget does not grow.
+3. With a pickaxe carried, the one button says Mine on a vein, and a mine gives ore (`GATHER`
+   gains `ore`, `REGROW` too). Without one a vein is rock like any other and gives stone.
+4. Three recipes, known from the start, set down like a campfire: a furnace (smelts ore with
+   wood into metal), a drill (set on a vein only; digs ore and burns wood), and a belt (one
+   cell of carrying). Their numbers live in `RECIPE_NUMBERS`; what each burns, uses and makes
+   a minute lives in the building's own `machine` entry in `BUILDING_NUMBERS`, so a machine is
+   a row in a table.
+5. Machines take no helpers. A machine works only when it is linked to the stores: within
+   `MACHINES.reach` cells of home (where the explorer began) or of a store building, or of a
+   belt that is linked; belts link to each other within `MACHINES.belt` cells. Each minute it
+   takes what it uses and burns from the stores and puts what it makes in, as far as the stores
+   hold it and as far as its fuel and inputs go: a partial share when short, nothing lost.
+6. `sim/machines.ts` runs them in `advance` after the town's own work, in steps of at most
+   `MACHINES.step` seconds while any machine stands, so time away runs them as play does,
+   within store capacity. The away report says what the machines made.
+7. The tile sheet of a machine says in one line whether it runs, and if not what it waits for
+   (wood to burn, ore to smelt, room in the stores, a link to the stores).
+8. Drawn low-poly: a stone furnace with a chimney and a glowing mouth (lit at night, with smoke),
+   a timber drill tower over a vein with a turning bit, and a plank belt on rollers. The bit
+   turns in the shared moving-things mesh, by the drawing clock, so it moves only while the page
+   shows and stills with reduced motion. No new draw call for motion.
+
+Tests that prove it:
+
+- Veins lie only on rock, from the seed; over seeds 1 to 10 one lies within 12 cells of home.
+- With a pickaxe a vein mines for ore and says Mine; without one it breaks for stone.
+- A drill can be set down only on a vein within reach; the book lists what is missing.
+- A linked drill with wood makes ore and burns wood at its table rates; one out of reach of
+  any store makes nothing until a chain of belts links it, then it works.
+- A furnace turns ore and wood into metal; with no ore it makes nothing and loses nothing.
+- Without wood a machine makes nothing; with too little it makes its share.
+- A machine stops at the store's cap and takes nothing more.
+- Machines need no helpers: with no homes at all a drill works.
+- Eight hours away run the machines within capacity, and the away report counts their ore.
+- Metal is known once a furnace stands.
+- A version 5 save loads into version 6 with no ore or metal; a version 6 sample keeps them.
+- E2E: with metal in, the player sets down a furnace from the book and it shows; a vein says
+  Mine with a pickaxe; a drill set down on a vein makes ore over time.

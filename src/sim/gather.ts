@@ -2,6 +2,7 @@ import { GATHER, REGROW, SPENT_MOST, VIEW } from '../balance';
 import { planAt } from './plans';
 import { toolFactor } from './recipes';
 import { addCapped, caps } from './economy';
+import { veinAt } from './ore';
 import type { Resource, State } from './state';
 import { disc, key, terrain } from './world';
 
@@ -14,9 +15,16 @@ export const HAND: Record<Gatherable, string> = {
   rock: 'Break',
   water: 'Fish',
   grass: 'Pick',
+  ore: 'Mine',
 };
 
 const gatherable = (kind: string): kind is Gatherable => kind in GATHER;
+
+/** What a cell gives by hand: its terrain, or ore for a vein when a pickaxe is carried. */
+export function kindAt(state: State, x: number, y: number): string {
+  const kind = terrain(state, x, y);
+  return kind === 'rock' && state.pack.includes('pickaxe') && veinAt(state, x, y) ? 'ore' : kind;
+}
 
 /** Whether the cell was gathered and has not grown back yet. */
 export function isSpent(state: State, x: number, y: number): boolean {
@@ -27,7 +35,7 @@ export function isSpent(state: State, x: number, y: number): boolean {
 
 function grown(state: State, [k, at]: [string, number]): boolean {
   const [x, y] = k.split(',').map(Number) as [number, number];
-  const kind = terrain(state, x, y);
+  const kind = kindAt(state, x, y);
   return !gatherable(kind) || state.time - at >= REGROW[kind];
 }
 
@@ -37,7 +45,7 @@ export const spentNow = (state: State): string[] =>
 
 /** Null if the explorer can gather (x, y) now, otherwise the one reason they cannot. */
 export function cannotGather(state: State, x: number, y: number): string | null {
-  const kind = terrain(state, x, y);
+  const kind = kindAt(state, x, y);
   if (!gatherable(kind)) return 'Nothing to gather here';
   if (Math.hypot(x - state.me.x, y - state.me.y) > VIEW.reach) return 'Too far to reach';
   if (state.buildings.some((b) => b.x === x && b.y === y)) return 'Something is built here';
@@ -51,7 +59,7 @@ export function cannotGather(state: State, x: number, y: number): string | null 
 
 /** Gathers (x, y) into the town's stores and leaves it spent; forgets what has grown back. */
 export function gather(state: State, x: number, y: number): State {
-  const kind = terrain(state, x, y) as Gatherable;
+  const kind = kindAt(state, x, y) as Gatherable;
   const factor = toolFactor(state, kind);
   const gives = Object.fromEntries(
     Object.entries(GATHER[kind]).map(([res, n]) => [res, Math.round(n * factor)]),
@@ -70,7 +78,7 @@ export function nearestGather(state: State): { x: number; y: number; kind: Gathe
   return (
     disc(Math.round(x), Math.round(y), Math.ceil(VIEW.reach))
       .filter(([cx, cy]) => cannotGather(state, cx, cy) === null)
-      .map(([cx, cy]) => ({ x: cx, y: cy, kind: terrain(state, cx, cy) as Gatherable }))
+      .map(([cx, cy]) => ({ x: cx, y: cy, kind: kindAt(state, cx, cy) as Gatherable }))
       .sort(
         (a, b) =>
           +(a.kind === 'grass') - +(b.kind === 'grass') ||

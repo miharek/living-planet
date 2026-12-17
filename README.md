@@ -34,6 +34,11 @@ Play it at https://miharek.github.io/living-planet/
   town's food (or press Eat). Run out and you walk slower, then wake by the nearest campfire
   or at home at dawn, with nothing lost. Nothing attacks, and nothing drains while you are
   away.
+- Machines: copper and iron veins lie on rock. With a pickaxe the one button says Mine and
+  gives ore. From the recipe book set down a furnace (ore and wood into metal), a drill on a
+  vein (digs ore on its own, burning wood) and belts that link a far machine to the stores.
+  Machines need no helpers, keep working while you are away within store room, and the away
+  report says what they made.
 
 Next, chosen by the owner: parts found out in the world, recipes, and a bike. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

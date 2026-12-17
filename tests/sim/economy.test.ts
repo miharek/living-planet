@@ -17,11 +17,35 @@ function cutting(wood: number): State {
 describe('a new world', () => {
   it('starts with the resources of SPEC section 10, at 08:00 on day 1', () => {
     const state = newWorld(3);
-    expect(state.resources).toEqual({ wood: 0, stone: 0, food: 30, supplies: 12, bricks: 0 });
-    expect(state.produced).toEqual({ wood: 0, stone: 0, food: 0, supplies: 0, bricks: 0 });
+    expect(state.resources).toEqual({
+      wood: 0,
+      stone: 0,
+      food: 30,
+      supplies: 12,
+      bricks: 0,
+      ore: 0,
+      metal: 0,
+    });
+    expect(state.produced).toEqual({
+      wood: 0,
+      stone: 0,
+      food: 0,
+      supplies: 0,
+      bricks: 0,
+      ore: 0,
+      metal: 0,
+    });
     expect(state.buildings).toEqual([]);
     expect(clock(state)).toEqual({ day: 1, hour: 8 });
-    expect(caps(state)).toEqual({ wood: 150, stone: 150, food: 150, supplies: 150, bricks: 150 });
+    expect(caps(state)).toEqual({
+      wood: 150,
+      stone: 150,
+      food: 150,
+      supplies: 150,
+      bricks: 150,
+      ore: 150,
+      metal: 150,
+    });
   });
 });
 

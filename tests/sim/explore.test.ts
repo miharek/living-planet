@@ -79,7 +79,7 @@ describe('away report', () => {
       fed: false,
       burned: 0,
       cold: false,
-      gained: { wood: 150, stone: 0, food: 0, supplies: 0, bricks: 0 },
+      gained: { wood: 150, stone: 0, food: 0, supplies: 0, bricks: 0, ore: 0, metal: 0 },
       nights: 7,
       // The first night brings lanterns, the sixth preserving.
       learned: ['lanterns', 'preserving'],
@@ -93,6 +93,8 @@ describe('away report', () => {
       idle: [],
       finished: [],
       discovered: [],
+      machined: {},
+      smelted: 0,
     });
   });
 

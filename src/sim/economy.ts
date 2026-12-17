@@ -1,4 +1,5 @@
 import {
+  MACHINES,
   PLAN_STEP_SECONDS,
   AGE_WINTER,
   EAT_PER_MINUTE,
@@ -21,6 +22,7 @@ import { findBonus, siteBoost } from './finds';
 import { boost } from './insights';
 import { ageBoost, type Age } from './lean';
 import { deliver } from './plans';
+import { anyMachine, runMachines } from './machines';
 import { settle } from './progress';
 import { learn, teaching } from './research';
 import { scout } from './scouts';
@@ -186,8 +188,9 @@ export function advance(state: State, seconds: number): State {
       untilNextSeason(s),
       untilNextDawn(s),
       s.plans.length || s.trips.length ? PLAN_STEP_SECONDS : Infinity,
+      anyMachine(s) ? MACHINES.step : Infinity,
     );
-    s = settle(learn(deliver(scout(run(s, step)))));
+    s = settle(learn(deliver(scout(runMachines(run(s, step), step)))));
     left -= step;
   }
   return settle(s);

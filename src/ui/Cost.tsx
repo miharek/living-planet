@@ -40,6 +40,22 @@ const ICONS: Record<Resource, preact.JSX.Element> = {
       <path d="M8 8.5 V13.5" stroke="#8c3a28" stroke-width="1" />
     </>
   ),
+  // A lump of ore with a glint.
+  ore: (
+    <>
+      <path d="M2 10 L4.5 4 L10 2.5 L14 7 L12.5 13 L5.5 14 Z" fill="#9c5a3c" />
+      <path d="M4.5 4 L10 2.5 L9 7 Z" fill="#c77b4a" />
+      <circle cx="10.5" cy="9.5" r="1.2" fill="#e0b080" />
+    </>
+  ),
+  // A bar of metal.
+  metal: (
+    <>
+      <path d="M1.5 11 L4 6 H14.5 L12 11 Z" fill="#d8dee4" />
+      <path d="M1.5 11 H12 V13.5 H1.5 Z" fill="#8f9aa5" />
+      <path d="M12 11 L14.5 6 V8.5 L12 13.5 Z" fill="#aeb8c2" />
+    </>
+  ),
 };
 
 export function Icon({ res }: { res: Resource }) {

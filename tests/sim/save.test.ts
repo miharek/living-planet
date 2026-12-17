@@ -74,6 +74,18 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 5 world with no ore or metal, and keeps what a version 6 one holds', () => {
+    const v5 = fromSave(sample(5)).state;
+    expect([v5.resources.ore, v5.resources.metal, v5.produced.ore, v5.produced.metal]).toEqual([
+      0, 0, 0, 0,
+    ]);
+    const v6 = fromSave(sample(6)).state;
+    expect([v6.resources.ore, v6.resources.metal, v6.produced.ore]).toEqual([12, 3, 40]);
+    const odd = sample(6);
+    delete odd.resources.ore;
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;
