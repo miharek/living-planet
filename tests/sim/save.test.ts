@@ -66,6 +66,14 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('brings a version 4 explorer in warm and full, and keeps a version 5 one as it was', () => {
+    expect(fromSave(sample(4)).state.body).toEqual({ warmth: 1, fullness: 1 });
+    expect(fromSave(sample(5)).state.body).toEqual({ warmth: 0.4, fullness: 0.75 });
+    const odd = sample(5);
+    odd.body.warmth = 2;
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

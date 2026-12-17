@@ -17,6 +17,8 @@ import { keepUnreadable, readSave, writeSave, writeSaveNow } from './save/storag
 import { apply, type Action } from './sim/actions';
 import { advance, effectiveRates, wellFed } from './sim/economy';
 import { awayReport, type AwayReport } from './sim/explore';
+import { cannotEat, dawnCame, live, localHour, worn } from './sim/night';
+import { glowAt } from './render/lighting';
 import { newWorld, type State } from './sim/state';
 import { clock, season } from './sim/time';
 import { disc, frontier, key, revealed, revealedTiles, terrain, worldName } from './sim/world';
@@ -51,6 +53,9 @@ function freshWorld(): State {
   // Tests about later play may open a world with stock in, as ?wood=60&stone=10.
   for (const res of RESOURCES)
     if (hooks && params.has(res)) world.resources[res] = Number(params.get(res));
+  // And tests about the night may open with the explorer cold or hungry, as ?warmth=0.2.
+  for (const part of ['warmth', 'fullness'] as const)
+    if (hooks && params.has(part)) world.body[part] = Number(params.get(part));
   return advance(world, ((((startHour - START_HOUR) % 24) + 24) % 24) * (DAY_SECONDS / 24));
 }
 
@@ -61,7 +66,7 @@ async function load(): Promise<{ world: State; report: AwayReport | null; notice
   try {
     const saved = fromSave(raw);
     const away = Math.min(Math.max(0, (Date.now() - saved.savedAt) / 1000), AWAY_CAP_SECONDS);
-    const world = advance(saved.state, away);
+    const world = live(advance(saved.state, away), away);
     const report = away >= AWAY_REPORT_MIN_SECONDS ? awayReport(saved.state, world) : null;
     return { world, report, notice: null };
   } catch (e) {
@@ -413,6 +418,12 @@ setInterval(() => {
   if (result.ok) state.value = result.state;
 }, VIEW.tick * 1000);
 effect(() => view.setHour(clock(state.value).hour));
+// The dark closes in around the explorer at night, by the hour where they stand.
+effect(() =>
+  document.documentElement.style.setProperty('--night', glowAt(localHour(state.value)).toFixed(2)),
+);
+/** Whether the explorer can eat a meal now, for the Eat button. */
+const canEat = computed(() => cannotEat(state.value) === null);
 // Finds still to search on explored land, and searched springs not yet built on; changes only
 // when land is explored, a find searched or something built.
 const found = computed(() => state.value.found);
@@ -457,8 +468,17 @@ setInterval(() => {
   const seconds = Math.min((now - last) / 1000, AWAY_CAP_SECONDS);
   last = now;
   const before = state.value;
-  state.value = advance(before, seconds);
+  state.value = live(advance(before, seconds), seconds);
   if (seconds >= AWAY_REPORT_MIN_SECONDS) report.value = awayReport(before, state.value);
+  // A worn-out night ends at dawn, rested by the fire or at home.
+  else if (worn(before) && dawnCame(state.value, seconds)) {
+    const { me } = state.value;
+    const byFire = me.x !== 0 || me.y !== 0;
+    toasts.value = [
+      ...toasts.peek(),
+      `You wake ${byFire ? 'by the campfire' : 'at home'} at dawn, rested. Nothing was lost.`,
+    ];
+  }
   if (now - lastSave >= AUTOSAVE_SECONDS * 1000) {
     lastSave = now;
     save(now);
@@ -486,6 +506,7 @@ render(
     act,
     nearest,
     doNearest,
+    canEat,
   }),
   document.getElementById('ui')!,
 );

@@ -463,3 +463,40 @@ export const SIGHT_CHANCE = 0.07;
  * owner's screenshot, 17 December 2026).
  */
 export const SIGHT_GLIMPSE = { from: 15, within: 0 };
+
+/**
+ * The explorer's night (step 3): warmth and fullness run from 0 (out) to 1 (whole), and are
+ * changed by the explorer's own clock (sim/night.ts) each second of play.
+ */
+export const NIGHT = {
+  /** Phases of the explorer's local hour in which the air is cold. */
+  cold: ['dusk', 'night'] as readonly string[],
+  /** Warmth lost a second in the cold away from warmth: out in under a night. */
+  coldPerSecond: 1 / 110,
+  /** Warmth gained a second near warmth, at any hour. */
+  warmPerSecond: 1 / 15,
+  /** Warmth gained a second by day anywhere. */
+  dayWarmPerSecond: 1 / 60,
+  /** Fullness lost a second: empty in about two game days. */
+  hungerPerSecond: 1 / (2 * 8 * 60),
+  /** Near warmth the explorer eats from the town's food when fullness falls below this. */
+  eatBelow: 0.6,
+  /** A meal: food it takes from the town's stores, and fullness it gives. */
+  meal: { food: 4, fills: 0.4 },
+  /** A worn-out explorer (warmth or fullness at 0) walks this share of their pace. */
+  wornPace: 0.5,
+  /** Warmth and fullness a worn-out explorer wakes with at dawn. */
+  wake: 0.5,
+  /** Buildings that give warmth, lit at night, and how far it reaches, in cells. */
+  warmBy: {
+    campfire: 3,
+    camp: 2.5,
+    hut: 2,
+    'stilt-house': 2,
+    'stone-house': 2,
+    'brick-house': 2,
+    'long-hall': 3,
+    lantern: 1.5,
+    kiln: 1.5,
+  } as Partial<Record<string, number>>,
+};

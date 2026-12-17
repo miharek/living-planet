@@ -6,6 +6,7 @@ import { needOf } from '../sim/plans';
 import { PROJECTS, teaching } from '../sim/research';
 import { BASICS, known, RESOURCES, type Resource, type State } from '../sim/state';
 import { clock, phaseAt, season } from '../sim/time';
+import { worn } from '../sim/night';
 import { Icon } from './Cost';
 import { capital, num, short } from './text';
 
@@ -89,6 +90,7 @@ export function TopBar(props: {
           </span>
         )}
         {Math.min(fed, warm) < 1 && <span class="hungry">Out of {out}: work is slower</span>}
+        <Body state={s} />
       </button>
       {/* No label, so a screen reader reads the amounts themselves. */}
       <button class="card resource-bar" onClick={props.ledger}>
@@ -107,5 +109,28 @@ export function TopBar(props: {
         {RESOURCES.filter((res) => !BASICS.includes(res) && known(s, res)).map(cell)}
       </button>
     </header>
+  );
+}
+
+/** A word for each quarter of warmth and of fullness, from run out to whole. */
+const WARMTH = ['Frozen through', 'Cold', 'Cool', 'Warm'];
+const FULLNESS = ['Faint with hunger', 'Hungry', 'Peckish', 'Fed'];
+const word = (words: string[], n: number) => words[n <= 0 ? 0 : Math.min(3, Math.ceil(n * 4) - 1)]!;
+
+/** The explorer's warmth and fullness, as words and thin bars: no numbers on the main screen. */
+function Body({ state }: { state: State }) {
+  const { warmth, fullness } = state.body;
+  return (
+    <span class="body" data-testid="title-body">
+      <span class="feel" data-warmth={warmth.toFixed(3)}>
+        {word(WARMTH, warmth)}
+        <i class="is-warm" style={{ width: `${100 * warmth}%` }} />
+      </span>
+      <span class="feel" data-fullness={fullness.toFixed(3)}>
+        {word(FULLNESS, fullness)}
+        <i class="is-full" style={{ width: `${100 * fullness}%` }} />
+      </span>
+      {worn(state) && <span class="hungry">Worn out: walking slower until a fire or dawn</span>}
+    </span>
   );
 }

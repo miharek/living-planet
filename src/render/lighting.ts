@@ -13,7 +13,7 @@ export interface Lighting {
 
 type Key = [string, string, string, number, string, string, number];
 
-const NIGHT: Key = ['#0B1336', '#1B2A6B', '#8DA3E6', 0.9, '#3B4F9C', '#141B40', 0.75];
+const NIGHT: Key = ['#080F2B', '#141F52', '#8DA3E6', 0.55, '#2F407F', '#0E1330', 0.5];
 const DAY: Key = ['#BFE2F3', '#F4FAFC', '#FFF7EA', 2.3, '#F2F8FC', '#B9BFA6', 1.2];
 
 // Keyframes by game hour: sky top, sky bottom, sun colour and intensity, hemisphere sky, ground, intensity.

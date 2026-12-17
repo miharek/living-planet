@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -33,6 +33,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   },
   // Version 4 crafts (step 2): the explorer carries nothing yet and has found no recipe.
   3: (old) => ({ ...old, version: 4, pack: [], recipes: [] }),
+  // Version 5 has the night (step 3): the explorer comes in warm and full.
+  4: (old) => ({ ...old, version: 5, body: { warmth: 1, fullness: 1 } }),
 };
 
 export function toSave(state: State, savedAt: number): Save {
@@ -137,6 +139,8 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     ) &&
     Array.isArray(s.recipes) &&
     s.recipes.every((id) => Object.hasOwn(RECIPES, id as string)) &&
+    isObj(s.body) &&
+    [s.body.warmth, s.body.fullness].every((n) => isNum(n) && n >= 0 && n <= 1) &&
     isNum(s.savedAt);
   if (!ok) throw new Error(UNREADABLE);
   const state = structuredClone(s) as unknown as Partial<Save>;

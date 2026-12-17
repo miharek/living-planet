@@ -29,6 +29,11 @@ Play it at https://miharek.github.io/living-planet/
   a campfire are known from the start; a fishing rod, a sickle and a handcart are found in
   ruins and under cairns, with the parts they need. Each recipe lists what is still to get.
   Tools make gathering give more; the workbench and campfire are set down beside you.
+- The night: the title card shows how warm and fed the explorer is. Nights are dark and
+  cold; a campfire, a lit home or the town keeps you warm, and near them you eat from the
+  town's food (or press Eat). Run out and you walk slower, then wake by the nearest campfire
+  or at home at dawn, with nothing lost. Nothing attacks, and nothing drains while you are
+  away.
 
 Next, chosen by the owner: parts found out in the world, recipes, and a bike. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

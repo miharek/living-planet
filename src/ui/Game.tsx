@@ -33,6 +33,8 @@ interface Props {
   /** The nearest thing and the button's word for it, or null. */
   nearest: ReadonlySignal<{ x: number; y: number; verb: string } | null>;
   doNearest: () => void;
+  /** Whether the explorer can eat a meal now, from the town's food. */
+  canEat: ReadonlySignal<boolean>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -117,6 +119,11 @@ export function Game(props: Props) {
       {!selected.value && props.who.value === null && !modal && (
         <button class="book card" onClick={() => (panel.value = 'book')}>
           Recipes
+        </button>
+      )}
+      {props.canEat.value && !selected.value && props.who.value === null && !modal && (
+        <button class="eat card" onClick={() => act({ type: 'eat' })}>
+          Eat
         </button>
       )}
       {modal}

@@ -121,6 +121,8 @@ export interface State extends Land {
   pack: string[];
   /** Recipes found, in the order found; those known from the start are not listed. */
   recipes: string[];
+  /** The explorer's warmth and fullness, each 0 (run out) to 1 (whole) (step 3, the night). */
+  body: { warmth: number; fullness: number };
 }
 
 export const noResources = (): Resources =>
@@ -165,5 +167,6 @@ export function newWorld(seed: number): State {
     mapped: chunksAround(origin.x, origin.y, PLANET.sight),
     pack: [],
     recipes: [],
+    body: { warmth: 1, fullness: 1 },
   };
 }

@@ -29,7 +29,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SCOUT, SIGHTS } from '../balance';
+import { NIGHT, SCOUT, SIGHTS } from '../balance';
 import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
 import { noResources, RESOURCES, type Placed, type Resource } from '../sim/state';
@@ -64,6 +64,8 @@ const tall = (b: Placed) =>
   1 + (BUILDINGS[b.type].unique ? 0.12 : 0.3) * Math.min((b.level ?? 1) - 1, 5);
 const wide = (b: Placed) => (BUILDINGS[b.type].unique ? 1 : 1 + 0.08 * ((b.level ?? 1) - 1));
 
+/** A night light's pool on the ground is this many cells across, before warmth widens it. */
+const POOL = 1.5;
 /** Where a building's light sits at night, from its centre: x, height, z. */
 const LIGHTS: Partial<Record<Placed['type'], [number, number, number]>> = {
   hut: [0.12, 0.13, 0.22],
@@ -700,9 +702,11 @@ export function createScene(
       blending: AdditiveBlending,
       depthWrite: false,
     });
-  let pools = empty(new PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), glow(0));
+  let pools = empty(new PlaneGeometry(POOL, POOL).rotateX(-Math.PI / 2), glow(0));
+  // Pools are firelight: warmer than the windows, so the warmth they mark reads on green grass.
+  (pools.material as MeshBasicMaterial).color.set(P.fire);
   let bulbs = empty(new PlaneGeometry(0.42, 0.42), glow(0));
-  let lit: { x: number; y: number; z: number }[] = [];
+  let lit: { x: number; y: number; z: number; pool: number }[] = [];
   const buildingGeometry = new Map<Placed['type'], BufferGeometry>();
   let buildingMeshes: InstancedMesh[] = [];
   let findMeshes: Mesh[] = [];
@@ -1202,7 +1206,9 @@ export function createScene(
       const l = LIGHTS[b.type];
       if (!l) return [];
       const p = around(b, l, turnOf(b));
-      return [{ ...p, y: baseOf(b) + l[1] * tall(b) }];
+      // A pool as wide as the warmth the building gives the explorer (step 3, the night).
+      const warm = NIGHT.warmBy[b.type];
+      return [{ ...p, y: baseOf(b) + l[1] * tall(b), pool: warm ? (2 * warm) / POOL : 1 }];
     });
     if (lit.length > pools.instanceMatrix.count) {
       pools = grow(pools, lit.length * 2);
@@ -1211,9 +1217,11 @@ export function createScene(
     lit.forEach((p, i) => {
       dummy.rotation.set(0, 0, 0);
       dummy.position.set(p.x, groundAt(p.x, p.z) + 0.012, p.z);
+      dummy.scale.setScalar(p.pool);
       dummy.updateMatrix();
       pools.setMatrixAt(i, dummy.matrix);
     });
+    dummy.scale.setScalar(1);
     faceBulbs();
     pools.count = bulbs.count = lit.length;
     pools.instanceMatrix.needsUpdate = true;

@@ -492,6 +492,30 @@ section 6):
   hook, under stone cairns", "A workbench close by"); with nothing missing,
   Make or Set down. Never a message that the player cannot afford it.
 
+### 13c. The night (step 3, docs/DECISIONS.md)
+
+- The explorer has `body`: warmth and fullness, each 0 to 1, shown on the title
+  card as a word and a thin bar each (Warm, Cool, Cold, Frozen through; Fed,
+  Peckish, Hungry, Faint with hunger). No numbers in the resource bar.
+- `live(state, seconds)` (sim/night.ts) runs after `advance` on each tick of
+  play. By the explorer's local hour (the hour where they stand, as the sky is
+  drawn), dusk and night are cold: warmth falls away from warmth and empties in
+  under a night. By day it slowly comes back. Within `NIGHT.warmBy` of a
+  campfire, a home, the camp, the long hall, a lantern or the kiln it rises at
+  any hour.
+- Fullness empties in about two game days. Near warmth the explorer eats a meal
+  (4 food for 0.4) from the town's food when below 0.6. `{ type: 'eat' }` eats a
+  meal anywhere; the Eat button shows only when it can.
+- With warmth or fullness at 0 the explorer is worn out: not hurt, nothing lost,
+  they walk at half pace. At the next local dawn a worn-out explorer wakes by
+  the nearest campfire, or at home, at half warmth and fullness, and a toast
+  says so. Nothing attacks.
+- A gap of a minute or more (time away, as the away report counts it) is rest
+  at home: nothing drains and the explorer comes back whole where they stood.
+- At night the land is darker, a dark vignette closes in around the explorer,
+  and the warm pools of fires and lit windows are drawn as wide as the warmth
+  they give, from the one pool mesh.
+
 Production:
 
 - `rates(state)` returns the per-minute rate for each resource from all working
@@ -966,7 +990,8 @@ Performance of the scene:
   operations, buildings in build order, plans in order with what each was
   given (version 4), scouts' trips, explorations and the journal (version 5),
   resources, lifetime totals, insights, game clock, and the real time of the
-  last save. Version 4 of this game adds the explorer's pack and found recipes.
+  last save. Version 4 of this game adds the explorer's pack and found recipes;
+  version 5 adds the explorer's warmth and fullness.
 - Autosave every 5 seconds when something changed, and when the page is hidden.
 - Each version change adds a migration function and a test with a sample save
   of the old version. Old saves must always load.

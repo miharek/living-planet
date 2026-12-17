@@ -210,3 +210,50 @@ Along the way:
   as it carries a sentence.
 - The buildings test now expects the twenty-two buildings of SPEC section 11 and the two
   crafted ones; the per-building table tests stay as they were.
+
+## Step 3, the night: the plan, 17 December 2026
+
+1. The explorer has a `body`: `warmth` and `fullness`, each from 0 (run out) to 1 (whole). It
+   sits beside `me` in the state, so the many places that set `me` keep working. Save version 5
+   adds it, whole, with a migration and samples.
+2. A new module, `src/sim/night.ts`, with `live(state, seconds)`: the explorer's own clock,
+   run by the app after `advance` on each tick of play. All its numbers are in `NIGHT` in
+   `balance.ts`.
+3. Cold is by the explorer's local hour (the hour where they stand on the planet, as the sky
+   is drawn): in the cold phases (dusk and night) warmth falls, by day it slowly comes back.
+   Near warmth it rises fast at any hour. Warmth is a data table, `NIGHT.warmBy`: a radius in
+   cells for each building that gives it (a campfire, the homes and the camp, lit at night,
+   the long hall, a lantern, the kiln).
+4. Fullness falls slowly, emptying in about two game days. Near warmth (home or a campfire)
+   the explorer eats a meal from the town's food when fullness is below `NIGHT.eatBelow`. An
+   `eat` action eats a meal anywhere; its button shows only when a meal can be eaten.
+5. With warmth or fullness at 0 the explorer is worn out: not hurt, nothing lost, they walk at
+   `NIGHT.wornPace`. At the next local dawn a worn-out explorer wakes by the nearest campfire,
+   or at home when none stands, with warmth and fullness back to `NIGHT.wake`. A toast says so.
+6. Away (a gap of `AWAY_REPORT_MIN_SECONDS` or more, as the away report counts it) the
+   explorer counts as resting at home: nothing drains, and they come back whole where they
+   stood.
+7. Shown small on the title card as words and two thin bars (warm, cold; fed, hungry), no
+   numbers in the resource bar. A worn-out explorer's line says they walk slower.
+8. The night is darker: the night sky and ambient light are dimmed, and a dark vignette (a CSS
+   layer over the scene, no draw call) closes in around the explorer at night. The warm pools
+   at campfires and lit windows are drawn as wide as the warmth they give, from the same
+   instanced pool mesh, so the drawing budget does not grow. Everything that gives warmth is
+   seen as warm light.
+
+Tests that prove it:
+
+- A new world starts warm and full; a version 4 save loads into version 5 whole.
+- At night away from any warmth, warmth falls; by day it does not fall.
+- Near a campfire or a hut at night warmth rises; past its radius it falls.
+- The cold follows the explorer's local hour: walked half a world away it is day at home's night.
+- Fullness falls slowly; near warmth below `eatBelow` a meal is eaten from the town's food, and
+  with no food none is.
+- The `eat` action eats a meal from the town's food anywhere, and is refused when full or with
+  no food to eat.
+- Worn out, a walk goes `wornPace` as far; nothing in the stores, pack or buildings changes.
+- A worn-out explorer at dawn wakes by the nearest campfire, or at home with none, at `wake`.
+- A gap of `AWAY_REPORT_MIN_SECONDS` or more drains nothing and leaves the explorer whole.
+- E2E: at night away from warmth the title card says the explorer is cold and warmth falls;
+  a campfire set down beside them warms them up again; a hungry explorer eats with the Eat
+  button.

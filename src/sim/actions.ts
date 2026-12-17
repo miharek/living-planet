@@ -1,4 +1,4 @@
-import { CLEAR, PLANET, RAISE_GROWTH, UPGRADE } from '../balance';
+import { CLEAR, NIGHT, PLANET, RAISE_GROWTH, UPGRADE } from '../balance';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
   article,
@@ -20,6 +20,7 @@ import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { AROUND, key, revealed, terrain } from './world';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type RecipeId } from './recipes';
+import { cannotEat, eat, worn } from './night';
 
 /** A player move. Every change the player makes to the world is one of these. */
 export type Action =
@@ -37,6 +38,8 @@ export type Action =
   | { type: 'study'; project: string }
   /** Makes a recipe; a building is set down at (x, y) (step 2, crafting). */
   | { type: 'craft'; recipe: RecipeId; x?: number; y?: number }
+  /** Eats a meal from the town's food, anywhere (step 3, the night). */
+  | { type: 'eat' }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -84,6 +87,10 @@ function move(state: State, action: Action): Result {
     case 'craft': {
       const why = cannotCraft(state, action.recipe, action.x, action.y);
       return why ? fail(why) : { ok: true, state: craft(state, action.recipe, action.x, action.y) };
+    }
+    case 'eat': {
+      const why = cannotEat(state);
+      return why ? fail(why) : { ok: true, state: eat(state) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -270,7 +277,7 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
   const open = (x: number, y: number) =>
     !BARRIER.includes(terrain(state, Math.round(x), Math.round(y)));
   let { x, y } = state.me;
-  let left = stride(seconds) * Math.min(len, 1);
+  let left = stride(seconds) * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
   while (left > 1e-9) {
     const d = Math.min(STEP, left) / Math.min(len, 1);
     left -= Math.min(STEP, left);

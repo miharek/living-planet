@@ -911,3 +911,64 @@ button {
   font-weight: 600;
   color: var(--ink);
 }
+
+/* The explorer's warmth and fullness on the title card (step 3, the night). */
+.title-card .body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.title-card .feel {
+  position: relative;
+  min-width: 64px;
+  padding-bottom: 5px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.title-card .feel i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.title-card .feel .is-warm {
+  background: #c8702a;
+}
+
+.title-card .feel .is-full {
+  background: #6b8f5e;
+}
+
+.title-card .body .hungry {
+  flex-basis: 100%;
+}
+
+.eat {
+  position: fixed;
+  right: 16px;
+  bottom: calc(148px + env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  font: inherit;
+  color: var(--ink);
+}
+
+/* The dark closes in around the explorer at night; fires and lit windows glow through it. */
+#scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 55%,
+    transparent 18%,
+    rgba(5, 8, 24, 0.55) 60%,
+    rgba(3, 5, 16, 0.85) 100%
+  );
+  opacity: var(--night, 0);
+}
