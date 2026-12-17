@@ -538,6 +538,25 @@ section 6):
 - A machine's sheet says whether it works or what it waits for. The drill's bit
   turns, the furnace smokes and glows at night and warms 1.5 cells.
 
+### 13e. Buildings you walk into (step 5, docs/DECISIONS.md)
+
+- Walled buildings (`ROOMS.walled` in balance.ts, sim/rooms.ts): the hut and its
+  upgrades, the stone house, the brick house and the long hall. Each is a room
+  0.76 cells square with a door 0.2 wide in the middle of its front wall. It
+  faces one of four ways from the seed and its cell, square to the cells.
+- A cottage (a hut at level 2), a stone or brick house and the long hall take the
+  next cell along their length when it is free ground they may stand on, with no
+  building, plan or find; the room is then a cell longer. This is kept as
+  `wide: true` on the building and never undone. A building keeps its own cell.
+  A covered cell cannot be built on, planned or gathered.
+- Walking into or out of a room is stopped by its walls except through the door;
+  along a wall the walker slides. Helpers, homes, storage and rates are the same
+  for one cell or two.
+- Drawn at the explorer's scale. Closed, a room shows walls, a door and a roof.
+  The room the explorer stands in is drawn open: no roof, walls cut low, and its
+  beds, table, hearth or benches, with the helpers who are home. All rooms are
+  one merged mesh, so they cost one draw.
+
 Production:
 
 - `rates(state)` returns the per-minute rate for each resource from all working
@@ -1013,7 +1032,8 @@ Performance of the scene:
   given (version 4), scouts' trips, explorations and the journal (version 5),
   resources, lifetime totals, insights, game clock, and the real time of the
   last save. Version 4 of this game adds the explorer's pack and found recipes;
-  version 5 adds the explorer's warmth and fullness; version 6 adds ore and metal.
+  version 5 adds the explorer's warmth and fullness; version 6 adds ore and metal;
+  version 7 marks homes and halls grown to two cells (`wide`).
 - Autosave every 5 seconds when something changed, and when the page is hidden.
 - Each version change adds a migration function and a test with a sample save
   of the old version. Old saves must always load.

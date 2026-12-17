@@ -3,6 +3,7 @@ import { planAt } from './plans';
 import { toolFactor } from './recipes';
 import { addCapped, caps } from './economy';
 import { veinAt } from './ore';
+import { covered } from './rooms';
 import type { Resource, State } from './state';
 import { disc, key, terrain } from './world';
 
@@ -48,7 +49,7 @@ export function cannotGather(state: State, x: number, y: number): string | null 
   const kind = kindAt(state, x, y);
   if (!gatherable(kind)) return 'Nothing to gather here';
   if (Math.hypot(x - state.me.x, y - state.me.y) > VIEW.reach) return 'Too far to reach';
-  if (state.buildings.some((b) => b.x === x && b.y === y)) return 'Something is built here';
+  if (covered(state.seed, state.buildings, x, y)) return 'Something is built here';
   if (planAt(state, x, y) >= 0) return 'Something is planned here';
   if (isSpent(state, x, y)) return 'It grows back soon';
   const full = (Object.keys(GATHER[kind]) as Resource[]).find(

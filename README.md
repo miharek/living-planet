@@ -39,6 +39,12 @@ Play it at https://miharek.github.io/living-planet/
   vein (digs ore on its own, burning wood) and belts that link a far machine to the stores.
   Machines need no helpers, keep working while you are away within store room, and the away
   report says what they made.
+- Buildings you walk into: a hut, a stone house, a brick house and the long hall have walls,
+  a door on the front and room inside, with beds, a table and a hearth (benches and a long
+  table in the hall). Walls stop you; walk in through the door and the roof and walls come
+  off so you see inside, with the helpers who are home. Walk out and they come back. A
+  cottage, a stone or brick house and the long hall cover two cells when the cell beside
+  them is free.
 
 Next, chosen by the owner: parts found out in the world, recipes, and a bike. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

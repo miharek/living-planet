@@ -32,6 +32,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NIGHT, SCOUT, SIGHTS } from '../balance';
 import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
+import { cellsOf, quarterOf, roomAt, roomOf, rooms, walled, type Room } from '../sim/rooms';
 import { veinKind } from '../sim/ore';
 import { noResources, RESOURCES, type Placed, type Resource } from '../sim/state';
 import type { Season } from '../sim/time';
@@ -371,6 +372,18 @@ export function createScene(
   let landMeshes: (Mesh | InstancedMesh)[] = [];
   let padKey = '';
   let placed: Placed[] = [];
+  /** Each building's room, and the one the explorer stands in, or -1 (step 5, rooms). */
+  let roomsNow: (Room | null)[] = [];
+  let insideNow = -1;
+  /** The cells under buildings and plans, on land: flattened into pads. A room's second cell
+   * is flattened to its first cell's height, so the floor lies level. */
+  const padsOf = () =>
+    [
+      ...placed.flatMap((b) =>
+        cellsOf(seed, b).map(([x, y]) => ({ x, y, of: { x: b.x, y: b.y } })),
+      ),
+      ...plansNow,
+    ].filter((b) => terrainOf.has(key(b.x, b.y)) && terrainOf.get(key(b.x, b.y)) !== 'water');
   let idleNow: boolean[] = [];
   let plansNow: PlanView[] = [];
   let stockNow: Record<Resource, number> = noResources();
@@ -668,8 +681,9 @@ export function createScene(
       ? towardWater(b.x, b.y)
       : b.type === 'belt'
         ? alongBelt(b)
-        : Math.floor(hash2(seed + 101, b.x, b.y) * 4) * (Math.PI / 2) +
-          (hash2(seed + 102, b.x, b.y) - 0.5) * 2 * TURN_WOBBLE;
+        : quarterOf(seed, b.x, b.y) * (Math.PI / 2) +
+          // Rooms stand square, so the walls drawn are the walls walked into (step 5).
+          (walled(b.type) ? 0 : (hash2(seed + 102, b.x, b.y) - 0.5) * 2 * TURN_WOBBLE);
   /** Where a building stands: on its pad, or at the old waterline for one on water. */
   const baseOf = (b: Placed) =>
     terrainOf.get(key(b.x, b.y)) === 'water' || !land ? 0 : land.ground(b.x, b.y);
@@ -725,8 +739,20 @@ export function createScene(
   (pools.material as MeshBasicMaterial).color.set(P.fire);
   let bulbs = empty(new PlaneGeometry(0.42, 0.42), glow(0));
   let lit: { x: number; y: number; z: number; pool: number }[] = [];
-  const buildingGeometry = new Map<Placed['type'], BufferGeometry>();
-  let buildingMeshes: InstancedMesh[] = [];
+  const buildingGeometry = new Map<string, BufferGeometry>();
+  /** A building's model by kind: its type, and for a room "wide" and "low" as they apply. */
+  const modelOf = (kind: string): BufferGeometry => {
+    const [type, ...rest] = kind.split(' ') as [Placed['type'], ...string[]];
+    if (!walled(type)) return models.buildingModels[type]();
+    const room = models.roomModel(type as models.WalledId, rest.includes('wide'));
+    return rest.includes('open') ? room.open : room.closed;
+  };
+  /** Where a building is drawn from: its room's centre, or its cell. */
+  const centre = (b: Placed): Placed => {
+    const r = roomOf(seed, b);
+    return r ? { ...b, x: r.x, y: r.y } : b;
+  };
+  let buildingMeshes: (InstancedMesh | Mesh)[] = [];
   let findMeshes: Mesh[] = [];
   // A plan is its building drawn faint, rising inside a scaffold of poles.
   const ghostMaterial = new MeshLambertMaterial({
@@ -927,14 +953,34 @@ export function createScene(
     }
     fallen.needsUpdate = true;
   }
+  /** The buildings, for placePeople, whose own list of who shows shadows the name. */
+  const buildingsNow = () => placed;
   function placePeople() {
     const now = clockNow();
     const carried: { x: number; y: number; z: number; facing: number }[] = [];
     const placed: ((typeof shown)[number] & { facing: number })[] = [];
     let walking = false;
+    // Who is home in the open room, counted so each stands in their own place (step 5).
+    const homes = buildingsNow();
+    const homeIndex = new Map(homes.map((b, n) => [key(b.x, b.y), n]));
+    const count = new Map<number, number>();
     peopleNow.forEach((p, i) => {
       const q = pose(p, now);
-      if (q.doing === 'asleep' || q.doing === 'home') return;
+      if (q.doing === 'asleep' || q.doing === 'home') {
+        // Only the room the explorer stands in shows its people; the rest are under a roof.
+        const n = homeIndex.get(key(p.home[0], p.home[1]));
+        const r = n === insideNow ? roomsNow[n] : null;
+        if (!r || n === undefined) return;
+        const k = count.get(n) ?? 0;
+        count.set(n, k + 1);
+        const u = -r.long + 0.14 + ((k * 0.21) % (2 * r.long - 0.28));
+        const v = k % 2 ? -0.08 : 0.04;
+        const x = r.x + u * r.along[0] + v * r.front[0];
+        const z = r.y + u * r.along[1] + v * r.front[1];
+        const facing = Math.atan2(r.front[0], r.front[1]) + (k % 2 ? 0 : Math.PI);
+        placed.push({ i, x, y: baseOf(homes[n]!) + 0.012, z, facing });
+        return;
+      }
       if (q.doing === 'working') {
         const spot = workSpots.get(`${p.job},${p.slot}`);
         if (spot) placed.push({ i, ...spot, facing: 0 });
@@ -1082,9 +1128,7 @@ export function createScene(
     }
     terrainOf = new Map(tilesNow.map((t) => [key(t.x, t.y), t.terrain]));
     frontierSet = new Set(frontierNow.map(([x, y]) => key(x, y)));
-    const pads = [...placed, ...plansNow].filter(
-      (b) => terrainOf.has(key(b.x, b.y)) && terrainOf.get(key(b.x, b.y)) !== 'water',
-    );
+    const pads = padsOf();
     padKey = pads
       .map((b) => key(b.x, b.y))
       .sort()
@@ -1191,7 +1235,8 @@ export function createScene(
   function placeBuildings() {
     for (const mesh of buildingMeshes) {
       scene.remove(mesh);
-      mesh.dispose();
+      if (mesh instanceof InstancedMesh) mesh.dispose();
+      else mesh.geometry.dispose();
     }
     const marked = placed.filter((_, i) => idleNow[i]);
     if (marked.length > markers.instanceMatrix.count) markers = grow(markers, marked.length * 2);
@@ -1229,6 +1274,13 @@ export function createScene(
         .filter((b) => BUILDINGS[b.type].homes > 0)
         .slice(0, 10)
         .map((b) => {
+          const r = roomOf(seed, b);
+          // A room's chimney stands over its hearth, at the back (step 5, rooms).
+          if (r)
+            return {
+              ...around(centre(b), [r.long - 0.12, 0, -r.deep + 0.05], turnOf(b)),
+              y: baseOf(b) + 0.6,
+            };
           const p = around(b, [0.14, 0, -0.12], turnOf(b));
           return { ...p, y: baseOf(b) + 0.5 * tall(b) };
         }),
@@ -1241,12 +1293,15 @@ export function createScene(
     drills = placed.filter((b) => b.type === 'drill').slice(0, DRILLS_DRAWN);
     placeLife();
     lit = placed.flatMap((b) => {
-      const l = LIGHTS[b.type];
+      const r = roomOf(seed, b);
+      // A room's light is its window, on the side wall (step 5, rooms).
+      const l = r ? ([r.long + 0.03, 0.2, 0] as const) : LIGHTS[b.type];
       if (!l) return [];
-      const p = around(b, l, turnOf(b));
+      const p = around(centre(b), l, turnOf(b));
       // A pool as wide as the warmth the building gives the explorer (step 3, the night).
       const warm = NIGHT.warmBy[b.type];
-      return [{ ...p, y: baseOf(b) + l[1] * tall(b), pool: warm ? (2 * warm) / POOL : 1 }];
+      const y = baseOf(b) + l[1] * (r ? 1 : tall(b));
+      return [{ ...p, y, pool: warm ? (2 * warm) / POOL : 1 }];
     });
     if (lit.length > pools.instanceMatrix.count) {
       pools = grow(pools, lit.length * 2);
@@ -1264,7 +1319,8 @@ export function createScene(
     pools.count = bulbs.count = lit.length;
     pools.instanceMatrix.needsUpdate = true;
     const byType = new Map<Placed['type'], Placed[]>();
-    for (const b of placed) byType.set(b.type, [...(byType.get(b.type) ?? []), b]);
+    for (const b of placed)
+      if (!walled(b.type)) byType.set(b.type, [...(byType.get(b.type) ?? []), b]);
     buildingMeshes = [...byType].map(([type, list]) => {
       let geometry = buildingGeometry.get(type);
       if (!geometry) buildingGeometry.set(type, (geometry = models.buildingModels[type]()));
@@ -1281,7 +1337,29 @@ export function createScene(
       mesh.castShadow = mesh.receiveShadow = true;
       return mesh;
     });
+    // Rooms come in several shapes and are few, so all of them are one merged mesh: one draw
+    // however many kinds stand. Each is drawn closed, or open for the one the explorer stands
+    // in, its roof off and walls cut low so the inside shows (step 5, rooms).
+    const roomParts = placed.flatMap((b, i) => {
+      if (!walled(b.type)) return [];
+      const kind = [b.type, b.wide ? 'wide' : '', i === insideNow ? 'open' : ''].join(' ');
+      let geometry = buildingGeometry.get(kind);
+      if (!geometry) buildingGeometry.set(kind, (geometry = modelOf(kind)));
+      const at = centre(b);
+      dummy.position.set(at.x, baseOf(b), at.y);
+      dummy.rotation.set(0, turnOf(b), 0);
+      dummy.updateMatrix();
+      return [geometry.clone().applyMatrix4(dummy.matrix)];
+    });
+    if (roomParts.length) {
+      const merged = new Mesh(mergeGeometries(roomParts)!, buildingMaterial);
+      roomParts.forEach((g) => g.dispose());
+      merged.castShadow = merged.receiveShadow = true;
+      buildingMeshes.push(merged);
+    }
     if (buildingMeshes.length) scene.add(...buildingMeshes);
+    // Which room is drawn open, for the tests: -1 for none.
+    renderer.domElement.dataset.inside = String(insideNow);
     placePlans();
     placePiles();
   }
@@ -1381,6 +1459,15 @@ export function createScene(
     setMe(me) {
       Object.assign(meTarget, me);
       if (!meLast) Object.assign(meDrawn, me);
+      // Stepping through a door takes the roof off, and stepping out puts it back (step 5).
+      const inside = roomAt(roomsNow, me.x, me.y);
+      if (inside !== insideNow) {
+        insideNow = inside;
+        if (land) {
+          placeBuildings();
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
       schedule();
     },
     setMap(mapped, at) {
@@ -1446,11 +1533,11 @@ export function createScene(
       placed = buildings;
       idleNow = idle;
       plansNow = plans;
+      roomsNow = rooms(seed, buildings);
+      insideNow = roomAt(roomsNow, meTarget.x, meTarget.y);
       if (!land) return;
       // Building or planning on new ground flattens a pad there, so the land is drawn again.
-      const pads = [...buildings, ...plans]
-        .filter((b) => terrainOf.has(key(b.x, b.y)) && terrainOf.get(key(b.x, b.y)) !== 'water')
-        .map((b) => key(b.x, b.y));
+      const pads = padsOf().map((b) => key(b.x, b.y));
       if (pads.sort().join(' ') !== padKey) buildLand();
       else placeBuildings();
       requestRender();

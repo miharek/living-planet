@@ -1,4 +1,4 @@
-import { costOf, type BuildingId } from './buildings';
+import { costOf, widen, type BuildingId } from './buildings';
 import { effectiveRates } from './economy';
 import { heldSupplies } from './scouts';
 import { RESOURCES, type Resource, type Resources, type State } from './state';
@@ -73,12 +73,13 @@ function finish(state: State, i: number): State {
   const resources = { ...state.resources };
   for (const res of RESOURCES)
     resources[res] += Math.max(0, (plan.delivered[res] ?? 0) - (cost[res] ?? 0));
-  return {
+  const built = {
     ...state,
     resources,
     plans: state.plans.filter((_, j) => j !== i),
     buildings: [...state.buildings, { type: plan.type, x: plan.x, y: plan.y }],
   };
+  return widen(built, built.buildings.length - 1);
 }
 
 /**

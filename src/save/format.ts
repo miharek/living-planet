@@ -1,12 +1,12 @@
 import { PLANET, TOOLS } from '../balance';
 import { PARTS, RECIPES } from '../sim/recipes';
-import { BUILDINGS } from '../sim/buildings';
+import { BUILDINGS, widen } from '../sim/buildings';
 import { chunksAround } from '../sim/planet';
 import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -42,6 +42,16 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     resources: { ...(old.resources as object), ore: 0, metal: 0 },
     produced: { ...(old.produced as object), ore: 0, metal: 0 },
   }),
+  // Version 7 has rooms (step 5): homes and the hall grown enough take the free cell beside
+  // them, in build order. Every building keeps its own cell.
+  6: (old) => {
+    let s = { ...old, version: 7 } as unknown as State;
+    // A save too broken to widen is left as it is, for the checks below to refuse.
+    if (!Array.isArray(s.buildings) || !Array.isArray(s.plans))
+      return s as unknown as Record<string, unknown>;
+    for (let i = 0; i < s.buildings.length; i++) s = widen(s, i);
+    return s as unknown as Record<string, unknown>;
+  },
 };
 
 export function toSave(state: State, savedAt: number): Save {
@@ -104,7 +114,8 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
         isObj(b) &&
         Object.hasOwn(BUILDINGS, b.type as string) &&
         (b.resting === undefined || b.resting === true) &&
-        (b.level === undefined || (Number.isInteger(b.level) && (b.level as number) >= 2)),
+        (b.level === undefined || (Number.isInteger(b.level) && (b.level as number) >= 2)) &&
+        (b.wide === undefined || b.wide === true),
     ) &&
     Array.isArray(s.plans) &&
     s.plans.every(

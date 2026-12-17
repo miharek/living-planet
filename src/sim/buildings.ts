@@ -8,6 +8,7 @@ import {
 import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { findHere } from './finds';
 import { veinAt } from './ore';
+import { covered, growsWide, nextCell } from './rooms';
 import { unlocked } from './insights';
 import { AROUND, key, revealed, terrain, type Terrain } from './world';
 
@@ -245,7 +246,7 @@ export function canPlace(
   if (def.unique && [...state.buildings, ...state.plans].some((b) => b.type === type))
     return 'Only one can be built';
   if (!land.has(key(x, y))) return 'Explore this land first';
-  if (state.buildings.some((b) => b.x === x && b.y === y)) return 'Something is already built here';
+  if (covered(state.seed, state.buildings, x, y)) return 'Something is already built here';
   if (state.plans.some((p) => p.x === x && p.y === y)) return 'Something is already planned here';
   if (findHere(state, x, y)) return 'Search here first';
   const here = terrain(state, x, y);
@@ -404,4 +405,23 @@ export function staffed(state: State): boolean[] {
 export function idle(state: State): boolean[] {
   const working = staffed(state);
   return state.buildings.map((b, i) => workersOf(b) > 0 && !b.resting && !working[i]);
+}
+
+/**
+ * A home or hall grown enough takes the next cell along its length, if that cell is free ground
+ * it may stand on (step 5, rooms). Once taken it is kept, so nothing ever shrinks.
+ */
+export function widen(state: State, i: number): State {
+  const b = state.buildings[i];
+  if (!b || b.wide || !growsWide(b)) return state;
+  const [x, y] = nextCell(state.seed, b);
+  if (
+    covered(state.seed, state.buildings, x, y) ||
+    state.plans.some((p) => p.x === x && p.y === y) ||
+    findHere(state, x, y) ||
+    !BUILDINGS[b.type].placedOn.includes(terrain(state, x, y))
+  )
+    return state;
+  const buildings = state.buildings.map((o, j) => (j === i ? { ...b, wide: true as const } : o));
+  return { ...state, buildings };
 }

@@ -1,4 +1,4 @@
-import { BUILDINGS } from '../../src/sim/buildings';
+import { BUILDINGS, widen } from '../../src/sim/buildings';
 import { veinAt } from '../../src/sim/machines';
 import type { Placed, State } from '../../src/sim/state';
 import { revealedTiles } from '../../src/sim/world';
@@ -27,5 +27,17 @@ export function bigWorld(seed = 1): State {
     if (type && BUILDINGS[type] && buildings.length < 100 && (t.x + t.y) % 3 === 0)
       buildings.push({ type, x: t.x, y: t.y });
   }
-  return { ...s, buildings };
+  // Homes of every kind: the two huts nearest home become a stone and a brick house, two cells
+  // each (step 5, rooms).
+  const near = buildings
+    .filter((b) => b.type === 'hut')
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+  const homes = ['stone-house', 'brick-house'] as const;
+  const mixed = buildings.map((b): Placed => {
+    const n = near.indexOf(b);
+    return n >= 0 && n < homes.length ? { ...b, type: homes[n]! } : b;
+  });
+  let world: State = { ...s, buildings: mixed };
+  for (let i = 0; i < mixed.length; i++) world = widen(world, i);
+  return world;
 }

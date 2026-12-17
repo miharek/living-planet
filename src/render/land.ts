@@ -53,8 +53,8 @@ export interface LandInput {
   origin: { x: number; y: number };
   /** Revealed cells, with clearing already applied. */
   tiles: Tile[];
-  /** Cells with a building on land: the ground under them is flattened. */
-  pads?: { x: number; y: number }[];
+  /** Cells flattened for buildings, each to its own height or to the height of `of`. */
+  pads?: { x: number; y: number; of?: { x: number; y: number } }[];
   season: Season;
   /** Steps people walk between cells, as `x,y,h` and `x,y,v` (render/life.ts): worn paths. */
   worn?: Set<string>;
@@ -228,7 +228,7 @@ export function createLand({
 
   for (const p of pads) {
     const i = at(p.x, p.y);
-    if (i >= 0) padAt[i] = base(p.x, p.y);
+    if (i >= 0) padAt[i] = base(p.of?.x ?? p.x, p.of?.y ?? p.y);
   }
 
   function ground(x: number, z: number): number {

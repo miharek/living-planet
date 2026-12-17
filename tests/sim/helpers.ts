@@ -2,6 +2,7 @@ import { apply, type Action } from '../../src/sim/actions';
 import { BUILDINGS, type BuildingId } from '../../src/sim/buildings';
 import { noResources, newWorld, type State } from '../../src/sim/state';
 import { findHere } from '../../src/sim/finds';
+import { cellsOf } from '../../src/sim/rooms';
 import { AROUND, disc, key, revealed, terrain, type Terrain } from '../../src/sim/world';
 
 /** The insights that unlock buildings, and nothing else. */
@@ -57,7 +58,10 @@ export function spot(
   test: (x: number, y: number, t: Terrain) => boolean,
   finds = false,
 ) {
-  const taken = new Set(state.buildings.map((b) => `${b.x},${b.y}`));
+  // A grown home or hall covers the cell beside it too (step 5, rooms).
+  const taken = new Set(
+    state.buildings.flatMap((b) => cellsOf(state.seed, b).map(([x, y]) => `${x},${y}`)),
+  );
   for (const [x, y] of disc(0, 0, 24)) {
     if (taken.has(`${x},${y}`) || (!finds && findHere(state, x, y))) continue;
     if (test(x, y, terrain(state, x, y))) return { x, y };

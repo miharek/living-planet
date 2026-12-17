@@ -23,6 +23,8 @@ export interface Placed {
   resting?: true;
   /** A raised landmark's level, 2 or more. Absent means 1. */
   level?: number;
+  /** It has grown into the next cell along its length (step 5, rooms). Absent means one cell. */
+  wide?: true;
 }
 
 /**

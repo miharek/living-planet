@@ -1,4 +1,5 @@
-import { CLEAR, NIGHT, PLANET, RAISE_GROWTH, UPGRADE } from '../balance';
+import { CLEAR, NIGHT, PLANET, RAISE_GROWTH, UPGRADE, WALK } from '../balance';
+import { rooms, walls } from './rooms';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
   article,
@@ -8,6 +9,7 @@ import {
   GROWN,
   level,
   nameOf,
+  widen,
   type BuildingId,
 } from './buildings';
 import { deliver, planAt } from './plans';
@@ -198,7 +200,7 @@ function raise(state: State, x: number, y: number): Result {
   const buildings = state.buildings.map((old, i) =>
     i === index ? { ...b, level: level(b) + 1 } : old,
   );
-  return { ok: true, state: { ...state, resources, buildings } };
+  return { ok: true, state: widen({ ...state, resources, buildings }, index) };
 }
 
 /** Searches a find once, for what it holds (SPEC section 14a). */
@@ -274,9 +276,13 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
   const len = Math.hypot(dx, dy);
   if (len === 0) return { ok: true, state };
   const [ux, uy] = len > 1 ? [dx / len, dy / len] : [dx, dy];
-  const open = (x: number, y: number) =>
-    !BARRIER.includes(terrain(state, Math.round(x), Math.round(y)));
+  // Walls stop them too, but for the doors (step 5, rooms).
+  const near = rooms(state.seed, state.buildings).filter(
+    (r) => r && Math.hypot(r.x - state.me.x, r.y - state.me.y) < WALK.speed * WALK.longest + 2,
+  );
   let { x, y } = state.me;
+  const open = (nx: number, ny: number) =>
+    !BARRIER.includes(terrain(state, Math.round(nx), Math.round(ny))) && !walls(near, x, y, nx, ny);
   let left = stride(seconds) * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
   while (left > 1e-9) {
     const d = Math.min(STEP, left) / Math.min(len, 1);

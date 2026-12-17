@@ -305,3 +305,50 @@ Tests that prove it:
 - A version 5 save loads into version 6 with no ore or metal; a version 6 sample keeps them.
 - E2E: with metal in, the player sets down a furnace from the book and it shows; a vein says
   Mine with a pickaxe; a drill set down on a vein makes ore over time.
+
+## Step 5, buildings you walk into: the plan, 17 December 2026
+
+1. Homes (the hut and its upgrades, the stone house, the brick house) and the long hall are
+   walled: a room with a door in the middle of the front wall. Which way a building faces is a
+   quarter turn from the seed and its cell, now worked out in `sim/rooms.ts` so the walls the
+   walker meets and the walls drawn are the same. Walled buildings stand square, without the
+   small wobble other buildings have.
+2. The sizes are one table, `ROOMS` in `balance.ts`: half a room's width, half a door's width,
+   and for each walled building the level from which it covers two cells (a cottage, any stone
+   or brick house, the long hall).
+3. A building that reaches that level takes the cell beside it along its length, if that cell is
+   free, unbuilt and unplanned, holds no find, and is ground the building may stand on. Taking
+   it is written into the building as `wide: true`, so a later neighbour can never take it back
+   and nothing shrinks. The building keeps its own cell; nothing moves. If the cell is not free
+   it stays one cell, and grows when it is next improved. A cell a building covers cannot be
+   built on, planned or gathered.
+4. Walking: a step that would go from outside a room to inside it, or out of it, passes only
+   through the door. Along a wall the walker slides, as along a shore. Nothing else changes;
+   helpers, homes, storage and every rate are as before.
+5. Save version 7 adds `wide`. The migration widens, in build order, every walled building that
+   has reached its level and has a free cell beside it, so an old cottage grows on loading;
+   every building keeps its place. The old test that a "version 7" save is refused as from a
+   newer game now asks that the old game's save shape is refused as unreadable, which it is:
+   it has no planet, explorer or pack.
+6. Drawing: each walled building gets a model with an inside at the explorer's scale: a floor,
+   walls with a door, a bed, a table and a hearth in a home, benches and a long table in the
+   hall. Its walls and roof are drawn apart from its floor and furniture only for the one
+   building the explorer stands in: there the walls are drawn cut low and the roof not at all,
+   so the inside shows from the same camera. Walking out brings them back. That costs one draw
+   while inside. Helpers at home or asleep are drawn inside their home, at its furniture.
+
+Tests that prove it:
+
+- A walker going at a hut's side wall stops at the wall; one going in at the door ends in the
+  room, and walks out the same way.
+- A woodcutter does not stop a walker.
+- A hut stays one cell; upgraded to a cottage it covers two cells with the free one beside it,
+  keeping its own cell. That cell cannot then be built on or gathered.
+- A cottage whose next cell is planned stays one cell, and nothing about it is lost.
+- A stone house and the long hall cover two cells as soon as they stand.
+- Homes give the same helpers and the stores hold the same, one cell or two.
+- A version 6 save loads into version 7 with every building where it was; an upgraded hut in it
+  grows into its free next cell; a version 7 sample keeps `wide`, and a `wide` that is not true
+  is refused.
+- E2E: the explorer walks into a hut through its door, the screen hook reports them inside and
+  the roof is gone, and walking out brings it back; within the drawing budget.

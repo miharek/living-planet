@@ -86,6 +86,25 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 6 world with every building where it was, a cottage grown into its free cell', () => {
+    const old = sample(6);
+    old.buildings[0].level = 2;
+    const { state } = fromSave(old);
+    expect(state.buildings.map(({ type, x, y }) => ({ type, x, y }))).toEqual(sample(6).buildings);
+    expect(state.buildings[0]).toMatchObject({ type: 'hut', level: 2, wide: true });
+    expect(state.buildings.slice(1).some((b) => b.wide)).toBe(false);
+    expect(fromSave(sample(6)).state.buildings.some((b) => 'wide' in b)).toBe(false);
+  });
+
+  it('keeps a wide building from a version 7 world, and refuses a wide that is not true', () => {
+    const save = sample(7);
+    save.buildings[0].level = 2;
+    save.buildings[0].wide = true;
+    expect(fromSave(save).state.buildings[0]!.wide).toBe(true);
+    save.buildings[0].wide = 'yes';
+    expect(() => fromSave(save)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;
@@ -95,10 +114,11 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
-  it("refuses a save whose version is past this game's, as the old game's are", () => {
-    expect(() => fromSave({ ...sample(1), version: 7 })).toThrow(
-      'This save is from a newer version of the game',
-    );
+  it("refuses the old game's saves, numbered past this game's first versions", () => {
+    // This test once asked that a version 7 save be refused as newer. This game reached version
+    // 7 at step 5, so an old game's save of that number is refused as unreadable instead: it
+    // has no planet, explorer or pack.
+    expect(() => fromSave({ ...sample(1), version: 7 })).toThrow('This save could not be read');
   });
 
   it('refuses a trip half under way, or a journal entry with no finder', () => {

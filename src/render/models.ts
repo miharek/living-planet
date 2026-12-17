@@ -9,9 +9,11 @@ import {
   DodecahedronGeometry,
   IcosahedronGeometry,
   OctahedronGeometry,
+  PlaneGeometry,
   SphereGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ROOMS } from '../balance';
 import { PALETTE as P } from './palette';
 
 /** Bakes vertex colours: faces pointing up get `top`, the rest get `side`. */
@@ -184,8 +186,105 @@ const SLATE = '#5A6470';
 const ORE_RED = '#9C5A3C';
 const METAL = '#AEB8C2';
 
+/** How a walled building looks (step 5, rooms): its walls, roof and what stands inside. */
+interface RoomLook {
+  wall: string;
+  shade: string;
+  roof: string;
+  /** A hall has benches and a long table; a home has beds, a table and a hearth. */
+  hall?: true;
+}
+const LOOKS: Record<WalledId, RoomLook> = {
+  hut: { wall: P.walls, shade: P.wallShade, roof: P.roofs[0]! },
+  'stone-house': { wall: P.stone[0]!, shade: P.stone[1]!, roof: P.roofs[0]! },
+  'brick-house': { wall: BRICK, shade: BRICK_SHADE, roof: SLATE },
+  'long-hall': { wall: P.plank, shade: P.trunk, roof: P.hallRoof, hall: true },
+};
+export type WalledId = 'hut' | 'stone-house' | 'brick-house' | 'long-hall';
+
+/** Walls stand this high, a door this high, and the walls left when the inside shows. */
+const WALL = 0.34;
+const DOOR = 0.25;
+const STUB = 0.06;
+const THICK = 0.04;
+const BLANKET = '#A8453A';
+const FIRE = '#F0A040';
+
+/**
+ * A room at the explorer's scale, facing +z, its door in the middle of the front wall, centred
+ * on the origin; `wide` makes it a cell longer along x. `closed` is how it stands from outside:
+ * walls, roof and a bare floor. `open` is how it shows while the explorer is inside: the floor,
+ * what stands on it and the walls cut to a stub. Only the room the explorer stands in has its
+ * things drawn, which keeps a town of homes within the triangle budget.
+ */
+export function roomModel(type: WalledId, wide: boolean) {
+  const look = LOOKS[type];
+  const L = ROOMS.half + (wide ? 0.5 : 0);
+  const D = ROOMS.half;
+  const door = ROOMS.door;
+  /** The walls between heights a and b, with the doorway left open up to DOOR. */
+  const walls = (a: number, b: number) => {
+    const h = b - a;
+    const side = (x: number) => box(THICK, h, 2 * D + THICK, x, a, 0, look.shade, look.wall);
+    const front = (sign: number) =>
+      box(L - door, h, THICK, sign * (door + (L - door) / 2), a, D, look.shade, look.wall);
+    const parts = [box(2 * L, h, THICK, 0, a, -D, look.shade, look.wall), side(-L), side(L)];
+    parts.push(front(-1), front(1));
+    const top = Math.max(a, DOOR);
+    if (b > top) parts.push(box(2 * door, b - top, THICK, 0, top, D, look.shade, look.wall));
+    return parts;
+  };
+  const floor = box(2 * L, 0.012, 2 * D, 0, 0, 0, P.trunk, P.plank);
+  const inside: BufferGeometry[] = [];
+  const table = (x: number, z: number, w: number) => [
+    box(w, 0.012, 0.12, x, 0.07, z, P.trunk, P.plank),
+    box(0.025, 0.07, 0.025, x - w / 2 + 0.03, 0, z, P.trunk),
+    box(0.025, 0.07, 0.025, x + w / 2 - 0.03, 0, z, P.trunk),
+  ];
+  const bench = (x: number, z: number, w: number) => [
+    box(w, 0.012, 0.045, x, 0.04, z, P.trunk, P.plank),
+    box(0.02, 0.04, 0.03, x - w / 2 + 0.03, 0, z, P.trunk),
+    box(0.02, 0.04, 0.03, x + w / 2 - 0.03, 0, z, P.trunk),
+  ];
+  const hearth = (x: number, z: number) => [
+    box(0.16, 0.05, 0.11, x, 0, z, P.stone[1]!, P.stone[0]!),
+    box(0.08, 0.035, 0.05, x, 0.05, z + 0.01, FIRE),
+  ];
+  const bed = (x: number) => [
+    box(0.14, 0.04, 0.26, x, 0, -D + 0.16, P.trunk, P.plank),
+    box(0.13, 0.015, 0.18, x, 0.04, -D + 0.2, BLANKET),
+    box(0.1, 0.02, 0.05, x, 0.04, -D + 0.07, P.walls),
+  ];
+  if (look.hall) {
+    const w = 2 * L - 0.36;
+    inside.push(...table(0, -0.02, w), ...bench(0, -0.14, w), ...bench(0, 0.1, w));
+    inside.push(...hearth(-L + 0.12, -D + 0.08), ...hearth(L - 0.12, -D + 0.08));
+  } else {
+    inside.push(...bed(-L + 0.11), ...hearth(L - 0.12, -D + 0.08), ...table(L - 0.15, 0.12, 0.16));
+    inside.push(...bench(L - 0.15, 0.24, 0.14));
+    if (wide) inside.push(...bed(-L + 0.29), ...table(-0.1, 0.1, 0.22), ...bench(-0.1, 0.22, 0.2));
+  }
+  const roofed = wide || look.hall;
+  // Closed, the front is one wall with the door painted on and the floor unseen: a town of
+  // homes stays within the triangle budget. Its window is the glow drawn at night.
+  const closed = merge(
+    box(2 * L, WALL, THICK, 0, 0, -D, look.shade, look.wall),
+    box(THICK, WALL, 2 * D + THICK, -L, 0, 0, look.shade, look.wall),
+    box(THICK, WALL, 2 * D + THICK, L, 0, 0, look.shade, look.wall),
+    box(2 * L, WALL, THICK, 0, 0, D, look.shade, look.wall),
+    paint(new PlaneGeometry(2 * door, DOOR).translate(0, DOOR / 2, D + THICK / 2 + 0.002), P.trunk),
+    roofed
+      ? prism(2 * D + 0.16, 2 * L + 0.12, 0, WALL, 0, look.roof)
+      : pyramid(2 * L, 0.3, 0, WALL, 0, look.roof),
+  );
+  return { open: merge(floor, ...inside, ...walls(0, STUB)), closed };
+}
+
+/** A walled building whole, roof and all: as it stands from outside, and as a plan. */
+const whole = (type: WalledId) => roomModel(type, false).closed;
+
 export const buildingModels = {
-  hut: () => merge(...house(0.42, 0.3, 0, 0, P.roofs[0])),
+  hut: () => whole('hut'),
   woodcutter: () =>
     merge(
       ...house(0.34, 0.26, -0.12, -0.1, P.roofs[1]),
@@ -272,13 +371,7 @@ export const buildingModels = {
         paint(new SphereGeometry(0.025, 6, 4).translate(x! - 0.06, 0.16, z! + 0.09), '#D8394B'),
       ]),
     ),
-  'stone-house': () =>
-    merge(
-      box(0.46, 0.34, 0.46, 0, 0, 0, P.stone[0], P.stone[1]),
-      box(0.13, 0.22, 0.02, 0, 0, 0.23, P.trunk),
-      box(0.02, 0.1, 0.12, 0.23, 0.17, 0, P.wallShade),
-      pyramid(0.46, 0.3, 0, 0.34, 0, P.roofs[0]),
-    ),
+  'stone-house': () => whole('stone-house'),
   lantern: () =>
     merge(
       box(0.04, 0.42, 0.04, 0, 0, 0, P.trunk),
@@ -336,19 +429,8 @@ export const buildingModels = {
       paint(new CylinderGeometry(0.11, 0.11, 0.15, 8).translate(0, 1.285, 0), P.light),
       paint(new ConeGeometry(0.16, 0.18, 8).translate(0, 1.45, 0), P.roofs[0]),
     ),
-  // A timber hall on a stone base, with a tall roof, horns at both ends and a banner.
-  'long-hall': () =>
-    merge(
-      box(0.94, 0.06, 0.52, 0, 0, 0, P.stone[1], P.stone[0]),
-      box(0.86, 0.3, 0.44, 0, 0.06, 0, P.plank, P.trunk),
-      ...[-0.43, -0.15, 0.15, 0.43].map((x) => box(0.05, 0.3, 0.05, x, 0.06, 0.22, P.trunk)),
-      box(0.16, 0.24, 0.02, 0, 0.06, 0.225, P.trunk),
-      ...[-0.28, 0.28].map((x) => box(0.1, 0.08, 0.02, x, 0.16, 0.225, P.wallShade)),
-      prism(0.6, 1.0, 0, 0.36, 0, P.hallRoof),
-      ...[-0.5, 0.5].map((x) => box(0.04, 0.18, 0.04, x, 0.76, 0, P.trunk)),
-      box(0.02, 0.62, 0.02, 0.44, 0, 0.36, P.trunk),
-      box(0.12, 0.16, 0.01, 0.38, 0.42, 0.36, P.roofs[0]),
-    ),
+  // A timber hall with benches and a long table inside (step 5, rooms).
+  'long-hall': () => whole('long-hall'),
   tower: () =>
     merge(
       box(0.4, 0.9, 0.4, 0, 0, 0, P.stone[0], P.stone[1]),
@@ -375,17 +457,8 @@ export const buildingModels = {
       box(0.09, 0.62, 0.09, 0.16, 0, -0.2, BRICK_SHADE, BRICK),
       box(0.11, 0.03, 0.11, 0.16, 0.62, -0.2, P.stone[1]),
     ),
-  // Red brick walls, white trim and a slate roof: a brick street looks unlike a wooden one.
-  'brick-house': () =>
-    merge(
-      box(0.46, 0.36, 0.42, 0, 0, 0, BRICK, BRICK_SHADE),
-      box(0.48, 0.03, 0.44, 0, 0.36, 0, P.walls),
-      box(0.13, 0.22, 0.02, 0, 0, 0.21, P.trunk),
-      box(0.09, 0.09, 0.02, -0.14, 0.18, 0.21, P.light),
-      box(0.09, 0.09, 0.02, 0.14, 0.18, 0.21, P.light),
-      prism(0.46, 0.44, 0, 0.39, 0, SLATE),
-      box(0.06, 0.18, 0.06, 0.14, 0.5, -0.1, BRICK_SHADE, BRICK),
-    ),
+  // Red brick walls and a slate roof: a brick street looks unlike a wooden one.
+  'brick-house': () => whole('brick-house'),
   // A schoolhouse with a bell tower at one end (docs/EVOLVE.md, E2).
   school: () =>
     merge(

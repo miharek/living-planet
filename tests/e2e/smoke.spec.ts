@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { Action } from '../../src/sim/actions';
 import { findHere, placeAt } from '../../src/sim/finds';
 import { placeName } from '../../src/sim/names';
@@ -12,6 +12,7 @@ import { toSave } from '../../src/save/format';
 import { LIFE, people, pose } from '../../src/render/life';
 import { DAY_SECONDS, START_HOUR } from '../../src/balance';
 import { bigWorld } from '../sim/big';
+import { roomOf } from '../../src/sim/rooms';
 import { grow } from '../sim/player';
 import { centre, open, sheet } from './helpers';
 
@@ -493,22 +494,42 @@ test.describe('offline', () => {
   });
 });
 
-test('a world of 2,000 tiles and 100 buildings stays within the drawing budget', async ({
-  page,
-}) => {
-  // SPEC section 20. Frame time can't be measured here (the test browser draws in software),
-  // so this guards what decides it on a phone: draw calls and triangles.
+/** Draw calls and triangles of a world's first frame, in a page of its own. */
+async function budget(context: BrowserContext, world: State): Promise<[number, number]> {
+  const page = await context.newPage();
   await page.addInitScript(
     (save) => localStorage.setItem('living-planet.save', JSON.stringify(save)),
-    toSave(bigWorld(), Date.now()),
+    toSave(world, Date.now()),
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
-  const [calls, triangles] = (await page.locator('#scene canvas').getAttribute('data-calls'))!
+  const counts = (await page.locator('#scene canvas').getAttribute('data-calls'))!
     .split(' ')
     .map(Number);
+  await page.close();
+  return [counts[0]!, counts[1]!];
+}
+
+test('a world of 2,000 tiles and 100 buildings stays within the drawing budget', async ({
+  context,
+}) => {
+  // SPEC section 20. Frame time can't be measured here (the test browser draws in software),
+  // so this guards what decides it on a phone: draw calls and triangles.
+  const world = bigWorld();
+  const [calls, triangles] = await budget(context, world);
   expect(calls).toBeLessThanOrEqual(40);
   expect(triangles).toBeLessThanOrEqual(600_000);
+  // Standing in a room (step 5) opens it: no more draws than standing at its door, and the
+  // things inside cost only a few triangles.
+  const room = world.buildings.map((b) => roomOf(world.seed, b)).find((r) => r !== null)!;
+  const at = (k: number) => ({
+    ...world,
+    me: { x: room.x + room.front[0] * k, y: room.y + room.front[1] * k, facing: 0 },
+  });
+  const [doorCalls, doorTriangles] = await budget(context, at(room.deep + 0.3));
+  const [inCalls, inTriangles] = await budget(context, at(0));
+  expect(inCalls).toBeLessThanOrEqual(doorCalls);
+  expect(inTriangles - doorTriangles).toBeLessThan(2_000);
 });
 
 test('the title card names the season and says when the food has run out', async ({ page }) => {

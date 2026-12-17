@@ -251,6 +251,20 @@ export const BUILDING_NUMBERS = {
 };
 
 /**
+ * Buildings you walk into (step 5). A room is square, `half` a cell from its centre to each
+ * wall; one that covers two cells is a cell longer. The door is `door` from the middle of the
+ * front wall each way. `walled` lists the buildings with a room and the level from which each
+ * covers two cells.
+ */
+export const ROOMS = {
+  half: 0.38,
+  door: 0.1,
+  walled: { hut: 2, 'stone-house': 1, 'brick-house': 1, 'long-hall': 1 } as Partial<
+    Record<keyof typeof BUILDING_NUMBERS, number>
+  >,
+};
+
+/**
  * How machines reach the stores (step 4): a machine or belt within `reach` cells of home or a
  * store building is linked; belts link to each other within `belt` cells. While any machine
  * stands, time runs in steps of at most `step` seconds, so time away runs them as play does.
