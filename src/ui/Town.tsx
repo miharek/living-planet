@@ -1,3 +1,4 @@
+import { TOWNS } from '../balance';
 import type { Action } from '../sim/actions';
 import { article } from '../sim/buildings';
 import {
@@ -29,22 +30,30 @@ function usedFor(loot: Loot): string | null {
  * The neighbouring town's panel (P3c): what it is, how it sees the player and why, its people,
  * what it trades and what it can teach.
  */
-export function Town({ state: s, act }: { state: State; act: (a: Action) => void }) {
-  const { word, why } = standingOf(s);
-  const taught = teaches(s);
-  const learnWhy = cannotLearn(s);
+export function Town({
+  state: s,
+  town: t,
+  act,
+}: {
+  state: State;
+  town: number;
+  act: (a: Action) => void;
+}) {
+  const { word, why } = standingOf(s, t);
+  const taught = teaches(s, t);
+  const learnWhy = cannotLearn(s, t);
   // Fixed as the panel opens, so a Trade button never slides under the finger that just traded.
-  const [list] = useState(() => offers(s));
-  const now = offers(s).map((o) => JSON.stringify(o.loot));
+  const [list] = useState(() => offers(s, t));
+  const now = offers(s, t).map((o) => JSON.stringify(o.loot));
   return (
     <div data-testid="town">
-      <p>{townLine(s)}</p>
+      <p>{townLine(s, t)}</p>
       <p class="status">
-        A level {townLevel(s)} town. They are {word} with you. {why}
+        A level {townLevel(s, t)} town. They are {word} with you. {why} {TOWNS[t]!.temper}
       </p>
       <h3>Its people</h3>
       <ul class="projects folk">
-        {townsfolk(s).map((p) => (
+        {townsfolk(s, t).map((p) => (
           <li key={p.name} class="person">
             <strong>{p.name}</strong>
             <span>{p.work}</span>
@@ -57,7 +66,7 @@ export function Town({ state: s, act }: { state: State; act: (a: Action) => void
         <ul class="projects">
           {list.map(({ loot, price }) => {
             const traded = !now.includes(JSON.stringify(loot));
-            const left = traded ? null : cannotTrade(s, loot);
+            const left = traded ? null : cannotTrade(s, loot, t);
             return (
               <li key={JSON.stringify(loot)}>
                 <span class="does">
@@ -71,7 +80,7 @@ export function Town({ state: s, act }: { state: State; act: (a: Action) => void
                 ) : left ? (
                   <span class="note">{left}</span>
                 ) : (
-                  <button class="primary" onClick={() => act({ type: 'trade', loot })}>
+                  <button class="primary" onClick={() => act({ type: 'trade', loot, town: t })}>
                     Trade
                   </button>
                 )}
@@ -90,7 +99,7 @@ export function Town({ state: s, act }: { state: State; act: (a: Action) => void
             {learnWhy ? `${learnWhy}.` : 'They will show you, as a friend.'}
           </p>
           {!learnWhy && (
-            <button class="primary" onClick={() => act({ type: 'learn' })}>
+            <button class="primary" onClick={() => act({ type: 'learn', town: t })}>
               Learn the {RECIPES[taught].name.toLowerCase()}
             </button>
           )}

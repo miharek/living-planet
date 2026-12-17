@@ -732,6 +732,55 @@ export const townHall = () =>
     paint(new SphereGeometry(0.04, 8, 6).translate(0, 0.94, 0), P.light),
   );
 
+/**
+ * The people across the sea (run 1, cycle 4): square whitewashed homes under flat roofs, and in
+ * the middle a market of stalls under red and blue awnings, its people in blue.
+ */
+export const FAR = {
+  wall: '#FFFFFF',
+  shade: '#FFFFFF',
+  roof: '#D9B98C',
+  red: '#C4563E',
+  blue: '#3F6E9C',
+  shirt: '#3F6E9C',
+};
+
+/** A square home with a flat roof and a lip round it, a door and a small awning, facing +z. */
+export const farHome = () =>
+  merge(
+    box(0.36, 0.3, 0.36, 0, 0, 0, FAR.shade, FAR.wall),
+    box(0.4, 0.04, 0.4, 0, 0.3, 0, FAR.shade, FAR.roof),
+    box(0.09, 0.17, 0.02, 0, 0, 0.18, FAR.blue),
+    box(0.16, 0.015, 0.08, 0, 0.19, 0.21, FAR.red),
+  );
+
+/** One stall: a counter, two posts and an awning sloping to the front, in `colour`. */
+const stall = (x: number, z: number, turn: number, colour: string) =>
+  merge(
+    box(0.26, 0.09, 0.1, 0, 0, 0.04, P.trunk),
+    box(0.02, 0.24, 0.02, -0.12, 0, 0.1, P.trunk),
+    box(0.02, 0.24, 0.02, 0.12, 0, 0.1, P.trunk),
+    paint(new BoxGeometry(0.32, 0.015, 0.22).rotateX(0.35).translate(0, 0.25, 0.06), colour),
+  )
+    .rotateY(turn)
+    .translate(x, 0, z);
+
+/** The market at its middle: four stalls round a square, awnings red and blue in turn. */
+export const farMarket = () =>
+  merge(
+    ...[0, 1, 2, 3].map((i) => {
+      const turn = (i * Math.PI) / 2;
+      return stall(Math.sin(turn) * 0.3, Math.cos(turn) * 0.3, turn, i % 2 ? FAR.blue : FAR.red);
+    }),
+    box(0.1, 0.12, 0.1, 0, 0, 0, FAR.shade, FAR.wall),
+  );
+
+/** Each town's look by its index (balance.ts TOWNS): its home, its middle and its people. */
+export const TOWN_LOOKS = [
+  { home: () => townHome(), hall: () => townHall(), shirt: TOWN.shirt },
+  { home: farHome, hall: farMarket, shirt: FAR.shirt },
+];
+
 const TROUSERS = '#4B4538';
 const BOOTS = '#3A2A1F';
 const HAIR = '#5A3B26';

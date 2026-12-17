@@ -1,4 +1,14 @@
-import { CLEAR, NIGHT, PLANET, ROADS, UPGRADE, VEHICLES, WALK, type VehicleId } from '../balance';
+import {
+  CLEAR,
+  NIGHT,
+  PLANET,
+  ROADS,
+  TOWNS,
+  UPGRADE,
+  VEHICLES,
+  WALK,
+  type VehicleId,
+} from '../balance';
 import { covered, rooms, walls } from './rooms';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
@@ -64,10 +74,10 @@ export type Action =
   | { type: 'ride' }
   /** Loads the van at the stores, or unloads it at a far plan (P3b). */
   | { type: 'haul' }
-  /** Swaps stores for a part or recipe the neighbouring town offers (P3c). */
-  | { type: 'trade'; loot: Loot }
-  /** The neighbouring town teaches its recipe (P3c). */
-  | { type: 'learn' }
+  /** Swaps stores for a part or recipe a neighbouring town offers: town 0 unless named (P3c). */
+  | { type: 'trade'; loot: Loot; town?: number }
+  /** A neighbouring town teaches its recipe: town 0 unless named (P3c). */
+  | { type: 'learn'; town?: number }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -129,12 +139,14 @@ function move(state: State, action: Action): Result {
       return why ? fail(why) : { ok: true, state: haul(state) };
     }
     case 'trade': {
-      const why = cannotTrade(state, action.loot);
-      return why ? fail(why) : { ok: true, state: trade(state, action.loot) };
+      const t = town(action.town);
+      const why = t === null ? 'There is no such town' : cannotTrade(state, action.loot, t);
+      return why ? fail(why) : { ok: true, state: trade(state, action.loot, t!) };
     }
     case 'learn': {
-      const why = cannotLearn(state);
-      return why ? fail(why) : { ok: true, state: learn(state) };
+      const t = town(action.town);
+      const why = t === null ? 'There is no such town' : cannotLearn(state, t);
+      return why ? fail(why) : { ok: true, state: learn(state, t!) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -439,8 +451,8 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
       // Stepping ashore on a land across the sea for the first time is a landfall (run 1).
       landfalls: moored ? landfall({ ...state, me }) : state.landfalls,
       me,
-      // The first time they come to the neighbouring town, it is met (P3c).
-      neighbour: meet({ ...state, me }),
+      // The first time they come to a neighbouring town, it is met (P3c).
+      ...meet({ ...state, me }),
       vehicles: state.riding
         ? { ...state.vehicles, [state.riding]: moored ?? place }
         : state.vehicles,
@@ -471,3 +483,7 @@ function seeOnFoot(state: State, x: number, y: number): Pick<State, 'reveals' | 
     journal: places.length ? [...state.journal, ...places] : state.journal,
   };
 }
+
+/** A town index from an action, 0 if none is named, or null if there is no such town. */
+const town = (t: number | undefined) =>
+  t === undefined ? 0 : Number.isInteger(t) && t >= 0 && t < TOWNS.length ? t : null;

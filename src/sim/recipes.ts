@@ -117,6 +117,12 @@ export const PARTS = {
     said: 'A brass case, and a needle that still swings to the north.',
     at: ['wreck'],
   },
+  // Held only by the people across the sea (run 1, cycle 4): no find holds it.
+  'spring-steel': {
+    name: 'A strip of spring steel',
+    said: 'It rings when you flick it, and bends back true.',
+    at: [],
+  },
 } satisfies Record<string, { name: string; said: string; at: FindId[] }>;
 export type PartId = keyof typeof PARTS;
 
@@ -141,7 +147,7 @@ interface Recipe {
   /** Known from the start; the rest are found. */
   known: boolean;
   /** Where its parts, and the recipe if found, lie (balance.ts LEVELS). None if neither. */
-  level?: 1 | 2 | 3;
+  level?: 1 | 2 | 3 | 4;
 }
 
 /** The recipe book (step 2, crafting). Materials are in balance.ts, RECIPE_NUMBERS. */
@@ -336,6 +342,15 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     known: true,
     level: 3,
   },
+  'bow-saw': {
+    name: 'Bow saw',
+    does: 'A thin steel blade in a sprung frame: every tree you fell gives twice the wood again.',
+    makes: { tool: 'bow-saw' },
+    parts: ['spring-steel'],
+    at: 'workbench',
+    known: false,
+    level: 4,
+  },
 };
 
 /** What a find may hold besides its stores: a part, or a recipe. */
@@ -347,7 +362,7 @@ const STASH_STEP = 0x9e3779b9;
 const RECIPES_AT: FindId[] = ['ruins'];
 
 /** Every part and found recipe that has a level, with its level, in table order. */
-export const LEVELLED: { loot: Loot; level: 1 | 2 | 3 }[] = (Object.keys(RECIPES) as RecipeId[])
+export const LEVELLED: { loot: Loot; level: 1 | 2 | 3 | 4 }[] = (Object.keys(RECIPES) as RecipeId[])
   .filter((id) => RECIPES[id].level)
   .flatMap((id) => {
     const r = RECIPES[id];
@@ -449,7 +464,9 @@ export function stash(land: Land): Map<string, Loot> {
   const sea = LEVELLED.some((l) => l.level === 3) ? findsOn(land, onBoat(land)) : [];
   const out = new Map<string, Loot>();
   LEVELLED.forEach(({ loot, level }, i) => {
-    const band = LEVELS[level];
+    // Level 4 lies at no find: only a market across the sea holds it (run 1, cycle 4).
+    if (!(level in LEVELS)) return;
+    const band = LEVELS[level as keyof typeof LEVELS];
     const free = (level === 3 ? sea : finds).filter((f) => !out.has(key(f.x, f.y)));
     const inBand = free.filter((f) => f.d >= band.from && f.d <= band.to);
     const kinds = 'part' in loot ? (PARTS[loot.part].at as FindId[]) : RECIPES_AT;
@@ -497,7 +514,7 @@ export const wayOf = (dx: number, dy: number) =>
  */
 export function hint(state: State, loot: Loot): string {
   const at = whereIs(state, loot);
-  if (!at) return 'somewhere out there';
+  if (!at) return 'in a market across the sea';
   const place = FIND_NAMES[findAt(state, at.x, at.y)!].toLowerCase();
   const [dx, dy] = [nearX(at.x - state.me.x), at.y - state.me.y];
   const d = Math.hypot(dx, dy);

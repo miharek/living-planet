@@ -88,6 +88,11 @@ Play it at https://miharek.github.io/living-planet/
   it does. Only they build in it; its hearths keep you warm at night.
   Its homes never stand on anything you built before it was there, and its walls stop you
   as your own do. Each part it offers says what it goes into.
+- A second people across the sea: sail to the land nearest home over the sea and a
+  market town stands near its shore, white square houses under flat roofs round stalls
+  under red and blue awnings. Its people bargain hard (level 3 and 4 things, at higher
+  prices) but teach after one fair trade. Only they hold the spring steel and the recipe
+  of the bow saw, which doubles your wood again. Its standing with you is its own.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

@@ -42,8 +42,8 @@ interface Props {
   haul: ReadonlySignal<'Load the van' | 'Unload' | null>;
   /** The cell underfoot a road can be laid on while riding, or null (P3b). */
   lay: ReadonlySignal<{ x: number; y: number } | null>;
-  /** The neighbouring town's name while the explorer is in it, or null (P3c). */
-  visit: ReadonlySignal<string | null>;
+  /** The neighbouring town the explorer is in, by index and name, or null (P3c). */
+  visit: ReadonlySignal<{ town: number; name: string } | null>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -71,8 +71,8 @@ export function Game(props: Props) {
     );
   else if (panel.value === 'town' && props.visit.value)
     modal = (
-      <Modal title={props.visit.value} action="Close" close={() => (panel.value = null)}>
-        <Town state={state.value} act={act} />
+      <Modal title={props.visit.value.name} action="Close" close={() => (panel.value = null)}>
+        <Town state={state.value} town={props.visit.value.town} act={act} />
       </Modal>
     );
   else if (panel.value && panel.value !== 'town')
@@ -164,7 +164,7 @@ export function Game(props: Props) {
           )}
           {props.visit.value && (
             <button class="visit card" onClick={() => (panel.value = 'town')}>
-              Visit {props.visit.value}
+              Visit {props.visit.value.name}
             </button>
           )}
         </div>

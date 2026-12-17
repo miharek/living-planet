@@ -1,4 +1,5 @@
-import { standingOf, townLevel, townLine, townName, townWay } from '../sim/neighbour';
+import { TOWNS } from '../balance';
+import { bondOf, standingOf, townLevel, townLine, townName, townWay } from '../sim/neighbour';
 import { townAt } from '../sim/town';
 import type { Signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
@@ -156,19 +157,23 @@ function Journal({ state: s, show }: Props) {
     .filter((t) => !noted.has(key(t.x, t.y)) && placeAt(s, t.x, t.y))
     .map((t) => ({ x: t.x, y: t.y, day: 0, by: '' }));
   const list = [...[...s.journal].reverse(), ...older];
-  // The neighbouring town, once met, heads the journal (P3c).
-  const town = s.neighbour.met !== null && (
-    <li key="town">
-      <strong>{townName(s)}</strong>
-      <span>{townLine(s)}</span>
-      <span class="note">
-        Met on day {clock({ time: s.neighbour.met }).day}. They are {standingOf(s).word} with you.
-      </span>
-      <button class="secondary" onClick={() => show(townAt(s))}>
-        Show
-      </button>
-    </li>
-  );
+  // The neighbouring towns, once met, head the journal (P3c, run 1 cycle 4).
+  const town = TOWNS.flatMap((_, t) => {
+    const met = bondOf(s, t).met;
+    if (met === null) return [];
+    return [
+      <li key={`town ${t}`}>
+        <strong>{townName(s, t)}</strong>
+        <span>{townLine(s, t)}</span>
+        <span class="note">
+          Met on day {clock({ time: met }).day}. They are {standingOf(s, t).word} with you.
+        </span>
+        <button class="secondary" onClick={() => show(townAt(s, t))}>
+          Show
+        </button>
+      </li>,
+    ];
+  });
   // Each land across the sea, landed on, follows (run 1, the seas).
   const lands = [...s.landfalls].reverse().map((l) => {
     const { name, line } = landName(s.seed, landmassOf(s, l.x, l.y) ?? 0);
@@ -183,7 +188,7 @@ function Journal({ state: s, show }: Props) {
       </li>
     );
   });
-  if (!list.length && !town && !lands.length)
+  if (!list.length && !town.length && !lands.length)
     return (
       <p>Nothing yet. Walk out or send a scout into the mist, and what is found is written here.</p>
     );
@@ -212,6 +217,12 @@ function Journal({ state: s, show }: Props) {
   );
 }
 
+/** What is said of each town before it is met, by its index in TOWNS. */
+const UNMET = [
+  'Smoke rises far to the {way}: the town of another people, a bike ride away.',
+  'Sailors tell of a market people across the sea, far to the {way}.',
+];
+
 function Overview({ state: s }: Props) {
   const score = lean(s);
   const top = Math.max(1, ...Object.values(score));
@@ -223,11 +234,15 @@ function Overview({ state: s }: Props) {
         Day {clock(s).day}, {AGE_NAMES[s.age as Age]}. {ageText(s)}
       </p>
       <h3>Neighbours</h3>
-      <p data-testid="neighbours">
-        {s.neighbour.met === null
-          ? `Smoke rises far to the ${townWay(s)}: the town of another people, a bike ride away.`
-          : `${townName(s)}, to the ${townWay(s)}: a level ${townLevel(s)} town. They are ${standingOf(s).word} with you.`}
-      </p>
+      <div data-testid="neighbours">
+        {TOWNS.map((_, t) => (
+          <p key={t}>
+            {bondOf(s, t).met === null
+              ? UNMET[t]!.replace('{way}', townWay(s, t))
+              : `${townName(s, t)}, to the ${townWay(s, t)}: a level ${townLevel(s, t)} town. They are ${standingOf(s, t).word} with you.`}
+          </p>
+        ))}
+      </div>
       <h3>What your world leans to</h3>
       <ul class="leans">
         {LEANS.map(([kind, label]) => (

@@ -10,6 +10,7 @@ import {
   START_HOUR,
   LOW_FOOD_MINUTES,
   SIGHT_GLIMPSE,
+  TOWNS,
   VIEW,
 } from './balance';
 import { createScene, type Find } from './render/scene';
@@ -38,7 +39,15 @@ import { findAt, findHere, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { craftSpot, lootAt, lootLine, missing, RECIPES } from './sim/recipes';
 import { haulVerb } from './sim/roads';
-import { atTown, homesOf, townLevel, townLine, townName, townsfolk } from './sim/neighbour';
+import {
+  bondOf,
+  homesOf,
+  townLevel,
+  townLine,
+  townName,
+  townsfolk,
+  visiting,
+} from './sim/neighbour';
 import { foundLine, landName, personAt, placeName } from './sim/names';
 import { landmassOf } from './sim/sea';
 import { INSIGHTS, unlocked } from './sim/insights';
@@ -264,30 +273,43 @@ effect(() => {
     ];
 });
 
-// The neighbouring town (P3c): met once, with its name and its sentence, as every find is; and
-// news when it grows, once met.
-const met = computed(() => state.value.neighbour.met !== null);
+// The neighbouring towns (P3c, run 1 cycle 4): each met once, with its name and its sentence,
+// as every find is; and news when one grows, once met.
+// Joined into a string, so an effect runs only when one changes.
+const met = computed(() =>
+  TOWNS.map((_, t) => (bondOf(state.value, t).met === null ? '0' : '1')).join(''),
+);
 let metBefore = met.peek();
 effect(() => {
-  if (met.value && !metBefore) {
-    const s = state.peek();
-    toasts.value = [...toasts.peek(), `You found ${townName(s)}. ${townLine(s)}`];
-  }
-  metBefore = met.value;
+  const s = state.peek();
+  const now = met.value;
+  const fresh = TOWNS.flatMap((_, t) => (now[t] === '1' && metBefore[t] !== '1' ? [t] : []));
+  if (fresh.length)
+    toasts.value = [
+      ...toasts.peek(),
+      ...fresh.map((t) => `You found ${townName(s, t)}. ${townLine(s, t)}`),
+    ];
+  metBefore = now;
 });
-const townGrown = computed(() => townLevel(state.value));
-let grownBefore = townGrown.peek();
+const townGrown = computed(() => TOWNS.map((_, t) => townLevel(state.value, t)).join());
+let grownBefore = townGrown.peek().split(',').map(Number);
 effect(() => {
   const s = state.peek();
-  if (townGrown.value > grownBefore && s.neighbour.met !== null)
-    toasts.value = [...toasts.peek(), `${townName(s)} has grown: new homes stand around its hall.`];
-  grownBefore = townGrown.value;
-  view.setTown({ homes: homesOf(s), folk: townsfolk(s) });
+  const grown = townGrown.value.split(',').map(Number);
+  const news = grown.flatMap((level, t) =>
+    level > grownBefore[t]! && bondOf(s, t).met !== null
+      ? [`${townName(s, t)} has grown: new homes stand around its hall.`]
+      : [],
+  );
+  if (news.length) toasts.value = [...toasts.peek(), ...news];
+  grownBefore = grown;
+  view.setTown(TOWNS.map((_, t) => ({ look: t, homes: homesOf(s, t), folk: townsfolk(s, t) })));
 });
-/** The town's name while the explorer is in it, for the Visit button, or null (P3c). */
+/** The town the explorer is in, for the Visit button, or null (P3c). */
 const visit = computed(() => {
   const s = state.value;
-  return s.neighbour.met !== null && atTown(s) ? townName(s) : null;
+  const t = visiting(s);
+  return t === null ? null : { town: t, name: townName(s, t) };
 });
 
 // The first step on a land across the sea: its name and its sentence (run 1, the seas).

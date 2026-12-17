@@ -291,8 +291,8 @@ export interface WorldView {
   setWalkers(walkers: Walker[], time: number): void;
   /** Draws the island's people going about their day (REWORK R4). */
   setPeople(people: Person[]): void;
-  /** Draws the neighbouring town's hall, homes and people, or nothing (P3c). */
-  setTown(town: TownView | null): void;
+  /** Draws each neighbouring town's hall, homes and people, in its own look (P3c). */
+  setTown(towns: TownView[]): void;
   /** The game time now: scouts and people walk on from it between calls. */
   setTime(time: number): void;
   /** Highlights a tile, or nothing. */
@@ -304,6 +304,8 @@ export interface WorldView {
 
 /** The neighbouring town as drawn (P3c): its hall and homes, and its people by their doors. */
 export interface TownView {
+  /** Its look, by its index in balance.ts TOWNS. */
+  look: number;
   homes: { x: number; y: number; hall: boolean }[];
   folk: { x: number; y: number }[];
 }
@@ -405,11 +407,11 @@ export function createScene(
         cellsOf(seed, b).map(([x, y]) => ({ x, y, of: { x: b.x, y: b.y } })),
       ),
       ...plansNow,
-      ...(townNow?.homes ?? []),
+      ...townsNow.flatMap((t) => t.homes),
     ].filter((b) => terrainOf.has(key(b.x, b.y)) && terrainOf.get(key(b.x, b.y)) !== 'water');
   let idleNow: boolean[] = [];
   let plansNow: PlanView[] = [];
-  let townNow: TownView | null = null;
+  let townsNow: TownView[] = [];
   let townMesh: Mesh | null = null;
   let stockNow: Record<Resource, number> = noResources();
   let findsNow: Find[] = [];
@@ -1264,8 +1266,8 @@ export function createScene(
   }
 
   /**
-   * The neighbouring town (P3c), in one merged mesh: its own look, round homes under cone roofs,
-   * each facing the hall, and its people by their doors. Only what the drawn land holds.
+   * The neighbouring towns (P3c, run 1 cycle 4), in one merged mesh: each in its own look, its
+   * homes facing its middle, and its people by their doors. Only what the drawn land holds.
    */
   function placeTown() {
     if (townMesh) {
@@ -1273,33 +1275,38 @@ export function createScene(
       townMesh.geometry.dispose();
       townMesh = null;
     }
-    if (!townNow || !land) return;
-    const hall = townNow.homes.find((h) => h.hall) ?? townNow.homes[0];
+    if (!land) return;
     const shown = (x: number, z: number) => land!.inside(x, z) >= 0.5;
-    const parts = [
-      ...townNow.homes
-        .filter((h) => shown(h.x, h.y))
-        .map((h) => {
-          let geometry = buildingGeometry.get(h.hall ? 'town hall' : 'town home');
-          if (!geometry)
-            buildingGeometry.set(
-              h.hall ? 'town hall' : 'town home',
-              (geometry = h.hall ? models.townHall() : models.townHome()),
-            );
-          const turn = h.hall || !hall ? 0 : Math.atan2(hall.x - h.x, hall.y - h.y);
-          return geometry.clone().rotateY(turn).translate(h.x, groundAt(h.x, h.y), h.y);
-        }),
-      ...townNow.folk
-        .filter((f) => shown(f.x, f.y))
-        .map((f) => townsperson.clone().translate(f.x, groundAt(f.x, f.y), f.y)),
-    ];
+    const parts = townsNow.flatMap((town) => {
+      const hall = town.homes.find((h) => h.hall) ?? town.homes[0];
+      const look = models.TOWN_LOOKS[town.look]!;
+      const modelOf = (isHall: boolean) => {
+        const id = `town ${town.look} ${isHall ? 'hall' : 'home'}`;
+        let geometry = buildingGeometry.get(id);
+        if (!geometry) buildingGeometry.set(id, (geometry = isHall ? look.hall() : look.home()));
+        return geometry;
+      };
+      let person = townsfolkOf.get(town.look);
+      if (!person) townsfolkOf.set(town.look, (person = models.helper(look.shirt)));
+      return [
+        ...town.homes
+          .filter((h) => shown(h.x, h.y))
+          .map((h) => {
+            const turn = h.hall || !hall ? 0 : Math.atan2(hall.x - h.x, hall.y - h.y);
+            return modelOf(h.hall).clone().rotateY(turn).translate(h.x, groundAt(h.x, h.y), h.y);
+          }),
+        ...town.folk
+          .filter((f) => shown(f.x, f.y))
+          .map((f) => person.clone().translate(f.x, groundAt(f.x, f.y), f.y)),
+      ];
+    });
     if (!parts.length) return;
     townMesh = new Mesh(mergeGeometries(parts)!, buildingMaterial);
     parts.forEach((g) => g.dispose());
     townMesh.castShadow = townMesh.receiveShadow = true;
     scene.add(townMesh);
   }
-  const townsperson = models.helper(models.TOWN.shirt);
+  const townsfolkOf = new Map<number, BufferGeometry>();
 
   const oneMesh = new Set<string>([...Object.keys(SIGHTS), 'wreck', 'reef']);
   function placeFinds() {
@@ -1441,12 +1448,14 @@ export function createScene(
       return [{ ...p, y, pool: warm ? (2 * warm) / POOL : 1 }];
     });
     // The neighbouring town's doors are lit too, toward its hall (P3c).
-    const hall = townNow?.homes.find((h) => h.hall);
-    for (const h of townNow?.homes ?? []) {
-      if (!hall || !land?.revealed(h.x, h.y)) continue;
-      const turn = h.hall ? 0 : Math.atan2(hall.x - h.x, hall.y - h.y);
-      const p = around(h, [0.08, 0, h.hall ? 0.38 : 0.23], turn);
-      lit.push({ ...p, y: groundAt(p.x, p.z) + 0.2, pool: 1 });
+    for (const town of townsNow) {
+      const hall = town.homes.find((h) => h.hall);
+      for (const h of town.homes) {
+        if (!hall || !land?.revealed(h.x, h.y)) continue;
+        const turn = h.hall ? 0 : Math.atan2(hall.x - h.x, hall.y - h.y);
+        const p = around(h, [0.08, 0, h.hall ? 0.38 : 0.23], turn);
+        lit.push({ ...p, y: groundAt(p.x, p.z) + 0.2, pool: 1 });
+      }
     }
     if (lit.length > pools.instanceMatrix.count) {
       pools = grow(pools, lit.length * 2);
@@ -1624,8 +1633,8 @@ export function createScene(
       }
       schedule();
     },
-    setTown(town) {
-      townNow = town;
+    setTown(towns) {
+      townsNow = towns;
       if (!land) return;
       const pads = padsOf().map((b) => key(b.x, b.y));
       if (pads.sort().join(' ') !== padKey) buildLand();

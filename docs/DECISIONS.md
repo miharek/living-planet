@@ -827,3 +827,24 @@ Decided along the way:
 6. **Drawing budget**: car and van wheels have six sides, not eight, to make room for the
    ship (44 triangles): 40 draw calls and 599,977 triangles with a ship in the test world.
 7. The drawn ridden vehicle now follows a jump of more than six cells too, not only a glide.
+
+## Run 1, cycle 4: a second people across the sea (18 December 2026)
+
+Plan:
+
+1. Balance: a `TOWNS` table, one row a town (placement rule, lead, lags, prices by level, the
+   level from which they teach, look lines, work, salt); `neighbour.ts` and `town.ts` take a
+   town index, 0 the first neighbour, 1 across the sea, with no new branches elsewhere.
+2. Town 1 stands on grass of the landmass nearest home over the sea, a short walk from water
+   that joins the open sea, with room for its homes and no find in its radius.
+3. State: `neighbour` stays for town 0; `towns` holds town 1's met, standing, trades and
+   taught. Save 14, old saves get town 1 unmet and friendly.
+4. Town 1 trades levels 2 to 4 at its own prices and teaches sooner: a bow saw (level 4, a
+   found recipe and its spring steel) is held only there. Render: square flat-roofed homes and
+   a market under awnings in the same merged town mesh. UI: Visit, toast, journal and world
+   panel for either town.
+
+Tests that prove it: on seeds 1 to 40 town 1 stands off home's landmass, on grass, near water
+of the open sea, with room and no finds; meeting it records it once; a trade with it moves its
+standing, not town 0's; town 0's place and offers are unchanged on seeds 1 to 3; a version 13
+save loads with town 1 unmet; e2e: land by the far town, meet it, trade once.

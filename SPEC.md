@@ -497,6 +497,7 @@ section 6):
 | Shipyard | building, beside water | 40 wood, 12 stone | by hand | start |
 | Boat | rowed: 2x walking, shallow water only | 24 wood, hull planks, a pair of oars, a rudder | shipyard | start |
 | Ship | sailed: 4x walking, any water | 80 wood, 20 metal, a ship's keel, a sail, a compass | shipyard on the open sea | start |
+| Bow saw | tool: 2x wood again | 10 wood, 4 metal, a strip of spring steel | workbench | found, across the sea |
 
 - The explorer carries a pack of tools and parts (`state.pack`) and knows the
   recipes found (`state.recipes`). Materials stay in the stores.
@@ -627,6 +628,26 @@ section 6):
   offered says which recipes it goes into. The offers are fixed as the panel
   opens: one traded says "Traded" in its place, so no button slides under the
   finger.
+- The second people, across the sea (run 1, cycle 4). Every town is a row of
+  `TOWNS` (balance.ts): its placement, lead, lags, prices by level, the standing
+  from which it teaches, its look lines, its people's work and a temper line;
+  every town function takes its index (0 the first). Town 1 stands on the land
+  across the sea nearest home (chunk steps through home's land and the sea): on
+  grass, or sand on a land with no grass that fits, within `TOWNS[1].coast` (10)
+  steps on foot of water joined to the open sea, with room for every home and no
+  find within its radius. It leads the player by 3 levels, so it has all its
+  homes. Its homes are square and white under flat roofs, round a market of four
+  stalls under red and blue awnings, in the same merged town mesh. It trades
+  level 3 and 4 things only, at its own higher prices, and teaches from 0.6
+  standing (after one fair trade); `state.towns[0]` keeps its met, standing,
+  trades and taught (save version 14; older saves have it unmet and friendly).
+  Trade and learn name it: `{ type: 'trade', loot, town: 1 }`, `{ type: 'learn',
+  town: 1 }`. Meeting it is told in a toast and kept in the journal; the world
+  panel tells of it, before it is met, as a market people across the sea.
+- The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
+  at a workbench; every tree felled gives twice the wood again. Its recipe and
+  its spring steel lie at no find: only the people across the sea hold them, and
+  the book's hint says "in a market across the sea".
 - `{ type: 'craft', recipe, x?, y? }` makes a tool, using up its parts, or sets
   a crafted building down on open ground within reach. A workbench is "close by"
   within 2.5 cells. The build menu never offers a crafted building and `build`

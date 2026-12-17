@@ -312,3 +312,25 @@ export function signOf(state: State): { line: string; way: string } | null {
   const line = SIGNS[phaseAt(localHour(state))].replace('{way}', unseen.way);
   return { line, way: unseen.way };
 }
+
+/**
+ * The chunks of land not home's that the sea touches, nearest home first by chunk steps
+ * through home's land and the sea, each with its landmass and middle cell (run 1, cycle 4).
+ */
+export function farShores(land: Land): { mass: number; x: number; y: number }[] {
+  const { mass } = chart(land.seed);
+  const home = homeLand(land);
+  const start = chunkAt(land, 0, 0);
+  const seen = new Set([start]);
+  const queue = [start];
+  const out: { mass: number; x: number; y: number }[] = [];
+  for (let q = 0; q < queue.length; q++)
+    for (const m of around(queue[q]!)) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      const k = mass[m]!;
+      if (k >= 0 && k !== home) out.push({ mass: k, ...middleOf(land, m) });
+      else if (k === -1 || k === home) queue.push(m);
+    }
+  return out;
+}

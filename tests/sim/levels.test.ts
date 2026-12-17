@@ -74,7 +74,7 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
         const s = newWorld(seed);
         const reach = paths(s, LEVELS[2].to);
         for (const id of levelled) {
-          const band = LEVELS[RECIPES[id].level!];
+          const band = LEVELS[RECIPES[id].level as 1 | 2];
           let got: State = { ...s, reveals: [[0, 0, LEVELS[2].to + 2]] };
           for (const loot of thingsOf(id)) {
             const at = whereIs(s, loot);
@@ -109,8 +109,10 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
           expect(missing(got, id), `seed ${seed}, ${id}`).toEqual([]);
           move(got, { type: 'craft', recipe: id });
         }
-        expect(new Set(LEVELLED.map((l) => JSON.stringify(whereIs(s, l.loot)))).size).toBe(
-          LEVELLED.length,
+        // Every thing placed at a find has a find of its own; level 4 is held only in a market.
+        const placed = LEVELLED.filter((l) => l.level in LEVELS);
+        expect(new Set(placed.map((l) => JSON.stringify(whereIs(s, l.loot)))).size).toBe(
+          placed.length,
         );
       }
     },
@@ -118,7 +120,10 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
 
   it('gives hints of a kind of place and a way to go, never a cell', () => {
     const s = newWorld(1);
-    for (const { loot } of LEVELLED) {
+    // Level 4 lies at no find: its hint names the market across the sea (run 1, cycle 4).
+    for (const { loot } of LEVELLED.filter((l) => !(l.level in LEVELS)))
+      expect(hint(s, loot)).toBe('in a market across the sea');
+    for (const { loot } of LEVELLED.filter((l) => l.level in LEVELS)) {
       const line = hint(s, loot);
       expect(line).toMatch(
         /^at [a-z ]+(, (a short walk|far|far out) to the (north|south|east|west|north-east|north-west|south-east|south-west)| close by)$/,

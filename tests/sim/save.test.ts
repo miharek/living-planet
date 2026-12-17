@@ -194,6 +194,23 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 13 world with the people across the sea unmet and friendly', () => {
+    const { state } = fromSave(sample(13));
+    expect(state.towns).toEqual([{ met: null, standing: 0.5, trades: 0, taught: false }]);
+    expect(state.neighbour).toEqual(sample(13).neighbour);
+  });
+
+  it('keeps a version 14 far town as it was, and refuses one missing or past 1', () => {
+    const { state } = fromSave(sample(14));
+    expect(state.towns).toEqual([{ met: 3600, standing: 0.6, trades: 1, taught: false }]);
+    const odd = sample(14);
+    odd.towns[0].standing = 1.5;
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+    const none = sample(14);
+    none.towns = [];
+    expect(() => fromSave(none)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

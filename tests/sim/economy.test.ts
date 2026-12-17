@@ -184,7 +184,8 @@ describe('apply', () => {
   });
 });
 
-describe('a player', () => {
+// Thirty worlds, each charting its seas once to place the town across them (run 1, cycle 4).
+describe('a player', { timeout: 30_000 }, () => {
   it('grows from the starting resources to ten buildings in half an hour, by gathering and waiting', () => {
     const wishes = [
       'hut',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATHER, RECIPE_NUMBERS, TOOLS, VIEW } from '../../src/balance';
+import { GATHER, RECIPE_NUMBERS, TOOLS, TOWNS, VIEW } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
 import { canBuild } from '../../src/sim/buildings';
 import { findAt } from '../../src/sim/finds';
@@ -46,7 +46,12 @@ describe('recipes', () => {
 
   it('give every recipe and part a name and a sentence', () => {
     for (const id of ids) expect(RECIPES[id].name && RECIPES[id].does, id).toBeTruthy();
-    for (const p of Object.values(PARTS)) expect(p.name && p.said && p.at.length).toBeTruthy();
+    for (const p of Object.values(PARTS)) expect(p.name && p.said).toBeTruthy();
+    // Each part lies at a kind of find, or is held in a market (run 1, cycle 4).
+    for (const [id, p] of Object.entries(PARTS)) {
+      const level = Object.values(RECIPES).find((r) => (r.parts as string[]).includes(id))?.level;
+      expect(p.at.length || TOWNS.some((t) => level! in t.price), id).toBeTruthy();
+    }
   });
 
   it('make an axe from the stores, and a chop with it gives twice the wood', () => {

@@ -1,4 +1,4 @@
-import { PLANET, TOOLS, VEHICLES } from '../balance';
+import { PLANET, TOOLS, TOWNS, VEHICLES } from '../balance';
 import { PARTS, RECIPES, stash } from '../sim/recipes';
 import { BUILDINGS, widen } from '../sim/buildings';
 import { chunksAround } from '../sim/planet';
@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -84,6 +84,12 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   11: (old) => giveFound({ ...old, version: 12 }, RECIPES.boat.parts),
   // Version 13 sails the ship (run 1, the seas): no land across the sea has been landed on.
   12: (old) => ({ ...old, version: 13, landfalls: [] }),
+  // Version 14 has a second people across the sea (run 1, cycle 4): not met yet, and friendly.
+  13: (old) => ({
+    ...old,
+    version: 14,
+    towns: [{ met: null, standing: 0.5, trades: 0, taught: false }],
+  }),
 };
 
 /**
@@ -112,6 +118,16 @@ const UNREADABLE = 'This save could not be read';
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isInt = (v: unknown) => Number.isInteger(v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+/** How a town stands with the player, as saved. */
+const bond = (n: unknown) =>
+  isObj(n) &&
+  (n.met === null || isNum(n.met)) &&
+  isNum(n.standing) &&
+  n.standing >= 0 &&
+  n.standing <= 1 &&
+  isInt(n.trades) &&
+  (n.trades as number) >= 0 &&
+  typeof n.taught === 'boolean';
 
 /** Reads a save of any version so far, or throws an error that can be shown to the player. */
 export function fromSave(raw: unknown): { state: State; savedAt: number } {
@@ -222,14 +238,10 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     some(s.cargo) &&
     Array.isArray(s.reached) &&
     s.reached.every(isNum) &&
-    isObj(s.neighbour) &&
-    (s.neighbour.met === null || isNum(s.neighbour.met)) &&
-    isNum(s.neighbour.standing) &&
-    (s.neighbour.standing as number) >= 0 &&
-    (s.neighbour.standing as number) <= 1 &&
-    isInt(s.neighbour.trades) &&
-    (s.neighbour.trades as number) >= 0 &&
-    typeof s.neighbour.taught === 'boolean' &&
+    bond(s.neighbour) &&
+    Array.isArray(s.towns) &&
+    s.towns.length === TOWNS.length - 1 &&
+    s.towns.every(bond) &&
     Array.isArray(s.landfalls) &&
     s.landfalls.every((l) => point(l) && isObj(l) && isInt(l.day) && (l.day as number) >= 1) &&
     isObj(s.body) &&

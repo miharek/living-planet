@@ -187,6 +187,8 @@ export const RECIPE_NUMBERS = {
   shipyard: { wood: 40, stone: 12 },
   boat: { wood: 24 },
   ship: { wood: 80, metal: 20 },
+  // Run 1, cycle 4: from the people across the sea.
+  'bow-saw': { wood: 10, metal: 4 },
 };
 
 /**
@@ -222,6 +224,8 @@ export const TOOLS = {
   van: {},
   boat: {},
   ship: {},
+  // Run 1, cycle 4: held only by the people across the sea.
+  'bow-saw': { forest: 2 },
 };
 
 /**
@@ -681,3 +685,107 @@ export const NEIGHBOUR = {
   /** The player's level each vehicle opens, when it is made (docs/PLANET.md section 6). */
   opens: { bike: 2 } as Partial<Record<string, number>>,
 };
+
+type Price = Partial<Record<'wood' | 'stone' | 'food' | 'metal', number>>;
+
+/**
+ * Every neighbouring town, by index (run 1, cycle 4): 0 the first, a bike ride from home, 1 a
+ * second people across the sea. `place` is where it stands: `band` is NEIGHBOUR.from to .to
+ * cells from home over land a bike crosses; `across` is grass on the landmass nearest home
+ * over the sea, within `coast` steps on foot of water joined to the open sea. Its level is
+ * the player's plus a lead from `leads`, after a lag from `lags` days. It trades the levels
+ * `price` names, at those prices, and teaches once its standing reaches `teach`. `lines` tell
+ * of its look, `work` of its people, `temper` of its ways. `salt` keeps its choices its own.
+ * Add towns at the end only: the index is written into saves.
+ */
+export const TOWNS: {
+  place: 'band' | 'across';
+  coast: number;
+  leads: readonly number[];
+  lags: readonly number[];
+  price: Partial<Record<number, Price>>;
+  teach: number;
+  salt: number;
+  temper: string;
+  lines: readonly string[];
+  work: readonly { work: string; says: string }[];
+}[] = [
+  {
+    place: 'band',
+    coast: 0,
+    leads: NEIGHBOUR.leads,
+    lags: NEIGHBOUR.lags,
+    price: NEIGHBOUR.price,
+    teach: NEIGHBOUR.standing.teach,
+    salt: 0,
+    temper: 'They take their time, and teach a friend.',
+    lines: [
+      'Round houses under plum-coloured roofs, and smoke rising from a long hall.',
+      'A ring of round houses with pointed roofs, their doors all facing the hall.',
+      'Round stone houses and a hall, with washing on the lines and children at the well.',
+    ],
+    work: [
+      {
+        work: 'Keeps the hall and its fire.',
+        says: 'Sit by the fire a while. The road from your place is a long one.',
+      },
+      {
+        work: 'Trades for the town.',
+        says: 'Bring what you can spare, and I will find what you are missing.',
+      },
+      {
+        work: 'Mends tools at the forge.',
+        says: 'Every old part has a name. Show me one and I will tell you it.',
+      },
+      { work: 'Keeps the bees and the orchard.', says: 'The honey is late this year, but sweet.' },
+      {
+        work: 'Fishes the streams.',
+        says: 'The trout come up the stream when the nights get cold.',
+      },
+      {
+        work: 'Weaves cloth for the town.',
+        says: 'Wool from the hills, dyed with berries. Feel it!',
+      },
+    ],
+  },
+  {
+    place: 'across',
+    coast: 10,
+    leads: [3],
+    lags: [1, 2],
+    price: {
+      3: { wood: 90, stone: 60, metal: 20 },
+      4: { wood: 80, stone: 40, metal: 40 },
+    },
+    teach: 0.6,
+    salt: 0x1d2c3b4a,
+    temper: 'They bargain hard, but share what they know after one fair trade.',
+    lines: [
+      'Square white houses with flat roofs, and a market under striped awnings.',
+      'Flat-roofed houses round a market square, its stalls shaded by awnings.',
+      'White square houses climbing from the shore to a busy market under awnings.',
+    ],
+    work: [
+      {
+        work: 'Keeps a stall in the market.',
+        says: 'Everything has its price. Mine is fair, if not low.',
+      },
+      {
+        work: 'Weighs the goods at the scales.',
+        says: 'A pound is a pound here, whoever brings it.',
+      },
+      {
+        work: 'Draws steel at the forge by the shore.',
+        says: 'Our steel springs back. Yours bends and stays bent.',
+      },
+      {
+        work: 'Sails the coast for salt.',
+        says: 'You came over the deep sea? Then you know the terns too.',
+      },
+      {
+        work: 'Dyes the awnings.',
+        says: 'Red from the root, blue from the leaf. Stand in the shade.',
+      },
+    ],
+  },
+];

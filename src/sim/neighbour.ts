@@ -1,4 +1,4 @@
-import { DAY_SECONDS, NEIGHBOUR } from '../balance';
+import { DAY_SECONDS, NEIGHBOUR, TOWNS } from '../balance';
 import { hash2 } from './hash';
 import { namesAt, townName as nameOfTown } from './names';
 import { nearX } from './planet';
@@ -18,10 +18,11 @@ import { openAround, townAt } from './town';
 import { type Land } from './world';
 
 /**
- * The first neighbouring town (P3c, docs/PLANET.md sections 10 and 13): its name, people, level,
- * trade and teaching. Where it stands is in town.ts. Only its standing with the player, and
- * when the player reached each level, are kept in the state; the rest follows from the seed,
- * the clock and the player's progress.
+ * The neighbouring towns (P3c, docs/PLANET.md sections 10 and 13; run 1, cycle 4): each one's
+ * name, people, level, trade and teaching, by its index in TOWNS, 0 the first. Where each
+ * stands is in town.ts. Only its standing with the player, and when the player reached each
+ * level, are kept in the state; the rest follows from the seed, the clock and the player's
+ * progress.
  */
 
 const LEAD_SALT = 0x2f8b6c1d;
@@ -32,39 +33,28 @@ const OFFER_SALT = 0x6e1f2a93;
 
 const pick = <T>(list: readonly T[], at: number) => list[Math.floor(at * list.length)]!;
 
+/** The seed as town `t` uses it: its own salt, none for the first, so its choices are its own. */
+const seedOf = (land: Land, t: number) => land.seed ^ TOWNS[t]!.salt;
+
+/** How town `t` stands with the player. */
+export const bondOf = (state: State, t: number): Neighbour =>
+  t ? state.towns[t - 1]! : state.neighbour;
+
+/** The state with town `t`'s standing changed. */
+const withBond = (state: State, t: number, n: Neighbour): State =>
+  t
+    ? { ...state, towns: state.towns.map((b, i) => (i === t - 1 ? n : b)) }
+    : { ...state, neighbour: n };
+
 /** The town's name: "Hazelwick". */
-export const townName = (land: Land) => {
-  const at = townAt(land);
+export const townName = (land: Land, t = 0) => {
+  const at = townAt(land, t);
   return nameOfTown(land.seed, at.x, at.y);
 };
 
-const LINES = [
-  'Round houses under plum-coloured roofs, and smoke rising from a long hall.',
-  'A ring of round houses with pointed roofs, their doors all facing the hall.',
-  'Round stone houses and a hall, with washing on the lines and children at the well.',
-];
-
 /** The one sentence that tells of the town. */
-export const townLine = (land: Land) => pick(LINES, hash2(land.seed ^ LINE_SALT, 0, 0));
-
-/** What each of its people does, and says to the player. */
-const WORK = [
-  {
-    work: 'Keeps the hall and its fire.',
-    says: 'Sit by the fire a while. The road from your place is a long one.',
-  },
-  {
-    work: 'Trades for the town.',
-    says: 'Bring what you can spare, and I will find what you are missing.',
-  },
-  {
-    work: 'Mends tools at the forge.',
-    says: 'Every old part has a name. Show me one and I will tell you it.',
-  },
-  { work: 'Keeps the bees and the orchard.', says: 'The honey is late this year, but sweet.' },
-  { work: 'Fishes the streams.', says: 'The trout come up the stream when the nights get cold.' },
-  { work: 'Weaves cloth for the town.', says: 'Wool from the hills, dyed with berries. Feel it!' },
-];
+export const townLine = (land: Land, t = 0) =>
+  pick(TOWNS[t]!.lines, hash2(seedOf(land, t) ^ LINE_SALT, 0, 0));
 
 /** The level of the player (docs/PLANET.md section 6): 1, then what each vehicle made opens. */
 export function playerLevel(state: State): number {
@@ -82,13 +72,15 @@ export function reach(state: State): State {
 }
 
 /** How far ahead of the player the town is, in levels, and how many days it lags a new one. */
-const lead = (seed: number) => pick(NEIGHBOUR.leads, hash2(seed ^ LEAD_SALT, 0, 0));
-const lag = (seed: number) => pick(NEIGHBOUR.lags, hash2(seed ^ LAG_SALT, 0, 0));
+const lead = (land: Land, t: number) =>
+  pick(TOWNS[t]!.leads, hash2(seedOf(land, t) ^ LEAD_SALT, 0, 0));
+const lag = (land: Land, t: number) =>
+  pick(TOWNS[t]!.lags, hash2(seedOf(land, t) ^ LAG_SALT, 0, 0));
 
 /** The town's level: the player's levels reached at least its lag ago, plus its lead. */
-export function townLevel(state: State): number {
-  const after = lag(state.seed) * DAY_SECONDS;
-  return 1 + lead(state.seed) + state.reached.filter((t) => state.time >= t + after).length;
+export function townLevel(state: State, t = 0): number {
+  const after = lag(state, t) * DAY_SECONDS;
+  return 1 + lead(state, t) + state.reached.filter((r) => state.time >= r + after).length;
 }
 
 /**
@@ -96,9 +88,9 @@ export function townLevel(state: State): number {
  * stands on a cell the player's buildings cover or plans hold: saves from before the town
  * could build where it now stands, and those stay theirs.
  */
-export function homesOf(state: State): { x: number; y: number; hall: boolean }[] {
-  const at = townAt(state);
-  const homes = NEIGHBOUR.homes[Math.min(townLevel(state), NEIGHBOUR.homes.length - 1)]!;
+export function homesOf(state: State, t = 0): { x: number; y: number; hall: boolean }[] {
+  const at = townAt(state, t);
+  const homes = NEIGHBOUR.homes[Math.min(townLevel(state, t), NEIGHBOUR.homes.length - 1)]!;
   const free = ({ x, y }: { x: number; y: number }) =>
     !covered(state.seed, state.buildings, x, y) && !state.plans.some((p) => p.x === x && p.y === y);
   // Nearest the hall first, so a town that grows keeps every home it had.
@@ -110,11 +102,14 @@ export function homesOf(state: State): { x: number; y: number; hall: boolean }[]
     .reverse();
 }
 
-/** Whether a step from (x, y) to (nx, ny) goes into the town's hall or a home (walls). */
+/** Whether a step from (x, y) to (nx, ny) goes into a town's hall or a home (walls). */
 export function intoTown(state: State, x: number, y: number, nx: number, ny: number): boolean {
-  const at = townAt(state);
-  if (Math.hypot(nearX(at.x - x), at.y - y) > NEIGHBOUR.radius + 2) return false;
-  return homesOf(state).some((h) => {
+  const t = TOWNS.findIndex((_, i) => {
+    const at = townAt(state, i);
+    return Math.hypot(nearX(at.x - x), at.y - y) <= NEIGHBOUR.radius + 2;
+  });
+  if (t < 0) return false;
+  return homesOf(state, t).some((h) => {
     const r = h.hall ? NEIGHBOUR.walls.hall : NEIGHBOUR.walls.home;
     const to = Math.hypot(nearX(nx - h.x), ny - h.y);
     // Anyone already inside may walk out.
@@ -123,11 +118,12 @@ export function intoTown(state: State, x: number, y: number, nx: number, ny: num
 }
 
 /** The people with a card: one at each of the first homes, by its door. */
-export function townsfolk(state: State) {
-  const at = townAt(state);
-  const homes = homesOf(state).filter((h) => !h.hall);
+export function townsfolk(state: State, t = 0) {
+  const at = townAt(state, t);
+  const homes = homesOf(state, t).filter((h) => !h.hall);
   const names = namesAt(state.seed + 7, at.x, at.y, NEIGHBOUR.folk);
-  const first = Math.floor(hash2(state.seed ^ WORK_SALT, 0, 0) * WORK.length);
+  const WORK = TOWNS[t]!.work;
+  const first = Math.floor(hash2(seedOf(state, t) ^ WORK_SALT, 0, 0) * WORK.length);
   return names.map((name, i) => {
     const home = homes[i % Math.max(1, homes.length)] ?? { x: at.x, y: at.y };
     // By their door, which faces the hall.
@@ -161,53 +157,67 @@ function lacks(state: State, loot: Loot): boolean {
 }
 
 /** Things of the town's level or below the player lacks, in the town's order from the seed. */
-function wanted(state: State) {
-  const level = townLevel(state);
+function wanted(state: State, t: number) {
+  const level = townLevel(state, t);
+  const { price } = TOWNS[t]!;
   return (
-    LEVELLED.map((l, i) => ({ ...l, at: hash2(state.seed ^ OFFER_SALT, i, 0) }))
-      // Only levels the town has a price for: a ship's parts lie at sea, never in a market.
-      .filter((l) => l.level <= level && l.level in NEIGHBOUR.price && lacks(state, l.loot))
+    LEVELLED.map((l, i) => ({ ...l, at: hash2(seedOf(state, t) ^ OFFER_SALT, i, 0) }))
+      // Only levels the town has a price for: the first holds no ship's parts.
+      .filter((l) => l.level <= level && l.level in price && lacks(state, l.loot))
       .sort((a, b) => a.at - b.at)
   );
 }
 
 /** The one recipe the town would teach, or null once taught or if there is none. */
-export function teaches(state: State): RecipeId | null {
-  if (state.neighbour.taught) return null;
-  const found = wanted(state).find((l) => 'recipe' in l.loot);
+export function teaches(state: State, t = 0): RecipeId | null {
+  if (bondOf(state, t).taught) return null;
+  const found = wanted(state, t).find((l) => 'recipe' in l.loot);
   return found && 'recipe' in found.loot ? found.loot.recipe : null;
 }
 
 /** What the town offers now, each with its fair price in stores (docs/PLANET.md section 10). */
-export function offers(state: State): { loot: Loot; price: Partial<Record<Resource, number>> }[] {
-  const taught = teaches(state);
-  return wanted(state)
+export function offers(
+  state: State,
+  t = 0,
+): { loot: Loot; price: Partial<Record<Resource, number>> }[] {
+  const taught = teaches(state, t);
+  return wanted(state, t)
     .filter((l) => !('recipe' in l.loot) || l.loot.recipe !== taught)
     .slice(0, NEIGHBOUR.holds)
-    .map((l) => ({ loot: l.loot, price: NEIGHBOUR.price[l.level as 1 | 2] }));
+    .map((l) => ({ loot: l.loot, price: TOWNS[t]!.price[l.level]! }));
 }
 
 /** How far the explorer is from the town's centre, in cells. */
-export const fromTown = (state: State) => {
-  const at = townAt(state);
+export const fromTown = (state: State, t = 0) => {
+  const at = townAt(state, t);
   return Math.hypot(nearX(at.x - state.me.x), at.y - state.me.y);
 };
 
 /** Whether the explorer is in the town, near enough to trade. */
-export const atTown = (state: State) => fromTown(state) <= NEIGHBOUR.near;
+export const atTown = (state: State, t = 0) => fromTown(state, t) <= NEIGHBOUR.near;
 
-/** The town met, if the explorer stands near enough to it for the first time. */
-export function meet(state: State): Neighbour {
-  if (state.neighbour.met !== null || fromTown(state) > NEIGHBOUR.meet) return state.neighbour;
-  return { ...state.neighbour, met: state.time };
+/** The town the explorer is in, met and near enough to trade, or null. */
+export function visiting(state: State): number | null {
+  const t = TOWNS.findIndex((_, i) => bondOf(state, i).met !== null && atTown(state, i));
+  return t < 0 ? null : t;
+}
+
+/** Each town met, if the explorer stands near enough to it for the first time. */
+export function meet(state: State): Pick<State, 'neighbour' | 'towns'> {
+  let s = state;
+  TOWNS.forEach((_, t) => {
+    if (bondOf(s, t).met === null && fromTown(s, t) <= NEIGHBOUR.meet)
+      s = withBond(s, t, { ...bondOf(s, t), met: s.time });
+  });
+  return { neighbour: s.neighbour, towns: s.towns };
 }
 
 const same = (a: Loot, b: Loot) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Null if the town will trade `loot` now, otherwise the one reason it will not. */
-export function cannotTrade(state: State, loot: Loot): string | null {
-  if (!atTown(state)) return `Go to ${townName(state)} to trade`;
-  const offer = offers(state).find((o) => same(o.loot, loot));
+export function cannotTrade(state: State, loot: Loot, t = 0): string | null {
+  if (!atTown(state, t)) return `Go to ${townName(state, t)} to trade`;
+  const offer = offers(state, t).find((o) => same(o.loot, loot));
   if (!offer) return 'They have nothing like that to trade';
   const short = RESOURCES.find((res) => state.resources[res] < (offer.price[res] ?? 0));
   return short
@@ -222,44 +232,44 @@ const raise = (n: Neighbour): Neighbour => ({
 });
 
 /** Swaps stores for a thing; a fair trade raises the town's standing with the player. */
-export function trade(state: State, loot: Loot): State {
-  const { price } = offers(state).find((o) => same(o.loot, loot))!;
+export function trade(state: State, loot: Loot, t = 0): State {
+  const { price } = offers(state, t).find((o) => same(o.loot, loot))!;
   const resources = { ...state.resources };
   for (const [res, n] of Object.entries(price) as [Resource, number][]) resources[res] -= n;
   const got =
     'part' in loot
       ? { pack: [...state.pack, loot.part] }
       : { recipes: [...state.recipes, loot.recipe] };
-  return { ...state, ...got, resources, neighbour: raise(state.neighbour) };
+  return withBond({ ...state, ...got, resources }, t, raise(bondOf(state, t)));
 }
 
 /** Null if the town will teach its recipe now, otherwise the one reason it will not. */
-export function cannotLearn(state: State): string | null {
-  if (!atTown(state)) return `Go to ${townName(state)} to learn from them`;
-  if (state.neighbour.taught) return 'They have taught you already';
-  if (!teaches(state)) return 'They know nothing you do not';
-  if (state.neighbour.standing < NEIGHBOUR.standing.teach)
+export function cannotLearn(state: State, t = 0): string | null {
+  if (!atTown(state, t)) return `Go to ${townName(state, t)} to learn from them`;
+  if (bondOf(state, t).taught) return 'They have taught you already';
+  if (!teaches(state, t)) return 'They know nothing you do not';
+  if (bondOf(state, t).standing < TOWNS[t]!.teach)
     return 'They will teach you when they know you better: trade with them fairly';
   return null;
 }
 
 /** The town teaches its one recipe, free, once. */
-export const learn = (state: State): State => ({
-  ...state,
-  recipes: [...state.recipes, teaches(state)!],
-  neighbour: { ...state.neighbour, taught: true },
-});
+export const learn = (state: State, t = 0): State =>
+  withBond({ ...state, recipes: [...state.recipes, teaches(state, t)!] }, t, {
+    ...bondOf(state, t),
+    taught: true,
+  });
 
 const TIMES = ['', 'once', 'twice'];
 
 /** How the town sees the player, in a word, and why (docs/PLANET.md section 13). */
-export function standingOf(state: State): { word: string; why: string } {
-  const { standing, trades } = state.neighbour;
+export function standingOf(state: State, t = 0): { word: string; why: string } {
+  const { standing, trades } = bondOf(state, t);
   const at = NEIGHBOUR.standing;
   const word =
     standing >= at.close
       ? 'close friends'
-      : standing >= at.teach
+      : standing >= TOWNS[t]!.teach
         ? 'warm'
         : standing >= at.friendly
           ? 'friendly'
@@ -273,7 +283,7 @@ export function standingOf(state: State): { word: string; why: string } {
 }
 
 /** Where the town lies from the explorer, said plainly: "far to the north-east". */
-export function townWay(state: State): string {
-  const at = townAt(state);
+export function townWay(state: State, t = 0): string {
+  const at = townAt(state, t);
   return wayOf(nearX(at.x - state.me.x), at.y - state.me.y);
 }
