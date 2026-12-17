@@ -15,7 +15,7 @@ import {
 import { createScene, type Find } from './render/scene';
 import { fromSave, toSave } from './save/format';
 import { keepUnreadable, readSave, writeSave, writeSaveNow } from './save/storage';
-import { apply, type Action } from './sim/actions';
+import { apply, cannotRide, type Action } from './sim/actions';
 import { advance, effectiveRates, wellFed } from './sim/economy';
 import { awayReport, type AwayReport } from './sim/explore';
 import { cannotEat, dawnCame, live, localHour, worn } from './sim/night';
@@ -412,6 +412,22 @@ effect(() => {
   view.setLand(tiles, frontier(land, known), now.value, known, new Set(spent.value.split(' ')));
 });
 effect(() => view.setMe(state.value.me));
+// The bike where it stands; while ridden it goes with the character, so only getting on or off
+// redraws it (P3a).
+const riding = computed(() => state.value.riding);
+const bikeLeft = computed(() => {
+  const at = state.value.vehicles.bike;
+  return riding.value || !at ? '' : `${at.x},${at.y}`;
+});
+effect(() => {
+  const at = state.peek().vehicles.bike;
+  void bikeLeft.value;
+  view.setBike(at ?? null, riding.value === 'bike');
+});
+/** Ride or Get off, for the button, or null when neither can be done here. */
+const ride = computed(() =>
+  cannotRide(state.value) ? null : state.value.riding ? 'Get off' : 'Ride',
+);
 const mapped = computed(() => state.value.mapped);
 effect(() => view.setMap(mapped.value, state.peek().origin));
 
@@ -568,6 +584,7 @@ render(
     nearest,
     doNearest,
     canEat,
+    ride,
   }),
   document.getElementById('ui')!,
 );

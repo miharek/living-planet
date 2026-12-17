@@ -486,7 +486,7 @@ section 6):
 | Sickle | tool: picking gives 2x food | 4 wood, 6 stone, a whetstone | workbench | found |
 | Handcart | tool: every gather 1.5x | 40 wood, 10 stone, a cracked gear, a wooden axle | workbench | found |
 | Workshop | building | 30 wood, 12 stone | by hand | start |
-| Bike | carried (ridden in P3) | 12 wood, a bike frame, a pair of wheels, a chain | workshop | start |
+| Bike | ridden: 3x walking on land | 12 wood, a bike frame, a pair of wheels, a chain | workshop | start |
 | Cottage | helpers raise their huts to cottages | a carved lintel | workbench | start |
 | House | helpers raise their cottages to houses | a pane of glass, an iron hinge | workbench | found |
 | Logging camp | helpers raise their woodcutters | a saw blade | workbench | start |
@@ -513,6 +513,15 @@ section 6):
   waits for. The tile sheet says who is rebuilding what, and "Leave it as it is"
   calls the work off for good, giving back what it held. A work whose building
   is gone or raised by the player is dropped and gives back what it held.
+- The bike (P3a, docs/PLANET.md section 7). Made at a workshop, it stands where
+  the explorer is (`state.vehicles`). The Ride button, shown with the bike within
+  `VEHICLES.bike.reach` cells, gets on; Get off leaves it where the explorer
+  stands, and it stays there for good. Ridden, a walk goes `VEHICLES.bike.pace`
+  (3) times as far; water, ice and rock (the mountains) stop it, and along them
+  it slides as a walker does along a shore. Drawn low-poly under the explorer,
+  its wheels turning with the ground, in the animals' mesh so it costs no draw
+  call. A rider woken at home after a worn-out night comes home on it. A test
+  rides to a level 2 part on seeds 1 to 3 in a third of the time on foot.
 - `{ type: 'craft', recipe, x?, y? }` makes a tool, using up its parts, or sets
   a crafted building down on open ground within reach. A workbench is "close by"
   within 2.5 cells. The build menu never offers a crafted building and `build`
@@ -1077,7 +1086,9 @@ Performance of the scene:
   version 5 adds the explorer's warmth and fullness; version 6 adds ore and metal;
   version 7 marks homes and halls grown to two cells (`wide`); version 8 adds
   helpers' works, the improvements made, and buildings left as they are (`asIs`),
-  and gives any thing now placed at a find already searched.
+  and gives any thing now placed at a find already searched; version 9 adds the
+  vehicles and where each stands (`vehicles`) and the one ridden (`riding`), a
+  bike made before standing where the explorer stands.
 - Autosave every 5 seconds when something changed, and when the page is hidden.
 - Each version change adds a migration function and a test with a sample save
   of the old version. Old saves must always load.

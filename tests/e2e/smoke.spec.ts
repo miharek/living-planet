@@ -515,7 +515,8 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
 }) => {
   // SPEC section 20. Frame time can't be measured here (the test browser draws in software),
   // so this guards what decides it on a phone: draw calls and triangles.
-  const world = bigWorld();
+  // With the bike standing beside the explorer (P3a).
+  const world: State = { ...bigWorld(), pack: ['bike'], vehicles: { bike: { x: 0.5, y: 0 } } };
   const [calls, triangles] = await budget(context, world);
   expect(calls).toBeLessThanOrEqual(40);
   expect(triangles).toBeLessThanOrEqual(600_000);

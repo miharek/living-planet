@@ -1,4 +1,13 @@
-import { BENCH_NEAR, HINT_NEAR, LEVELS, MACHINES, RECIPE_NUMBERS, TOOLS, VIEW } from '../balance';
+import {
+  BENCH_NEAR,
+  HINT_NEAR,
+  LEVELS,
+  MACHINES,
+  RECIPE_NUMBERS,
+  TOOLS,
+  VEHICLES,
+  VIEW,
+} from '../balance';
 import { aName, BUILDINGS, canPlace, type BuildingId } from './buildings';
 import { FIND_NAMES, findAt, type FindId } from './finds';
 import { hash2 } from './hash';
@@ -452,7 +461,13 @@ export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
     resources[res] -= n;
   const pack = [...state.pack];
   for (const p of r.parts) pack.splice(pack.indexOf(p), 1);
-  if ('tool' in r.makes) return { ...state, resources, pack: [...pack, r.makes.tool] };
+  if ('tool' in r.makes) {
+    const made = { ...state, resources, pack: [...pack, r.makes.tool] };
+    // A vehicle stands where it is made (P3a).
+    if (!(r.makes.tool in VEHICLES)) return made;
+    const at = { x: state.me.x, y: state.me.y };
+    return { ...made, vehicles: { ...state.vehicles, [r.makes.tool]: at } };
+  }
   if ('grow' in r.makes)
     return { ...state, resources, pack, made: { ...state.made, [id]: state.time } };
   const buildings = [...state.buildings, { type: r.makes.building, x, y }];

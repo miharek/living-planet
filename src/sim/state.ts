@@ -1,4 +1,4 @@
-import { BUILDING_NUMBERS, START, START_RESOURCES } from '../balance';
+import { BUILDING_NUMBERS, START, START_RESOURCES, type VehicleId } from '../balance';
 import type { BuildingId } from './buildings';
 import { PLANET } from '../balance';
 import { chunksAround } from './planet';
@@ -144,6 +144,10 @@ export interface State extends Land {
   works: Work[];
   /** Improvement recipes made, each with the game time it was made (P2). */
   made: Record<string, number>;
+  /** Each vehicle made and where it stands; the one ridden goes with the explorer (P3a). */
+  vehicles: Partial<Record<VehicleId, { x: number; y: number }>>;
+  /** The vehicle the explorer is on, or null (P3a). */
+  riding: VehicleId | null;
   /** The explorer's warmth and fullness, each 0 (run out) to 1 (whole) (step 3, the night). */
   body: { warmth: number; fullness: number };
 }
@@ -194,5 +198,7 @@ export function newWorld(seed: number): State {
     body: { warmth: 1, fullness: 1 },
     works: [],
     made: {},
+    vehicles: {},
+    riding: null,
   };
 }

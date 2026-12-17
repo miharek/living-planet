@@ -82,9 +82,12 @@ export function live(state: State, seconds: number): State {
       .sort(
         (a, b) => Math.hypot(a.x - s.me.x, a.y - s.me.y) - Math.hypot(b.x - s.me.x, b.y - s.me.y),
       )[0];
+    const me = { ...s.me, x: fire?.x ?? 0, y: fire?.y ?? 0 };
     s = {
       ...s,
-      me: { ...s.me, x: fire?.x ?? 0, y: fire?.y ?? 0 },
+      me,
+      // A rider comes home on their bike (P3a).
+      vehicles: s.riding ? { ...s.vehicles, [s.riding]: { x: me.x, y: me.y } } : s.vehicles,
       body: {
         warmth: Math.max(s.body.warmth, NIGHT.wake),
         fullness: Math.max(s.body.fullness, NIGHT.wake),

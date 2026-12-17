@@ -203,9 +203,18 @@ export const TOOLS = {
   'fishing-rod': { water: 2 },
   sickle: { grass: 2 },
   handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5, ore: 1.5 },
-  // Carried until P3 lets it be ridden.
+  // Ridden, not used to gather: see VEHICLES.
   bike: {},
 };
+
+/**
+ * What the explorer rides (P3a, docs/PLANET.md section 7). `pace` is times walking; `barred`
+ * is land it cannot cross besides water and ice; it is got on within `reach` cells.
+ */
+export const VEHICLES = {
+  bike: { pace: 3, barred: ['rock'] as const, reach: 1.5 },
+};
+export type VehicleId = keyof typeof VEHICLES;
 
 /** A workbench or workshop is close by when it stands this near the explorer, in cells. */
 export const BENCH_NEAR = 2.5;

@@ -119,6 +119,11 @@ describe('the night', () => {
     expect(woke.body.fullness).toBeGreaterThanOrEqual(NIGHT.wake);
     const home = run(standOn(s, far.x, far.y), 6);
     expect([home.me.x, home.me.y]).toEqual([0, 0]);
+    // A rider comes home on their bike (P3a); a bike left elsewhere stays where it was.
+    const rider = { ...standOn(s, far.x, far.y), vehicles: { bike: far }, riding: 'bike' as const };
+    expect(run(rider, 6).vehicles.bike).toEqual({ x: 0, y: 0 });
+    const left = { ...rider, riding: null };
+    expect(run(left, 6).vehicles.bike).toEqual(far);
     // One who is not worn out wakes where they stand.
     const fine = run(standOn(body(s, 0.5, 0.5), far.x, far.y), 6);
     expect([fine.me.x, fine.me.y]).toEqual([far.x, far.y]);

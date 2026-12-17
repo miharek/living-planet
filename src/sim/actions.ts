@@ -1,4 +1,4 @@
-import { CLEAR, NIGHT, PLANET, UPGRADE, WALK } from '../balance';
+import { CLEAR, NIGHT, PLANET, UPGRADE, VEHICLES, WALK, type VehicleId } from '../balance';
 import { covered, rooms, walls } from './rooms';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
@@ -20,7 +20,7 @@ import { findAt, findGifts, findHere, placeAt } from './finds';
 import { settle } from './progress';
 import { cannotGather, gather } from './gather';
 import { RESOURCES, type Resource, type State } from './state';
-import { AROUND, disc, key, revealed, terrain, type Reveal } from './world';
+import { AROUND, disc, key, revealed, terrain, type Reveal, type Terrain } from './world';
 import { clock } from './time';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type RecipeId } from './recipes';
@@ -47,6 +47,8 @@ export type Action =
   | { type: 'craft'; recipe: RecipeId; x?: number; y?: number }
   /** Eats a meal from the town's food, anywhere (step 3, the night). */
   | { type: 'eat' }
+  /** Gets on the vehicle in reach, or off the one ridden, leaving it there (P3a). */
+  | { type: 'ride' }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -98,6 +100,10 @@ function move(state: State, action: Action): Result {
     case 'eat': {
       const why = cannotEat(state);
       return why ? fail(why) : { ok: true, state: eat(state) };
+    }
+    case 'ride': {
+      const why = cannotRide(state);
+      return why ? fail(why) : { ok: true, state: ride(state) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -276,6 +282,33 @@ export function cannotClear(state: State, x: number, y: number): string | null {
   return short ? `Waiting for ${short[0]}` : null;
 }
 
+/** The vehicle within reach of the explorer to get on, the nearest first, or null. */
+export function vehicleNear(state: State): VehicleId | null {
+  const near = (Object.keys(state.vehicles) as VehicleId[])
+    .map((id) => {
+      const v = state.vehicles[id]!;
+      return { id, d: Math.hypot(nearX(v.x - state.me.x), v.y - state.me.y) };
+    })
+    .filter(({ id, d }) => d <= VEHICLES[id].reach)
+    .sort((a, b) => a.d - b.d);
+  return near[0]?.id ?? null;
+}
+
+/** Null if the explorer can get on or off now, otherwise the one reason they cannot. */
+export function cannotRide(state: State): string | null {
+  if (state.riding) return null;
+  if (!Object.keys(state.vehicles).length) return 'Nothing to ride yet';
+  return vehicleNear(state) ? null : 'Nothing to ride close by';
+}
+
+/** Gets off, leaving the vehicle where the explorer stands, or on the one in reach. */
+function ride(state: State): State {
+  const { x, y } = state.me;
+  if (state.riding)
+    return { ...state, riding: null, vehicles: { ...state.vehicles, [state.riding]: { x, y } } };
+  return { ...state, riding: vehicleNear(state) };
+}
+
 /** A walker's steps are this long at most, so they cannot step over a cell of water. */
 const STEP = 0.25;
 
@@ -288,14 +321,18 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
   const len = Math.hypot(dx, dy);
   if (len === 0) return { ok: true, state };
   const [ux, uy] = len > 1 ? [dx / len, dy / len] : [dx, dy];
+  // On a vehicle they go faster, and more land stops them (P3a).
+  const vehicle = state.riding ? VEHICLES[state.riding] : null;
+  const barred: readonly Terrain[] = vehicle ? [...BARRIER, ...vehicle.barred] : BARRIER;
+  const far = stride(seconds) * (vehicle?.pace ?? 1);
   // Walls stop them too, but for the doors (step 5, rooms).
   const near = rooms(state.seed, state.buildings).filter(
-    (r) => r && Math.hypot(r.x - state.me.x, r.y - state.me.y) < WALK.speed * WALK.longest + 2,
+    (r) => r && Math.hypot(r.x - state.me.x, r.y - state.me.y) < far + 2,
   );
   let { x, y } = state.me;
   const open = (nx: number, ny: number) =>
-    !BARRIER.includes(terrain(state, Math.round(nx), Math.round(ny))) && !walls(near, x, y, nx, ny);
-  let left = stride(seconds) * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
+    !barred.includes(terrain(state, Math.round(nx), Math.round(ny))) && !walls(near, x, y, nx, ny);
+  let left = far * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
   while (left > 1e-9) {
     const d = Math.min(STEP, left) / Math.min(len, 1);
     left -= Math.min(STEP, left);
@@ -316,6 +353,7 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
       ...state,
       ...seeOnFoot(state, place.x, place.y),
       me: { ...place, facing: Math.atan2(ux, uy) },
+      vehicles: state.riding ? { ...state.vehicles, [state.riding]: place } : state.vehicles,
       mapped: seen.length ? [...state.mapped, ...seen] : state.mapped,
     },
   };

@@ -256,6 +256,8 @@ export interface WorldView {
   ): void;
   /** Where the character stands and faces; the drawing glides there. */
   setMe(me: { x: number; y: number; facing: number }): void;
+  /** Where the bike stands, or null if there is none, and whether the character rides it. */
+  setBike(at: { x: number; y: number } | null, riding: boolean): void;
   /** Which way the player is asking the character to walk, in game cells, at most 1 long. */
   intent(): { dx: number; dy: number };
   /** Where the map's explored chunks are, for the globe, and where home is on the planet. */
@@ -800,6 +802,8 @@ export function createScene(
     crop: models.crops,
     load: () => models.pieces.supplies.model().scale(0.45, 0.45, 0.45),
     bit: models.drillBit,
+    bike: models.bikeFrame,
+    wheel: models.bikeWheel,
   };
   const shapes = Object.fromEntries(
     Object.entries(kinds).map(([kind, model]) => {
@@ -810,7 +814,7 @@ export function createScene(
   ) as Record<keyof typeof kinds, Record<'pos' | 'normal' | 'color', Float32Array>>;
   // Room for every animal, every person and their load, and the crops of 60 farms.
   const herdRoom =
-    (LIFE.animals + 2 * LIFE.most + 60 + DRILLS_DRAWN) *
+    (LIFE.animals + 2 * LIFE.most + 60 + DRILLS_DRAWN + 3) *
     Math.max(...Object.values(shapes).map((s) => s.pos.length));
   const herd = new Mesh(
     new BufferGeometry()
@@ -867,6 +871,8 @@ export function createScene(
       facing: number;
       stretch?: number;
       tint?: Color;
+      /** A turn about the shape's own x axis, before it faces: a wheel rolling. */
+      spin?: number;
     }[] = [
       ...(habitat ? creatures(habitat, now) : []).map((c) => ({
         ...c,
@@ -891,6 +897,7 @@ export function createScene(
         z: b.y,
         facing: time.value * 2.4 + n,
       })),
+      ...bikeShapes(),
     ];
     const [pos, normal, color] = (['position', 'normal', 'color'] as const).map(
       (name) => herd.geometry.getAttribute(name) as BufferAttribute,
@@ -900,9 +907,12 @@ export function createScene(
       const shape = shapes[c.kind];
       const [cos, sin] = [Math.cos(c.facing), Math.sin(c.facing)];
       const [stretch, tint] = [c.stretch ?? 1, c.tint ?? WHITE];
+      const [sc, ss] = [Math.cos(c.spin ?? 0), Math.sin(c.spin ?? 0)];
       for (let i = 0; i < shape.pos.length; i += 3, v++) {
-        const [px, py, pz] = [shape.pos[i]!, shape.pos[i + 1]!, shape.pos[i + 2]!];
-        const [nx, ny, nz] = [shape.normal[i]!, shape.normal[i + 1]!, shape.normal[i + 2]!];
+        const [px, qy, qz] = [shape.pos[i]!, shape.pos[i + 1]!, shape.pos[i + 2]!];
+        const [nx, my, mz] = [shape.normal[i]!, shape.normal[i + 1]!, shape.normal[i + 2]!];
+        const [py, pz] = [qy * sc - qz * ss, qy * ss + qz * sc];
+        const [ny, nz] = [my * sc - mz * ss, my * ss + mz * sc];
         // Turned about the up axis, as an Object3D's rotation.y turns it.
         pos.setXYZ(v, c.x + px * cos + pz * sin, c.y + py * stretch, c.z - px * sin + pz * cos);
         normal.setXYZ(v, nx * cos + nz * sin, ny, -nx * sin + nz * cos);
@@ -1062,6 +1072,35 @@ export function createScene(
   poseLimbs(0);
   let stride = 0;
   scene.add(character);
+  // The bike (P3a), drawn with the animals so it costs no draw of its own: under the
+  // character while ridden, its wheels turning with the ground, or standing where it was left.
+  const bike = {
+    at: null as { x: number; y: number } | null,
+    riding: false,
+    turn: 0,
+    facing: 0,
+  };
+  /** The saddle lifts the rider this much. */
+  const SADDLE = 0.03;
+  /** The bike's frame and its two wheels as the animals' mesh draws them, or none. */
+  function bikeShapes() {
+    const at = bike.riding ? { x: meDrawn.x, y: meDrawn.y } : bike.at;
+    if (!at || !land) return [];
+    const facing = bike.riding ? meDrawn.facing : bike.facing;
+    const y = groundAt(at.x, at.y);
+    const { radius, axle } = models.BIKE;
+    return [
+      { kind: 'bike' as const, x: at.x, y, z: at.y, facing },
+      ...[-1, 1].map((side) => ({
+        kind: 'wheel' as const,
+        x: at.x + side * axle * Math.sin(facing),
+        y: y + radius,
+        z: at.y + side * axle * Math.cos(facing),
+        facing,
+        spin: bike.turn + side,
+      })),
+    ];
+  }
 
   function placeSun() {
     lightDirection(hourAt(), sun.position)
@@ -1103,13 +1142,18 @@ export function createScene(
     const h = land ? groundAt(meDrawn.x, meDrawn.y) : 0;
     const moving = Math.hypot(dx, dy) > 0.002;
     // Legs and arms swing while walking and settle when standing; a little bob with each step.
+    // On the bike the legs pedal, the arms hold the bars and the wheels turn with the ground.
     const walking = moving && !reduced();
     stride = walking ? stride + dt * 11 : stride * (1 - k);
-    const swing = walking ? Math.sin(stride) * 0.7 : 0;
+    const swing = walking ? Math.sin(stride) * (bike.riding ? 0.45 : 0.7) : 0;
     poseLimbs(swing);
-    const bob = walking ? Math.abs(Math.cos(stride)) * 0.008 : 0;
-    character.position.set(meDrawn.x, h + bob, meDrawn.y);
+    const bob = walking && !bike.riding ? Math.abs(Math.cos(stride)) * 0.008 : 0;
+    character.position.set(meDrawn.x, h + bob + (bike.riding ? SADDLE : 0), meDrawn.y);
     character.rotation.set(0, meDrawn.facing, 0);
+    if (bike.riding && moving) {
+      if (walking) bike.turn += (Math.hypot(dx, dy) * k) / models.BIKE.radius;
+      if (!flowing()) placeLife();
+    }
     view.follow(meDrawn.x, h, meDrawn.y);
     bendAt.value.set(meDrawn.x, meDrawn.y);
     // Shadows and weather follow the character, refreshed each cell walked.
@@ -1471,6 +1515,13 @@ export function createScene(
         }
       }
       schedule();
+    },
+    setBike(at, riding) {
+      bike.at = at;
+      bike.riding = riding && at !== null;
+      bike.facing = meTarget.facing;
+      placeLife();
+      requestRender();
     },
     setMap(mapped, at) {
       home = at;

@@ -128,6 +128,28 @@ describe('save', () => {
     expect(() => fromSave(bad)).toThrow('This save could not be read');
   });
 
+  it('opens a version 8 world with its made bike standing where the explorer stands', () => {
+    expect(fromSave(sample(8)).state).toMatchObject({ vehicles: {}, riding: null });
+    const save = sample(8);
+    save.pack.push('bike');
+    save.me = { x: 2.5, y: -1, facing: 0 };
+    const { state } = fromSave(save);
+    expect(state.vehicles).toEqual({ bike: { x: 2.5, y: -1 } });
+    expect(state.riding).toBeNull();
+  });
+
+  it('keeps a version 9 rider on their bike, and refuses a vehicle that is not one', () => {
+    const { state } = fromSave(sample(9));
+    expect(state.vehicles).toEqual({ bike: { x: 3, y: -2 } });
+    expect(state.riding).toBe('bike');
+    const odd = sample(9);
+    odd.vehicles = { horse: { x: 0, y: 0 } };
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+    const off = sample(9);
+    off.vehicles = {};
+    expect(() => fromSave(off)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

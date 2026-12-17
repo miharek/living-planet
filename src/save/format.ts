@@ -1,4 +1,4 @@
-import { PLANET, TOOLS } from '../balance';
+import { PLANET, TOOLS, VEHICLES } from '../balance';
 import { PARTS, RECIPES, stash } from '../sim/recipes';
 import { BUILDINGS, widen } from '../sim/buildings';
 import { chunksAround } from '../sim/planet';
@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -66,6 +66,13 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       if ('recipe' in loot && !recipes.includes(loot.recipe)) recipes.push(loot.recipe);
     }
     return { ...next, pack, recipes };
+  },
+  // Version 9 rides (P3a): a bike made before stands where the explorer stands, nobody on it.
+  8: (old) => {
+    const me = isObj(old.me) ? old.me : {};
+    const made = Array.isArray(old.pack) && old.pack.includes('bike');
+    const vehicles = made ? { bike: { x: me.x, y: me.y } } : {};
+    return { ...old, version: 9, vehicles, riding: null };
   },
 };
 
@@ -179,6 +186,11 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     ) &&
     isObj(s.made) &&
     Object.entries(s.made).every(([id, t]) => Object.hasOwn(RECIPES, id) && isNum(t)) &&
+    isObj(s.vehicles) &&
+    Object.entries(s.vehicles).every(
+      ([id, v]) => Object.hasOwn(VEHICLES, id) && isObj(v) && isNum(v.x) && isNum(v.y),
+    ) &&
+    (s.riding === null || (typeof s.riding === 'string' && Object.hasOwn(s.vehicles, s.riding))) &&
     isObj(s.body) &&
     [s.body.warmth, s.body.fullness].every((n) => isNum(n) && n >= 0 && n <= 1) &&
     isNum(s.savedAt);

@@ -971,7 +971,8 @@ button {
   flex-basis: 100%;
 }
 
-.eat {
+.eat,
+.ride {
   position: fixed;
   right: 16px;
   bottom: calc(148px + env(safe-area-inset-bottom));
@@ -980,6 +981,10 @@ button {
   border: none;
   font: inherit;
   color: var(--ink);
+}
+
+.ride {
+  bottom: calc(204px + env(safe-area-inset-bottom));
 }
 
 /* The dark closes in around the explorer at night; fires and lit windows glow through it. */

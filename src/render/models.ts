@@ -11,6 +11,7 @@ import {
   OctahedronGeometry,
   PlaneGeometry,
   SphereGeometry,
+  TorusGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROOMS } from '../balance';
@@ -725,6 +726,35 @@ export function explorer() {
   );
   return { body, limb, legColor: TROUSERS, armColor: P.shirt };
 }
+
+/** The bike's wheel size and how far each axle lies from its middle (P3a). */
+export const BIKE = { radius: 0.046, axle: 0.064 };
+const FRAME = '#2F7A86';
+
+/** The bike's frame, saddle and bars, facing +z at the explorer's scale, on the ground. */
+export function bikeFrame() {
+  const R = BIKE.radius;
+  const tube = (len: number, y: number, z: number, tilt: number) =>
+    paint(new BoxGeometry(0.013, 0.013, len).rotateX(tilt).translate(0, y, z), FRAME);
+  return merge(
+    tube(0.11, R + 0.03, 0, 0),
+    tube(0.08, R + 0.012, -0.024, -0.6),
+    tube(0.08, R + 0.012, 0.032, 0.6),
+    tube(0.05, R + 0.01, -0.066, 0),
+    paint(new BoxGeometry(0.02, 0.008, 0.032).translate(0, R + 0.05, -0.04), BOOTS),
+    paint(new BoxGeometry(0.008, 0.04, 0.008).translate(0, R + 0.03, -0.04), FRAME),
+    paint(new BoxGeometry(0.01, 0.07, 0.01).translate(0, R + 0.03, 0.06), FRAME),
+    paint(new BoxGeometry(0.075, 0.01, 0.01).translate(0, R + 0.065, 0.06), BOOTS),
+  );
+}
+
+/** One wheel with its spokes, centred on its axle, to be turned about x. */
+export const bikeWheel = () =>
+  merge(
+    paint(new TorusGeometry(BIKE.radius - 0.007, 0.009, 4, 12).rotateY(Math.PI / 2), '#2B2B2B'),
+    paint(new BoxGeometry(0.003, 2 * BIKE.radius - 0.012, 0.003), '#B0B0B0'),
+    paint(new BoxGeometry(0.003, 0.003, 2 * BIKE.radius - 0.012), '#B0B0B0'),
+  );
 
 // Finds (SPEC section 14a): small props on a tile, each with a gold marker floating above.
 

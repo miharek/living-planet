@@ -488,3 +488,48 @@ Along the way:
   kept for the session.
 - The e2e test "the clock runs" fails on this machine with or without this step's changes
   (the first frame comes after the three real seconds it allows); it is left as it was.
+
+## P3a, the bike: the plan, 17 December 2026
+
+P2 made the bike, carried. P3a lets the explorer ride it (docs/PLANET.md sections 7 and 17):
+
+1. **Where it stands.** A vehicle is a thing in the world, not in the pack. The state keeps
+   `vehicles`, each vehicle's id and the place it was left, and `riding`, the id of the one
+   the explorer is on or null. Making the bike leaves it standing where the explorer is. It
+   stays where it is left, for ever: nothing moves or takes it. The explorer woken at home
+   after a worn-out night (step 3) comes home on it if they were riding.
+2. **Ride / Get off.** One action, `ride`: on the bike, it gets off and leaves the bike where
+   the explorer stands; off it, with the bike within `VEHICLES.bike.reach` cells, it gets on.
+   One button says Ride or Get off, shown only when it can be pressed.
+3. **Riding.** A walk on the bike goes `VEHICLES.bike.pace` (3) times as far. Water and ice
+   stop it as they stop a walker, and so does rock, the mountains (`VEHICLES.bike.barred`):
+   along a mountainside it slides as along a shore. To cross a mountain, get off and walk.
+4. **Drawn.** A low-poly bike, a frame and two wheels, under the explorer while ridden, its
+   wheels turning with the distance gone; left behind, standing where it was left.
+5. Save version 9 adds `vehicles` and `riding`. A version 8 save that carries a made bike
+   finds it standing where the explorer stands.
+
+Tests that prove it:
+
+- Making the bike at a workshop leaves it standing at the explorer, with nobody on it.
+- Ride gets on only with the bike in reach; Get off leaves it where the explorer stands, and
+  it is still there after days of the world running.
+- Riding goes three times as far as walking in the same time, and stops at water and at rock
+  where a walker would climb on.
+- Seeds 1 to 3: a scripted player searches for the bike's parts, makes the workshop and the
+  bike, and rides to a level 2 part along land the bike can cross, gets off and searches it.
+  The same way on foot takes at least two and a half times as long, and more than two game
+  hours one way: too far to be worth walking.
+- A version 8 save loads into version 9: with the bike in the pack it stands at the explorer.
+- E2E: with a bike beside them, the player presses Ride, rides with W, sees it go faster than
+  walking, presses Get off, and the bike stays where it was left. The drawing budget test
+  includes a parked bike.
+
+Along the way:
+
+- The bike is drawn in the animals' mesh, which is rebuilt on the CPU as things move, rather
+  than as meshes of its own: the drawing budget test stood at exactly 40 draw calls, and a
+  frame and wheels of their own cost four with their shadows. That mesh gained a turn about
+  a shape's own axis, for the wheels. It casts no shadow, as the animals do not.
+- The bike stays in the pack as well as standing in the world, so the recipe book still says
+  it is made, and the vehicle's place in `vehicles` follows the rider on every walk.

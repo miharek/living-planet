@@ -34,8 +34,11 @@ Play it at https://miharek.github.io/living-planet/
 - Parts and levels: every part lies at one find the seed chose, level 1 a short walk from
   home, level 2 farther out. For each missing part the book says the kind of place and the
   way to go ("A bike frame, at old ruins, a short walk to the east"). The bike is known from
-  the start: find its frame, wheels and chain, set down a workshop, and make it (riding it
-  comes next).
+  the start: find its frame, wheels and chain, set down a workshop, and make it.
+- The bike: made, it stands beside you. Press Ride to get on and Get off to leave it where
+  you are; it stays there. Riding is three times as fast as walking, but water and the
+  mountains stop it: get off and walk to cross a mountain. The level 2 parts, out past a
+  long walk, are a short ride.
 - Helpers improve their own homes: find the carved lintel and show your helpers the cottage
   at a workbench. Each brings their own hut up to a cottage at their own pace, some the same
   day, some days later, only from what your own plans leave. Tap a hut to see who is
@@ -57,7 +60,7 @@ Play it at https://miharek.github.io/living-planet/
   cottage, a stone or brick house and the long hall cover two cells when the cell beside
   them is free.
 
-Next, chosen by the owner: riding the bike, and the first neighbouring town. The town below
+Next, chosen by the owner: the first neighbouring town, a bike ride away. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:
 
 - A world generated from a seed: grass, sand, water, forest and rock, with a start area

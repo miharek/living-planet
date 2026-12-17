@@ -35,6 +35,8 @@ interface Props {
   doNearest: () => void;
   /** Whether the explorer can eat a meal now, from the town's food. */
   canEat: ReadonlySignal<boolean>;
+  /** Ride or Get off, when the bike can be got on or off here, or null (P3a). */
+  ride: ReadonlySignal<'Ride' | 'Get off' | null>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -124,6 +126,11 @@ export function Game(props: Props) {
       {props.canEat.value && !selected.value && props.who.value === null && !modal && (
         <button class="eat card" onClick={() => act({ type: 'eat' })}>
           Eat
+        </button>
+      )}
+      {props.ride.value && !selected.value && props.who.value === null && !modal && (
+        <button class="ride card" onClick={() => act({ type: 'ride' })}>
+          {props.ride.value}
         </button>
       )}
       {modal}
