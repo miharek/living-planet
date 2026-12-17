@@ -1,7 +1,7 @@
 import { Color } from 'three';
-import { TERRAIN } from '../balance';
+import { PLANET, TERRAIN } from '../balance';
 import { valueNoise } from '../sim/noise';
-import { heightNoise, moistureAt, wrapX } from '../sim/planet';
+import { heightNoise, moistureAt, seaDepth, wrapX } from '../sim/planet';
 import type { Season } from '../sim/time';
 import { terrainAt, type Terrain, type Tile } from '../sim/world';
 import { PALETTE as P, SEASON_COLORS } from './palette';
@@ -118,11 +118,16 @@ function spread(x: number, z: number, power = 1) {
   }
 }
 
+/** The bed of the deep sea, past the shallows (run 1, the seas): drawn dark, never seen. */
+const DEEP_BED = WATER_LEVEL - 0.5;
+
 /** Height at a cell's centre from its class and elevation, before blending. */
-function cellHeight(kind: Terrain, e: number): number {
+function cellHeight(kind: Terrain, e: number, deep = false): number {
   const t = (v: number, a: number, b: number) => clamp01((v - a) / (b - a));
   switch (kind) {
     case 'water':
+      // The shallows a boat floats on lie well above the deep sea's bed (run 1, the seas).
+      if (deep) return DEEP_BED;
       return WATER_LEVEL - 0.09 - 0.3 * t(TERRAIN.waterBelow - e, 0, 0.12);
     case 'sand':
       return WATER_LEVEL + 0.08 + 0.04 * t(e, TERRAIN.waterBelow, TERRAIN.sandBelow);
@@ -217,7 +222,7 @@ export function createLand({
       kind[i] = KINDS.indexOf(k);
       open[i] = here ? 1 : 0;
       explored[i] = here && (!known || known.has(`${x},${y}`)) ? 1 : 0;
-      height[i] = cellHeight(k, e);
+      height[i] = cellHeight(k, e, k === 'water' && seaDepth(seed, px, py) >= PLANET.shallow);
       const wet = moistureAt(seed, px, py);
       if (k === 'grass')
         c.set(C.grass[0]).lerp(c.clone().set(C.grass[2]), clamp01((0.55 - wet) * 4));

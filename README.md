@@ -64,6 +64,10 @@ Play it at https://miharek.github.io/living-planet/
   and parts lie in level 2 ruins) are made at a garage with metal from the furnace. The car
   goes four times as fast as walking. Lay roads from the book, or with Lay road while
   driving; on a road every vehicle goes half as fast again.
+- The boat: set down a shipyard by the water and make a boat there from hull planks, oars
+  and a rudder (they lie at level 2 driftwood and coves). Ride it to row the pale shallows
+  at twice walking pace; it stops where the sea darkens into deep water, and puts you ashore
+  on any land it touches, moored where you left it.
 - Deliveries: a plan more than 30 cells from home and every storehouse waits for the van.
   Load the van at the stores, drive it to the plan and Unload, or lay a road from the stores
   to it and the van takes what it needs along the road on its own.

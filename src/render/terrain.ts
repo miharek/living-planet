@@ -326,10 +326,17 @@ function buildChunk(land: Land, season: Season, cx: number, cz: number): Chunk {
   const up: [number, number, number] = [0, 1, 0];
   const waterColor = new Color(C.water);
   const shallowColor = new Color(P.waterHighlight);
-  const shallow = (h: number) =>
-    waterColor
+  // Pale over the shallows, darkening where the bed falls away into deep sea (run 1, the seas).
+  // Shallow beds lie at most 0.39 down, the deep sea's at 0.5 (land.ts).
+  const shallow = (h: number) => {
+    const z = WATER_LEVEL - h;
+    const deep = Math.min(1, Math.max(0, (z - 0.4) / 0.1));
+    const pale = Math.max(Math.min(1, Math.max(0, 1 - z / 0.12)) * 0.75, 0.3 * (1 - deep));
+    return waterColor
       .clone()
-      .lerp(shallowColor, Math.min(1, Math.max(0, 1 - (WATER_LEVEL - h) / 0.12)) * 0.75);
+      .lerp(shallowColor, pale)
+      .multiplyScalar(1 - 0.35 * deep);
+  };
 
   for (const tri of triangles(g, [1, n - 2, 1, n - 2])) {
     const { poly, edge } = clip(g, tri);

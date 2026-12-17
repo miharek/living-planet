@@ -201,6 +201,13 @@ const RULES: Record<BuildingId, Rules> = {
     placedOn: ['grass', 'sand'],
     crafted: true,
   },
+  shipyard: {
+    name: 'Shipyard',
+    does: 'A slipway of logs running down into the water, where boats are built.',
+    placedOn: ['grass', 'sand'],
+    needsNearby: 'water',
+    crafted: true,
+  },
 };
 
 export interface BuildingDef extends Rules {

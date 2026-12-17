@@ -20,7 +20,16 @@ import { findAt, findGifts, findHere, placeAt } from './finds';
 import { settle } from './progress';
 import { cannotGather, gather } from './gather';
 import { RESOURCES, type Resource, type State } from './state';
-import { AROUND, disc, key, revealed, terrain, type Reveal, type Terrain } from './world';
+import {
+  AROUND,
+  disc,
+  key,
+  revealed,
+  shallowAt,
+  terrain,
+  type Reveal,
+  type Terrain,
+} from './world';
 import { clock } from './time';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
@@ -316,17 +325,37 @@ export function vehicleNear(state: State): VehicleId | null {
 
 /** Null if the explorer can get on or off now, otherwise the one reason they cannot. */
 export function cannotRide(state: State): string | null {
-  if (state.riding) return null;
+  if (state.riding)
+    return VEHICLES[state.riding].on && !shoreNear(state) ? 'Row to the shore to get off' : null;
   if (!Object.keys(state.vehicles).length) return 'Nothing to ride yet';
   return vehicleNear(state) ? null : 'Nothing to ride close by';
 }
 
-/** Gets off, leaving the vehicle where the explorer stands, or on the one in reach. */
+/** The land cell within reach of a boat's rider nearest to them, or null (run 1, the seas). */
+function shoreNear(state: State): { x: number; y: number } | null {
+  const { x, y } = state.me;
+  const reach = VEHICLES[state.riding ?? 'boat'].reach;
+  const d = ([cx, cy]: [number, number]) => Math.hypot(cx - x, cy - y);
+  const [cell] = disc(Math.round(x), Math.round(y), Math.ceil(reach))
+    .filter((c) => d(c) <= reach && !BARRIER.includes(terrain(state, c[0], c[1])))
+    .sort((a, b) => d(a) - d(b));
+  return cell ? { x: cell[0], y: cell[1] } : null;
+}
+
+/**
+ * Gets off, leaving the vehicle where the explorer stands, or on the one in reach. A boat is
+ * left afloat and its rider steps onto the shore; boarding one, they step into it.
+ */
 function ride(state: State): State {
   const { x, y } = state.me;
-  if (state.riding)
-    return { ...state, riding: null, vehicles: { ...state.vehicles, [state.riding]: { x, y } } };
-  return { ...state, riding: vehicleNear(state) };
+  if (state.riding) {
+    const vehicles = { ...state.vehicles, [state.riding]: { x, y } };
+    const shore = VEHICLES[state.riding].on ? shoreNear(state)! : { x, y };
+    return { ...state, riding: null, vehicles, me: { ...state.me, ...shore } };
+  }
+  const id = vehicleNear(state)!;
+  const me = VEHICLES[id].on ? { ...state.me, ...state.vehicles[id]! } : state.me;
+  return { ...state, riding: id, me };
 }
 
 /** A walker's steps are this long at most, so they cannot step over a cell of water. */
@@ -352,16 +381,27 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
     (r) => r && Math.hypot(r.x - state.me.x, r.y - state.me.y) < far + 2,
   );
   let { x, y } = state.me;
+  // A boat floats only on the shallows; land it touches sets its rider ashore (run 1, the seas).
+  const afloat = vehicle?.on === 'shallow';
+  const free = (nx: number, ny: number) =>
+    !walls(near, x, y, nx, ny) && !intoTown(state, x, y, nx, ny);
   const open = (nx: number, ny: number) =>
-    !barred.includes(terrain(state, Math.round(nx), Math.round(ny))) &&
-    !walls(near, x, y, nx, ny) &&
-    !intoTown(state, x, y, nx, ny);
+    (afloat
+      ? shallowAt(state, Math.round(nx), Math.round(ny))
+      : !barred.includes(terrain(state, Math.round(nx), Math.round(ny)))) && free(nx, ny);
+  const landing = (nx: number, ny: number) =>
+    afloat && !BARRIER.includes(terrain(state, Math.round(nx), Math.round(ny))) && free(nx, ny);
+  let moored: { x: number; y: number } | null = null;
   let left = far * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
   while (left > 1e-9) {
     const d = Math.min(STEP, left) / Math.min(len, 1);
     left -= Math.min(STEP, left);
     if (open(x + ux * d, y + uy * d)) [x, y] = [x + ux * d, y + uy * d];
-    else if (ux && open(x + ux * d, y)) x += ux * d;
+    else if (landing(x + ux * d, y + uy * d)) {
+      moored = { x: nearX(x), y };
+      [x, y] = [Math.round(x + ux * d), Math.round(y + uy * d)];
+      break;
+    } else if (ux && open(x + ux * d, y)) x += ux * d;
     else if (uy && open(x, y + uy * d)) y += uy * d;
     else break;
   }
@@ -380,7 +420,10 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
       me,
       // The first time they come to the neighbouring town, it is met (P3c).
       neighbour: meet({ ...state, me }),
-      vehicles: state.riding ? { ...state.vehicles, [state.riding]: place } : state.vehicles,
+      vehicles: state.riding
+        ? { ...state.vehicles, [state.riding]: moored ?? place }
+        : state.vehicles,
+      riding: moored ? null : state.riding,
       mapped: seen.length ? [...state.mapped, ...seen] : state.mapped,
     },
   };

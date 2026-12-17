@@ -494,6 +494,8 @@ section 6):
 | Garage | building | 40 wood, 20 stone, 8 metal | by hand | start |
 | Car | ridden: 4x walking on land | 10 wood, 20 metal, an engine, a steering wheel | garage | start |
 | Van | ridden: 3x walking, carries 120 | 30 wood, 25 metal, a gearbox, a cargo bed | garage | found |
+| Shipyard | building, beside water | 40 wood, 12 stone | by hand | start |
+| Boat | rowed: 2x walking, shallow water only | 24 wood, hull planks, a pair of oars, a rudder | shipyard | start |
 
 - The explorer carries a pack of tools and parts (`state.pack`) and knows the
   recipes found (`state.recipes`). Materials stay in the stores.
@@ -539,6 +541,19 @@ section 6):
   joined to the roads beside them, at no draw call. Taking one up gives back half
   of its recipe (every crafted building's refund is half its recipe, however many
   stand).
+- The shipyard and the boat (run 1, the seas). Sea whose continent noise lies
+  within `PLANET.shallow` (0.008) under the sea level is shallow (`shallowAt`),
+  and so is every lake and river; past it the sea is deep, drawn darker over a
+  deeper bed, the shallows paler. The shipyard is crafted beside water. The boat
+  is a level 2 recipe from hull planks, oars and a rudder (at driftwood and
+  coves), made at a shipyard and moored on the shallow cell beside it nearest the
+  explorer. Ride steps into it; it moves at `VEHICLES.boat.pace` (2) times
+  walking and only over shallow water, stopping where the sea turns deep. A step
+  onto land sets the rider down on that cell and leaves the boat moored where it
+  floated; Get off shows only with land within reach. A worn-out night leaves the
+  boat afloat. Its parts were added last to the tables, so every earlier part
+  and recipe lies where it did. Save version 12 gives a boat part at a find a
+  save already searched.
 - A plan farther than `DELIVERY.far` (30) cells from home and every store
   building is far: the stores do not fill it, and its sheet says it fills by van,
   or, with no van made yet, that it waits for one. A build card on far land says

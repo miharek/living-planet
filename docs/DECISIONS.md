@@ -717,3 +717,39 @@ Tests that prove it:
 - Townsfolk stand `NEIGHBOUR.door` from their home toward the hall.
 - E2E: the trade list keeps its order after a trade, with "Traded" where the offer was; Ride
   names the vehicle; the side buttons are all on screen at 844 by 390.
+
+## Run 1, cycle 1: the shipyard and the boat (17 December 2026)
+
+Plan:
+
+1. Sim: `seaDepth` in planet.ts and `shallowAt` in world.ts; sea within `PLANET.shallow`
+   (0.008 of continent noise, about 10 to 25 cells off a coast) is shallow, and so is every
+   lake and river.
+2. A `shipyard` (crafted, beside water) and a level 2 `boat` from hull planks, oars and a
+   rudder, appended last so the stash keeps every earlier thing where it lay.
+3. `VEHICLES.boat` (pace 2, `on: 'shallow'`): it moves only over shallow water; a step onto
+   land sets the rider down on that cell and leaves the boat moored. Save version 12 gives a
+   boat part at a find a save already searched.
+4. Render: deep-sea beds lie lower and their water is drawn darker, the shallows paler; a boat
+   model in the animals' mesh, a shipyard in the merged mesh.
+
+Tests that prove it: `shallowAt` is fixed by the seed, true on the first sea cell off a coast
+and false out past the shallows; the shipyard is refused away from water with one reason; the
+boat is made at a shipyard and moored on shallow water beside it; it rows at twice walking pace,
+stops where the sea turns deep, and puts its rider ashore with the boat moored; the no-dead-ends
+test covers the boat's parts on seeds 1 to 40; on seeds 1 to 3 every earlier part and recipe lies
+where it did before (`tests/sim/stash-before-boat.json`); a version 11 save gets a part at a
+find it searched; e2e: set down a shipyard, make the boat, ride it out over the water.
+
+Decided along the way:
+
+1. **Boarding steps into the boat**: the explorer is moved onto it. **Get off** shows only with
+   land within reach and steps onto the nearest land cell; far out the button is not shown,
+   and rowing into any shore sets the rider down there.
+2. **A worn-out night leaves the boat afloat** where it was; the explorer wakes at home or the
+   nearest campfire as before, not riding.
+3. **Shallow beds keep their old depth**; only deep-sea beds were lowered, so the drawn ground
+   under water costs no more triangles. The drawing budget stands at 40 draw calls and about
+   599,600 of the 600,000 triangles with a shipyard and a boat added to the test.
+4. The levels test stands the explorer where a shipyard can go when home has no water beside
+   it: the test was written for places that stand anywhere.

@@ -7,13 +7,14 @@ import {
   TOOLS,
   VEHICLES,
   VIEW,
+  type VehicleId,
 } from '../balance';
 import { aName, BUILDINGS, canPlace, type BuildingId } from './buildings';
 import { FIND_NAMES, findAt, type FindId } from './finds';
 import { hash2 } from './hash';
 import { BARRIER, nearX } from './planet';
 import { RESOURCES, type Resource, type State } from './state';
-import { disc, key, natural, revealed, type Land } from './world';
+import { AROUND, disc, key, natural, revealed, shallowAt, type Land } from './world';
 
 /** Recipe ids. They are written into saves and must never change meaning. */
 export type RecipeId = keyof typeof RECIPE_NUMBERS;
@@ -84,11 +85,27 @@ export const PARTS = {
     said: 'Long planks on iron rails, made to carry a load.',
     at: ['ruins', 'driftwood'],
   },
+  // Run 1, the seas. New parts go last: the stash places things in this order.
+  'hull-planks': {
+    name: 'Hull planks',
+    said: 'Long curved boards, tarred black, still sweet with pine.',
+    at: ['driftwood', 'cove'],
+  },
+  oars: {
+    name: 'A pair of oars',
+    said: 'Ash blades worn pale where the hands went.',
+    at: ['cove', 'driftwood'],
+  },
+  rudder: {
+    name: 'A rudder',
+    said: 'A broad oak fin on iron pins, its tiller carved with waves.',
+    at: ['cove', 'ruins'],
+  },
 } satisfies Record<string, { name: string; said: string; at: FindId[] }>;
 export type PartId = keyof typeof PARTS;
 
-/** The place a recipe is made at: a workbench, workshop or garage close by, or none, by hand. */
-export type Place = 'workbench' | 'workshop' | 'garage';
+/** The place a recipe is made at: a workbench, workshop, garage or shipyard close by, or none. */
+export type Place = 'workbench' | 'workshop' | 'garage' | 'shipyard';
 
 interface Recipe {
   name: string;
@@ -273,6 +290,24 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     known: false,
     level: 2,
   },
+  // Run 1, the seas.
+  shipyard: {
+    name: 'Shipyard',
+    does: 'A slipway of logs, set down beside you by the water. Boats are made in it.',
+    makes: { building: 'shipyard' },
+    parts: [],
+    at: null,
+    known: true,
+  },
+  boat: {
+    name: 'Boat',
+    does: 'Planks, oars and a rudder: row the pale shallows at twice walking pace, and step ashore wherever you touch land.',
+    makes: { tool: 'boat' },
+    parts: ['hull-planks', 'oars', 'rudder'],
+    at: 'shipyard',
+    known: true,
+    level: 2,
+  },
 };
 
 /** What a find may hold besides its stores: a part, or a recipe. */
@@ -435,6 +470,19 @@ export function toolFactor(state: State, kind: string): number {
   );
 }
 
+/**
+ * The shallow cell beside a `place` close to the explorer nearest to them, or null.
+ * shortcut: none would leave a boat on land beside you; a shipyard always has water by it.
+ */
+function afloatBy(state: State, place: Place): { x: number; y: number } | null {
+  const cells = state.buildings
+    .filter((b) => b.type === place && Math.hypot(b.x - state.me.x, b.y - state.me.y) <= BENCH_NEAR)
+    .flatMap((b) => AROUND.map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })))
+    .filter((c) => shallowAt(state, c.x, c.y));
+  const d = (c: { x: number; y: number }) => Math.hypot(c.x - state.me.x, c.y - state.me.y);
+  return cells.sort((a, b) => d(a) - d(b))[0] ?? null;
+}
+
 /** Whether a workbench or workshop stands close to the explorer. */
 const near = (state: State, place: Place) =>
   state.buildings.some(
@@ -522,9 +570,10 @@ export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
   for (const p of r.parts) pack.splice(pack.indexOf(p), 1);
   if ('tool' in r.makes) {
     const made = { ...state, resources, pack: [...pack, r.makes.tool] };
-    // A vehicle stands where it is made (P3a).
+    // A vehicle stands where it is made (P3a); a boat on the water beside its shipyard.
     if (!(r.makes.tool in VEHICLES)) return made;
-    const at = { x: state.me.x, y: state.me.y };
+    const me = { x: state.me.x, y: state.me.y };
+    const at = VEHICLES[r.makes.tool as VehicleId].on ? (afloatBy(state, r.at!) ?? me) : me;
     return { ...made, vehicles: { ...state.vehicles, [r.makes.tool]: at } };
   }
   if ('grow' in r.makes)

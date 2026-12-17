@@ -1,4 +1,11 @@
-import { AWAY_REPORT_MIN_SECONDS, DAY_SECONDS, NIGHT, PHASE_ENDS, START_HOUR } from '../balance';
+import {
+  AWAY_REPORT_MIN_SECONDS,
+  DAY_SECONDS,
+  NIGHT,
+  PHASE_ENDS,
+  START_HOUR,
+  VEHICLES,
+} from '../balance';
 import { W } from './planet';
 import { inTown } from './town';
 import type { State } from './state';
@@ -87,11 +94,14 @@ export function live(state: State, seconds: number): State {
         (a, b) => Math.hypot(a.x - s.me.x, a.y - s.me.y) - Math.hypot(b.x - s.me.x, b.y - s.me.y),
       )[0];
     const me = { ...s.me, x: fire?.x ?? 0, y: fire?.y ?? 0 };
+    // A rider comes home on their bike (P3a); a boat is left afloat where it was.
+    const afloat = s.riding !== null && VEHICLES[s.riding].on !== null;
     s = {
       ...s,
       me,
-      // A rider comes home on their bike (P3a).
-      vehicles: s.riding ? { ...s.vehicles, [s.riding]: { x: me.x, y: me.y } } : s.vehicles,
+      riding: afloat ? null : s.riding,
+      vehicles:
+        s.riding && !afloat ? { ...s.vehicles, [s.riding]: { x: me.x, y: me.y } } : s.vehicles,
       body: {
         warmth: Math.max(s.body.warmth, NIGHT.wake),
         fullness: Math.max(s.body.fullness, NIGHT.wake),

@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -79,6 +79,9 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     neighbour: { met: null, standing: 0.5, trades: 0, taught: false },
     reached: Array.isArray(old.pack) && old.pack.includes('bike') ? [old.time] : [],
   }),
+  // Version 12 has the boat (run 1, the seas): its parts now lie at finds, and one already
+  // searched gives its part now.
+  11: (old) => giveFound({ ...old, version: 12 }, RECIPES.boat.parts),
 };
 
 /**

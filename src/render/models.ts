@@ -590,6 +590,25 @@ export const buildingModels = {
       box(0.02, 0.14, 0.02, 0.05, 0.22, 0.05, SLATE),
       box(0.2, 0.12, 0.04, -0.22, 0.12, -0.26, P.trunk, P.plank),
     ),
+  // A slipway of logs running down to the water at +z, a hull's ribs half built on it, and a
+  // post with a coil of rope (run 1, the seas).
+  shipyard: () =>
+    merge(
+      ...[-0.12, 0.12].map((x) =>
+        paint(new BoxGeometry(0.05, 0.04, 0.95).rotateX(0.12).translate(x, 0.02, 0.2), P.trunk),
+      ),
+      ...[-0.15, 0.05, 0.25].flatMap((z) =>
+        [-1, 1].map((side) =>
+          paint(
+            new BoxGeometry(0.025, 0.24, 0.025).rotateZ(side * 0.5).translate(side * 0.1, 0.13, z),
+            P.plank,
+          ),
+        ),
+      ),
+      box(0.03, 0.06, 0.5, 0, 0.02, 0.05, P.plank),
+      box(0.05, 0.36, 0.05, 0.32, 0, -0.28, P.trunk),
+      box(0.1, 0.05, 0.1, 0.32, 0.08, -0.28, '#CDB98A'),
+    ),
 } satisfies Record<string, () => BufferGeometry>;
 
 /** The drill's bit and its turning wheel, turned about y by the drawing clock (scene.ts). */
@@ -819,6 +838,27 @@ export const van = () =>
     box(0.16, 0.12, 0.22, 0, 0.025, -0.05, VAN, '#E9E4D8'),
     box(0.1, 0.012, 0.01, 0, 0.04, 0.161, '#F4E6B0'),
     ...fourWheels(0.32, 0.16),
+  );
+
+/** The boat: a plank hull with a pointed bow at +z, a thwart and two oars out (run 1). */
+export const boat = () =>
+  merge(
+    box(0.15, 0.05, 0.24, 0, -0.03, -0.02, P.plank, P.trunk),
+    paint(
+      new ConeGeometry(0.106, 0.12, 4)
+        .rotateY(Math.PI / 4)
+        .rotateX(Math.PI / 2)
+        .scale(1, 0.47, 1)
+        .translate(0, -0.005, 0.16),
+      P.trunk,
+    ),
+    box(0.15, 0.012, 0.03, 0, 0.0, 0.0, P.plank),
+    ...[-1, 1].map((side) =>
+      paint(
+        new BoxGeometry(0.2, 0.008, 0.012).rotateZ(side * 0.25).translate(side * 0.15, 0.0, 0.0),
+        '#D9B98A',
+      ),
+    ),
   );
 
 /** One wheel with its spokes, centred on its axle, to be turned about x. */

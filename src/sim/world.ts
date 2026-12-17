@@ -1,6 +1,6 @@
-import { START, VIEW } from '../balance';
+import { PLANET, START, VIEW } from '../balance';
 import { hash2 } from './hash';
-import { planetTerrain, startRegion, W, wrapX } from './planet';
+import { planetTerrain, seaDepth, startRegion, W, wrapX } from './planet';
 
 /** What a cell is. Ice lies at the poles and cannot be crossed (docs/PLANET.md section 4). */
 export type Terrain = 'water' | 'sand' | 'grass' | 'forest' | 'rock' | 'ice';
@@ -54,6 +54,14 @@ export function terrain(state: Land, x: number, y: number): Terrain {
 export function natural(state: Land, x: number, y: number): Terrain {
   return terrainAt(state.seed, x + state.origin.x, y + state.origin.y);
 }
+
+/**
+ * Whether a cell is water a boat floats on (run 1, the seas): a lake, a river, or the sea
+ * within `PLANET.shallow` of the shore's level. Out past it the sea is deep.
+ */
+export const shallowAt = (state: Land, x: number, y: number) =>
+  natural(state, x, y) === 'water' &&
+  seaDepth(state.seed, wrapX(x + state.origin.x), y + state.origin.y) < PLANET.shallow;
 
 /** Tiles within radius `r` of (x, y): a rounded disc, dx² + dy² <= r² + r. */
 export function disc(x: number, y: number, r: number): [number, number][] {

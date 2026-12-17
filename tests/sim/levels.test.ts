@@ -16,7 +16,8 @@ import {
   type RecipeId,
 } from '../../src/sim/recipes';
 import { newWorld, type State } from '../../src/sim/state';
-import { key, natural } from '../../src/sim/world';
+import { disc, key, natural, revealed } from '../../src/sim/world';
+import { canPlace } from '../../src/sim/buildings';
 
 const move = (s: State, a: Action): State => {
   const r = apply(s, a);
@@ -89,7 +90,17 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
             resources: { ...got.resources, wood: 150, stone: 150, metal: 150 },
           };
           if (RECIPES[id].at) {
-            const bench = craftSpot(got, RECIPES[id].at!)!;
+            // A place that needs something beside it, as a shipyard needs water, is set down
+            // where it can stand: the explorer goes to the first such cell from home.
+            const place = RECIPES[id].at!;
+            if (!craftSpot(got, place)) {
+              const land = revealed(got);
+              const [x, y] = disc(0, 0, LEVELS[2].to).find(
+                ([x, y]) => canPlace(got, place, x, y, land) === null,
+              )!;
+              got = { ...got, me: { x, y, facing: 0 } };
+            }
+            const bench = craftSpot(got, place)!;
             got = move(got, { type: 'craft', recipe: RECIPES[id].at as RecipeId, ...bench });
           }
           expect(missing(got, id), `seed ${seed}, ${id}`).toEqual([]);

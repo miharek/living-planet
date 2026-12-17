@@ -697,7 +697,7 @@ export function createScene(
   };
   /** A building's turn: docks face the water, the rest a seeded quarter turn and a little. */
   const turnOf = (b: Placed): number =>
-    b.type === 'dock'
+    b.type === 'dock' || b.type === 'shipyard'
       ? towardWater(b.x, b.y)
       : b.type === 'belt'
         ? alongBelt(b)
@@ -826,6 +826,7 @@ export function createScene(
     wheel: models.bikeWheel,
     car: models.car,
     van: models.van,
+    boat: models.boat,
   };
   const shapes = Object.fromEntries(
     Object.entries(kinds).map(([kind, model]) => {
@@ -1106,7 +1107,7 @@ export function createScene(
   const SADDLE = 0.03;
   /** Each vehicle's shapes as the animals' mesh draws them: the bike a frame and two wheels. */
   type Shape = {
-    kind: 'bike' | 'wheel' | 'car' | 'van';
+    kind: 'bike' | 'wheel' | 'car' | 'van' | 'boat';
     x: number;
     y: number;
     z: number;
@@ -1184,8 +1185,8 @@ export function createScene(
     poseLimbs(swing);
     const bob = walking && !wheels.riding ? Math.abs(Math.cos(stride)) * 0.008 : 0;
     character.position.set(meDrawn.x, h + bob + (cycling ? SADDLE : 0), meDrawn.y);
-    // In a car or a van the explorer sits inside, out of sight.
-    character.visible = !wheels.riding || cycling;
+    // In a car or a van the explorer sits inside, out of sight; in a boat they show, rowing.
+    character.visible = !wheels.riding || cycling || wheels.riding === 'boat';
     character.rotation.set(0, meDrawn.facing, 0);
     if (wheels.riding && moving) {
       if (walking) wheels.turn += (Math.hypot(dx, dy) * k) / models.BIKE.radius;

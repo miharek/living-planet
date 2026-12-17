@@ -94,6 +94,10 @@ export function broadTerrain(seed: number, cx: number, cy: number): Terrain {
 /** Continent noise at a cell: over the sea level is land. */
 export const continentAt = (seed: number, cx: number, cy: number) => broad(seed, cx, cy).c;
 
+/** How far under the sea level the continent noise lies at a cell: 0 or less under land. */
+export const seaDepth = (seed: number, cx: number, cy: number) =>
+  PLANET.seaBelow - continentAt(seed, cx, cy);
+
 /**
  * A place to begin, in planet cells: the lowland of a continent, between the start latitudes,
  * chosen by the seed. The start search then looks around it.

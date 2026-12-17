@@ -67,6 +67,8 @@ export const PLANET = {
   /** Dry belts, by distance from the equator in degrees, turn open land to sand where dry. */
   dryLatitudes: [15, 35],
   dryBelow: 0.47,
+  /** Sea within this much continent noise under the sea level is shallow: a boat floats there. */
+  shallow: 0.008,
 } as const;
 
 /** The land drawn around the character: a disc this many cells across, moved in steps. */
@@ -181,6 +183,9 @@ export const RECIPE_NUMBERS = {
   garage: { wood: 40, stone: 20, metal: 8 },
   car: { wood: 10, metal: 20 },
   van: { wood: 30, metal: 25 },
+  // Run 1, the seas: a shipyard by the water, and a boat made in it.
+  shipyard: { wood: 40, stone: 12 },
+  boat: { wood: 24 },
 };
 
 /**
@@ -212,17 +217,20 @@ export const TOOLS = {
   bike: {},
   car: {},
   van: {},
+  boat: {},
 };
 
 /**
  * What the explorer rides (P3a, docs/PLANET.md section 7). `pace` is times walking; `barred`
  * is land it cannot cross besides water and ice; it is got on within `reach` cells; it holds
- * up to `carries` of goods (P3b).
+ * up to `carries` of goods (P3b). One `on` the shallows goes only over shallow water, and
+ * a step onto land sets the rider ashore (run 1, the seas).
  */
 export const VEHICLES = {
-  bike: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 0 },
-  car: { pace: 4, barred: ['rock'] as const, reach: 1.5, carries: 0 },
-  van: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 120 },
+  bike: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 0, on: null },
+  car: { pace: 4, barred: ['rock'] as const, reach: 1.5, carries: 0, on: null },
+  van: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 120, on: null },
+  boat: { pace: 2, barred: [] as const, reach: 1.5, carries: 0, on: 'shallow' as const },
 };
 
 /** On a road every vehicle goes this many times faster (P3b). */
@@ -312,6 +320,7 @@ export const BUILDING_NUMBERS = {
   workshop: { cost: RECIPE_NUMBERS.workshop },
   road: { cost: RECIPE_NUMBERS.road },
   garage: { cost: RECIPE_NUMBERS.garage },
+  shipyard: { cost: RECIPE_NUMBERS.shipyard },
 };
 
 /**
