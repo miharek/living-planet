@@ -745,3 +745,8 @@ One line for each shipped step or cycle, newest last, in this form:
 `- [shipped] date · P0, or run and direction · what the owner can try · commit`
 - [shipped] 2026-12-17 · P0 · open miharek.github.io/living-planet on a phone: the old island game loads under its new name, with saves of its own · 9f9d7f2
 - [shipped] 2026-12-17 · P1a · open miharek.github.io/living-planet on a phone: walk the explorer with your left thumb, drag to look, pinch all the way out to see the whole planet · b7b9917
+- [shipped] 2026-12-17 · New core 1, gather by hand · walk to trees and tap Chop for wood until your first hut goes up; come back later to see the stumps grown back · c924d3f
+- [shipped] 2026-12-17 · New core 2, crafting · tap Recipes, make a stone axe and see a chop bring twice the wood, then set down a workbench · 3e2ffdf
+- [shipped] 2026-12-17 · New core 3, the night · stay out until dusk and watch Warm turn Cold; set down a campfire and stand by it, press Eat when hungry · 95c2bf9
+- [shipped] 2026-12-17 · New core 4, machines · with a pickaxe, Mine a rust-stained boulder, set down a furnace near home and a drill on the vein, leave and read the away report · 77ac7d6
+- [shipped] 2026-12-17 · New core 5, homes you walk into, with review fixes · upgrade a hut to a cottage, walk in by the door and see the roof come off, the beds and the hearth · ee8088f, 13e6a0d
