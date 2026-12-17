@@ -450,14 +450,20 @@ stuck:
 | water | Fish | 2 food | 60 s |
 | grass | Pick | 1 food | 90 s |
 
-- The one button at the lower right (and E) names the nearest thing: Look
-  closer for a building, plan or find, else the verb for the nearest cell in
-  reach. Grass is offered only when nothing else is in reach. A pop says what
-  came in.
+- The one button at the lower right (and E) names the nearest thing, in this
+  order: Look closer at a find in reach; the verb and what comes in for the
+  nearest cell in reach ("Chop for wood"), cells on screen first; Look closer at
+  a building or plan in reach; picking grass. A building set down beside trees
+  never takes the place of chopping them. No number is on the button; a pop
+  says what came in. E acts once a press, never while a sheet or dialog is open.
+- A store filled by hand is said once in a toast ("Wood storage is full. A
+  storehouse holds more."); when the only cells in reach wait on a full store,
+  the button says so and opens that cell's sheet.
+- A cell a building or plan stands on cannot be cleared.
 - A gathered cell is spent until it grows back: a stump for a tree, a low stone
   for a rock. The state keeps at most 64 spent cells, forgetting what has grown
   back.
-- A full store is not offered; asked anyway, it says "Wood storage is full".
+- A full store is not gathered; asked anyway, it says "Wood storage is full".
 - Hand gathering starts the town; a sawmill makes more wood a minute than every
   tree in reach can give, so buildings carry the economy later.
 

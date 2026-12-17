@@ -645,8 +645,10 @@ export function createScene(
       held.add(k);
       walkTo = null;
       schedule();
-    } else if (k === 'e' || (k === 'enter' && e.target === canvas)) onAction();
-    else if (k === '+' || k === '=' || k === '-') zoom(k === '-' ? 0.8 : 1.25);
+    } else if (k === 'e' || (k === 'enter' && e.target === canvas)) {
+      // One gather a press: a held key's repeats would strip every tree in reach at once.
+      if (!e.repeat) onAction();
+    } else if (k === '+' || k === '=' || k === '-') zoom(k === '-' ? 0.8 : 1.25);
     else return;
     e.preventDefault();
   });

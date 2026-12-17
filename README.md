@@ -20,8 +20,10 @@ Play it at https://miharek.github.io/living-planet/
   follows how far east you are.
 - Zoom out past the farthest view for the globe: the whole planet, what you have explored
   bright, home lit at night.
-- Gather by hand: the one button (or E) names the nearest thing. Chop a tree for wood, break
-  a rock for stone, fish at water or pick on grass for food; it goes to the town's stores.
+- Gather by hand: the one button (or E) names the nearest thing and what comes in ("Chop for
+  wood"). Chop a tree for wood, break a rock for stone, fish at water or pick on grass for
+  food; it goes to the town's stores. A bench or fire set down beside you does not get in
+  the way of gathering, and a full store is said on screen.
   A chopped tree stands as a stump and a broken rock sits low until they grow back. "Look
   closer" opens a building, plan or find within reach. A new world starts with no wood or
   stone: the first hut is a few minutes of chopping.

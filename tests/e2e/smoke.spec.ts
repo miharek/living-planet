@@ -686,7 +686,9 @@ test('a building short of stock is planned, waits in its scaffold, and can be ca
   // 10 stone of the 15 a storehouse needs, and no quarry yet: the card says so, calmly.
   const card = sheet(page).getByRole('button', { name: /^Storehouse/ });
   await expect(card).toBeEnabled();
-  await expect(card).toContainText('Ready once stone comes in. A quarry cuts it.');
+  await expect(card).toContainText(
+    'Ready once stone comes in. Break rocks by hand, or a quarry cuts it.',
+  );
   await card.click();
   await expect(sheet(page).getByRole('heading')).toHaveText('Storehouse, planned');
   await expect(sheet(page)).toContainText('30/30 wood');

@@ -352,3 +352,41 @@ Tests that prove it:
   is refused.
 - E2E: the explorer walks into a hut through its door, the screen hook reports them inside and
   the roof is gone, and walking out brings it back; within the drawing budget.
+
+## Fixes after the review of steps 1 to 5
+
+Plan: fix the confirmed review findings with the least new code, most severe first.
+
+1. The one button orders its targets: a find in reach, then gathering a cell other than grass,
+   then a building or plan, then grass. A crafted bench or fire beside the trees, the home the
+   explorer stands in, or a drill on a vein no longer hides Chop or Mine. Cells on screen are
+   offered first, so the button acts on what can be seen.
+2. The button says what comes in, without a number ("Chop for wood"): the bar keeps the
+   numbers (CLAUDE.md screen rule 4, and the e2e check that nothing else on the main screen is
+   a number). The review asked for "Chop a tree for 3 wood"; the number is left to the pop.
+3. E acts once a press (key repeats are ignored) and never while a tile sheet, card or dialog
+   is open.
+4. A cell with a building or plan on it cannot be cleared (a drill on rock kept its vein).
+5. A full store: a toast when gathering fills it, and the button says "Wood storage is full"
+   when nothing else in reach can be gathered.
+6. The tile sheet scrolls within the screen on a phone, and "Still to learn" starts closed;
+   a long dialog keeps its Close button in view.
+7. Words: the build cards say wood and stone come by hand first; the intro speaks of empty
+   hands, the button and Recipes; the title card says a campfire or hut warms you when cold;
+   the bench and fire are set down "beside you"; the furnace and drill say within how many
+   cells of home or a storehouse they work. The warmth and fullness bars show an empty track.
+8. The recipe book is ranked once as it opens, so a button never slides under the finger.
+
+Left as they are: the default phone camera keeps the brief's framing (the character a twelfth
+of the screen high), so a campfire set down beside you can still land just off a phone screen;
+the button now prefers cells on screen instead. Placing a machine beyond the stores' reach is
+still allowed: its sheet says why it stands idle, and a belt can link it later.
+
+Tests that prove it:
+
+- Sim: clearing a drill's cell is refused with "Something is built here" and the rock stays;
+  `yieldOf` says what a gather gives, tools included, and gathering gives just that.
+- E2E: after a campfire is set down from the book the button still says Chop; the button
+  reads "Chop for wood"; holding E gathers once; with full stores the button says the storage
+  is full and a hut beside brings Look closer; on a 390 px phone a tapped tile sheet lies
+  wholly on screen with its Close button in view.

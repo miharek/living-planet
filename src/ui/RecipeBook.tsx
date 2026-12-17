@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { RECIPE_NUMBERS } from '../balance';
 import type { Action } from '../sim/actions';
 import {
@@ -36,8 +37,10 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
     const m = RECIPES[id].makes;
     return 'tool' in m && s.pack.includes(m.tool);
   };
-  // What can be made now first, then what waits on something, then what is carried.
+  // What can be made now first, then what waits on something, then what is carried; ranked
+  // once as the book opens, so a button never slides under the finger that just made a thing.
   const rank = (id: RecipeId) => (has(id) ? 2 : ready(id) ? 0 : 1);
+  const [order] = useState(() => [...ids].sort((a, b) => rank(a) - rank(b)));
   const hidden = ids.length - known.length;
   const parts = [...new Set(s.pack)].filter((p): p is PartId => p in PARTS);
   return (
@@ -48,8 +51,8 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
           ` ${hidden} more ${hidden === 1 ? 'recipe lies' : 'recipes lie'} out there, in old ruins and under cairns.`}
       </p>
       <ul class="projects recipes" data-testid="recipe-book">
-        {[...known]
-          .sort((a, b) => rank(a) - rank(b))
+        {order
+          .filter((id) => known.includes(id))
           .map((id) => {
             const r = RECIPES[id];
             const left = missing(s, id);

@@ -45,9 +45,9 @@ export const short = (n: number) =>
 
 /** What makes each resource, said when a plan waits for one nothing makes yet. */
 const MAKERS: Record<Resource, string> = {
-  wood: 'A woodcutter cuts it.',
-  stone: 'A quarry cuts it.',
-  food: 'A fishing dock or a farm makes it.',
+  wood: 'Chop trees by hand, or a woodcutter cuts it.',
+  stone: 'Break rocks by hand, or a quarry cuts it.',
+  food: 'Fish or pick it by hand, or a fishing dock or a farm makes it.',
   supplies: 'An explorer camp makes them.',
   bricks: 'A kiln fires them.',
   ore: 'Mine a vein with a pickaxe, or set a drill on one.',

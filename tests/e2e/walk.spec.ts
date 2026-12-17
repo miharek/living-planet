@@ -7,8 +7,8 @@ import { disc, terrain } from '../../src/sim/world';
 const world = (page: Page) =>
   page.evaluate(() => (window as unknown as { peek: () => State }).peek());
 
-async function begin(page: Page) {
-  await page.goto('/?seed=1&hour=12');
+async function begin(page: Page, more = '') {
+  await page.goto(`/?seed=1&hour=12${more}`);
   await page.waitForSelector('#scene canvas[data-frames]');
   await page.getByRole('button', { name: 'Begin' }).click();
 }
@@ -43,7 +43,9 @@ test('zooming out past the farthest view opens the globe, and zooming in closes 
 });
 
 test('a building close by brings the one button, which opens its sheet', async ({ page }) => {
-  await begin(page);
+  // Stores full, so gathering by hand, which comes before a building, has nothing to offer.
+  await begin(page, '&wood=999&food=999');
+  await expect(page.locator('button.do')).toHaveText(/storage is full$/);
   await expect(page.getByRole('button', { name: 'Look closer' })).toHaveCount(0);
   await page.evaluate(() =>
     (window as unknown as { act: (a: object) => void }).act({
@@ -72,7 +74,8 @@ test('beside a tree the one button says Chop, and a chop brings wood home', asyn
     if (Math.hypot(tx - me.x, ty - me.y) <= VIEW.reach - 0.3) break;
     await act({ type: 'walk', dx: tx - me.x, dy: ty - me.y, seconds: 0.2 });
   }
-  const button = page.getByRole('button', { name: 'Chop' });
+  // The button says what will come in before the tap.
+  const button = page.getByRole('button', { name: 'Chop for wood' });
   await expect(button).toBeVisible();
   const before = (await world(page)).resources.wood;
   await button.click();
@@ -80,6 +83,29 @@ test('beside a tree the one button says Chop, and a chop brings wood home', asyn
   const after = await world(page);
   expect(after.resources.wood).toBe(before + GATHER.forest.wood);
   expect(after.spent.length).toBe(1);
+});
+
+test('a campfire set down beside the trees leaves the one button chopping', async ({ page }) => {
+  await page.goto('/?seed=1&hour=12&wood=60&stone=30&still');
+  await page.waitForSelector('#scene canvas[data-frames]');
+  await expect(page.locator('button.do')).toHaveText(/^Chop for/);
+  await page.getByRole('button', { name: 'Recipes' }).click();
+  await page.getByRole('button', { name: 'Set down a campfire' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect
+    .poll(async () => (await world(page)).buildings.map((b) => b.type))
+    .toContain('campfire');
+  await expect(page.locator('button.do')).toHaveText(/^Chop for/);
+});
+
+test('holding E gathers once, not every tree in reach', async ({ page }) => {
+  await page.goto('/?seed=1&hour=12&still');
+  await page.waitForSelector('#scene canvas[data-frames]');
+  await page.locator('#scene canvas').focus();
+  await page.keyboard.down('e');
+  for (let i = 0; i < 5; i++) await page.keyboard.down('e');
+  await page.keyboard.up('e');
+  expect((await world(page)).spent.length).toBe(1);
 });
 
 test.describe('on a phone', () => {
@@ -107,5 +133,25 @@ test.describe('on a phone', () => {
     await expect(page.locator('.stick')).toBeHidden();
     const after = await world(page);
     expect(Math.hypot(after.me.x - before.me.x, after.me.y - before.me.y)).toBeGreaterThan(1);
+  });
+
+  test('a tile sheet fits the screen, with its title and close button in view', async ({
+    page,
+  }) => {
+    await page.goto('/?seed=1&hour=12&still');
+    await page.waitForSelector('#scene canvas[data-frames]');
+    await page.evaluate(() => (window as unknown as { zoom: (f: number) => void }).zoom(0.3));
+    const at = await page.evaluate(() =>
+      (
+        window as unknown as { screenOf: (x: number, y: number) => { x: number; y: number } }
+      ).screenOf(2, 1),
+    );
+    await page.touchscreen.tap(at.x, at.y);
+    const box = (await page.locator('.tile-sheet').boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+    await expect(
+      page.locator('.tile-sheet').getByRole('button', { name: 'Close' }),
+    ).toBeInViewport();
   });
 });

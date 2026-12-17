@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDING_NUMBERS, GATHER, REGROW, SPENT_MOST, VIEW } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
 import { advance } from '../../src/sim/economy';
-import { HAND, isSpent, nearestGather } from '../../src/sim/gather';
+import { HAND, isSpent, nearestGather, yieldOf } from '../../src/sim/gather';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, key, terrain, type Terrain } from '../../src/sim/world';
 import { must, rich, spot } from './helpers';
@@ -15,6 +15,16 @@ const standOn = (state: State, x: number, y: number): State => ({
 const cellOf = (state: State, kind: Terrain) => spot(state, (_x, _y, t) => t === kind);
 
 describe('gathering by hand', () => {
+  it('says what a cell gives before it is gathered, as gathering gives it', () => {
+    const state = rich(1, 0);
+    const at = cellOf(state, 'forest');
+    const by = standOn(state, at.x, at.y + 1);
+    expect(yieldOf(by, at.x, at.y)).toEqual({ wood: GATHER.forest.wood });
+    const axe = { ...by, pack: ['stone-axe'] };
+    const after = must(axe, { type: 'gather', ...at });
+    expect(yieldOf(axe, at.x, at.y)).toEqual({ wood: after.resources.wood });
+  });
+
   it.each([
     ['forest', 'wood'],
     ['rock', 'stone'],

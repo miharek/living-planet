@@ -58,14 +58,18 @@ export function cannotGather(state: State, x: number, y: number): string | null 
   return full ? `${full[0]!.toUpperCase()}${full.slice(1)} storage is full` : null;
 }
 
-/** Gathers (x, y) into the town's stores and leaves it spent; forgets what has grown back. */
-export function gather(state: State, x: number, y: number): State {
+/** What gathering (x, y) by hand gives, with the tools carried: { wood: 6 }. */
+export function yieldOf(state: State, x: number, y: number): Partial<Record<Resource, number>> {
   const kind = kindAt(state, x, y) as Gatherable;
   const factor = toolFactor(state, kind);
-  const gives = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(GATHER[kind]).map(([res, n]) => [res, Math.round(n * factor)]),
   );
-  const after = addCapped(state, gives);
+}
+
+/** Gathers (x, y) into the town's stores and leaves it spent; forgets what has grown back. */
+export function gather(state: State, x: number, y: number): State {
+  const after = addCapped(state, yieldOf(state, x, y));
   const kept = state.spent.filter((e) => !grown(state, e)).slice(-(SPENT_MOST - 1));
   return { ...after, spent: [...kept, [key(x, y), state.time]] };
 }
@@ -74,11 +78,15 @@ export function gather(state: State, x: number, y: number): State {
  * The nearest cell the explorer can gather now and its kind, or null. Grass comes only when
  * nothing else is in reach, or the grass underfoot would always win.
  */
-export function nearestGather(state: State): { x: number; y: number; kind: Gatherable } | null {
+export function nearestGather(
+  state: State,
+  /** Only cells this allows, as the cells on screen. */
+  allow: (x: number, y: number) => boolean = () => true,
+): { x: number; y: number; kind: Gatherable } | null {
   const { x, y } = state.me;
   return (
     disc(Math.round(x), Math.round(y), Math.ceil(VIEW.reach))
-      .filter(([cx, cy]) => cannotGather(state, cx, cy) === null)
+      .filter(([cx, cy]) => allow(cx, cy) && cannotGather(state, cx, cy) === null)
       .map(([cx, cy]) => ({ x: cx, y: cy, kind: kindAt(state, cx, cy) as Gatherable }))
       .sort(
         (a, b) =>

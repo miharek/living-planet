@@ -31,7 +31,7 @@ interface Props {
   replace: (next: ReturnType<typeof importText> | 'new') => void;
   act: (action: Action) => void;
   /** The nearest thing and the button's word for it, or null. */
-  nearest: ReadonlySignal<{ x: number; y: number; verb: string } | null>;
+  nearest: ReadonlySignal<{ x: number; y: number; verb: string; gather: boolean } | null>;
   doNearest: () => void;
   /** Whether the explorer can eat a meal now, from the town's food. */
   canEat: ReadonlySignal<boolean>;

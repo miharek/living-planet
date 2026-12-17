@@ -1,4 +1,4 @@
-import { BENCH_NEAR, RECIPE_NUMBERS, TOOLS, VIEW } from '../balance';
+import { BENCH_NEAR, MACHINES, RECIPE_NUMBERS, TOOLS, VIEW } from '../balance';
 import { aName, BUILDINGS, canPlace, type BuildingId } from './buildings';
 import { findAt, type FindId } from './finds';
 import { hash2 } from './hash';
@@ -60,7 +60,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   },
   workbench: {
     name: 'Workbench',
-    does: 'A sturdy bench, set down where you stand. Better tools are made at it.',
+    does: 'A sturdy bench, set down beside you. Better tools are made at it.',
     makes: { building: 'workbench' },
     parts: [],
     at: null,
@@ -68,7 +68,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   },
   campfire: {
     name: 'Campfire',
-    does: 'A ring of stones and a fire, set down where you stand, to sit by when night comes.',
+    does: 'A ring of stones and a fire, set down beside you, to sit by when night comes.',
     makes: { building: 'campfire' },
     parts: [],
     at: null,
@@ -100,7 +100,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   },
   furnace: {
     name: 'Furnace',
-    does: 'Set down near the stores, it smelts ore into metal on its own, burning wood.',
+    does: `Set down within ${MACHINES.reach} cells of home or a storehouse, it smelts ore into metal on its own, burning wood.`,
     makes: { building: 'furnace' },
     parts: [],
     at: null,
@@ -108,7 +108,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   },
   drill: {
     name: 'Drill',
-    does: 'Set down on a vein near the stores, it digs ore on its own, burning wood.',
+    does: `Set down on a vein within ${MACHINES.reach} cells of home or a storehouse, or a belt that leads there, it digs ore on its own, burning wood.`,
     makes: { building: 'drill' },
     parts: [],
     at: null,

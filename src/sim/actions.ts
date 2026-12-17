@@ -1,5 +1,5 @@
 import { CLEAR, NIGHT, PLANET, RAISE_GROWTH, UPGRADE, WALK } from '../balance';
-import { rooms, walls } from './rooms';
+import { covered, rooms, walls } from './rooms';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
   article,
@@ -248,6 +248,9 @@ export function cannotClear(state: State, x: number, y: number): string | null {
   const kind = terrain(state, x, y);
   if (kind !== 'forest' && kind !== 'rock') return 'Only forest and rock can be cleared';
   if (findHere(state, x, y)) return 'Search here first';
+  // A drill or a belt may stand on rock: what stands there keeps it.
+  if (covered(state.seed, state.buildings, x, y)) return 'Something is built here';
+  if (planAt(state, x, y) >= 0) return 'Something is planned here';
   // A building, or a plan, keeps the last tile of the kind it was placed beside.
   const needy = [...state.buildings, ...state.plans].find((b) => {
     if (BUILDINGS[b.type].needsNearby !== kind) return false;

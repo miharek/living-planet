@@ -6,7 +6,7 @@ import { needOf } from '../sim/plans';
 import { PROJECTS, teaching } from '../sim/research';
 import { BASICS, known, RESOURCES, type Resource, type State } from '../sim/state';
 import { clock, phaseAt, season } from '../sim/time';
-import { worn } from '../sim/night';
+import { cold, nearWarmth, worn } from '../sim/night';
 import { Icon } from './Cost';
 import { capital, num, short } from './text';
 
@@ -130,7 +130,17 @@ function Body({ state }: { state: State }) {
         {word(FULLNESS, fullness)}
         <i class="is-full" style={{ width: `${100 * fullness}%` }} />
       </span>
-      {worn(state) && <span class="hungry">Worn out: walking slower until a fire or dawn</span>}
+      {worn(state) ? (
+        <span class="hungry">
+          Worn out: walking slower until a fire or dawn. A campfire is in the recipes.
+        </span>
+      ) : (
+        warmth < 0.5 &&
+        cold(state) &&
+        !nearWarmth(state) && (
+          <span class="hungry">Cold out here: a campfire or a hut warms you. See the recipes.</span>
+        )
+      )}
     </span>
   );
 }

@@ -234,6 +234,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* A tall sheet scrolls, so its title and close button never go above the screen. */
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
 }
 
 .tile-sheet header {
@@ -543,6 +546,14 @@ button:disabled {
   .resource-bar .amount {
     font-size: 20px;
   }
+}
+
+/* A long dialog keeps its closing button in view as it scrolls. */
+.modal > button.primary:last-child {
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+  box-shadow: 0 -8px 12px #f6f8f9;
 }
 
 .modal h3 {
@@ -933,6 +944,19 @@ button {
   bottom: 0;
   height: 3px;
   border-radius: 2px;
+}
+
+/* The empty track, so a bar run out still shows. */
+.title-card .feel::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.15;
 }
 
 .title-card .feel .is-warm {

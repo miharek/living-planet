@@ -340,7 +340,7 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
           </ul>
         )}
         {later.length > 0 && (
-          <details class="details later" open>
+          <details class="details later">
             <summary>Still to learn</summary>
             <ul>
               {later.map((id) => (

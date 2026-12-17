@@ -96,6 +96,17 @@ describe('machines', () => {
     expect(apply(by, { type: 'craft', recipe: 'drill', ...grass }).ok).toBe(false);
   });
 
+  it('keep the rock under a drill: it cannot be cleared away', () => {
+    const s = world(100);
+    const at = vein(s);
+    const after = must(standOn(s, at.x, at.y - 1), { type: 'craft', recipe: 'drill', ...at });
+    expect(apply(after, { type: 'clear', ...at })).toEqual({
+      ok: false,
+      reason: 'Something is built here',
+    });
+    expect(terrain(after, at.x, at.y)).toBe('rock');
+  });
+
   it('take no helpers: a linked drill with wood digs ore and burns wood at its rates', () => {
     const s = world(100, drillAt(true));
     expect(linked(s)[0]).toBe(true);

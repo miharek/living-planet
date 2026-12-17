@@ -2,6 +2,7 @@ import { people } from './render/life';
 import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
 import {
+  BUILDING_NUMBERS,
   AUTOSAVE_SECONDS,
   AWAY_CAP_SECONDS,
   AWAY_REPORT_MIN_SECONDS,
@@ -25,7 +26,7 @@ import { disc, frontier, key, revealed, revealedTiles, terrain, worldName } from
 import { BUILDINGS, caps, idle } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
-import { HAND, nearestGather, spentNow } from './sim/gather';
+import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { lootAt, lootLine, RECIPES } from './sim/recipes';
 import { foundLine } from './sim/names';
 import { INSIGHTS, unlocked } from './sim/insights';
@@ -35,7 +36,7 @@ import { loadSettings, saveSettings } from './save/settings';
 import { exportText } from './save/transfer';
 import { Game } from './ui/Game';
 import type { Pop } from './ui/Pops';
-import { ageText, effectText, seasonNews } from './ui/text';
+import { ageText, capital, effectText, listOf, seasonNews } from './ui/text';
 import './ui/style.css';
 
 const params = new URLSearchParams(location.search);
@@ -138,6 +139,18 @@ function act(action: Action) {
     const pop = { id: ++popId, text, x, y: Math.max(at.y, 140) };
     pops.value = [...pops.value, pop];
     setTimeout(() => (pops.value = pops.value.filter((p) => p !== pop)), 1400);
+  }
+  // A store filled by hand is said once, as the button then moves on to other cells.
+  if (result.ok && action.type === 'gather') {
+    const cap = caps(result.state);
+    const filled = RESOURCES.filter(
+      (r) => result.state.resources[r] >= cap[r] && before.resources[r] < cap[r],
+    );
+    if (filled.length)
+      toasts.value = [
+        ...toasts.peek(),
+        `${capital(listOf(filled))} storage is full.${filled.every((r) => r in BUILDING_NUMBERS.storehouse.storage) ? ' A storehouse holds more.' : ''}`,
+      ];
   }
   // A part or a recipe found has its name and its sentence (docs/PLANET.md section 16).
   const loot = result.ok && action.type === 'search' && lootAt(before, action.x, action.y);
@@ -382,29 +395,56 @@ const mapped = computed(() => state.value.mapped);
 effect(() => view.setMap(mapped.value, state.peek().origin));
 
 /**
- * The nearest thing to the character and the button's word for it: Look closer at a building,
- * a plan or a find, or else gather the nearest cell in reach by hand.
+ * The nearest thing to the character and the button's word for it. A find in reach comes
+ * first, then gathering by hand, then a building or a plan; picking grass comes after those,
+ * or the grass underfoot would always win. Cells off screen are left out where any are on it,
+ * so the button acts on what the player can see.
  */
-const nearest = computed((): { x: number; y: number; verb: string } | null => {
+const nearest = computed((): { x: number; y: number; verb: string; gather: boolean } | null => {
   const s = state.value;
   const { x, y } = s.me;
   const land = revealed(s);
-  const things = [...s.buildings, ...s.plans].map((b) => ({ x: b.x, y: b.y }));
-  for (const [fx, fy] of disc(Math.round(x), Math.round(y), 2))
-    if (land.has(key(fx, fy)) && findHere(s, fx, fy)) things.push({ x: fx, y: fy });
-  const look = things
-    .map((t) => ({ ...t, d: Math.hypot(t.x - x, t.y - y) }))
-    .filter((t) => t.d <= VIEW.reach)
-    .sort((a, b) => a.d - b.d)[0];
-  if (look) return { x: look.x, y: look.y, verb: 'Look closer' };
-  const cell = nearestGather(s);
-  return cell && { x: cell.x, y: cell.y, verb: HAND[cell.kind] };
+  const inReach = (t: { x: number; y: number }) => Math.hypot(t.x - x, t.y - y) <= VIEW.reach;
+  const closest = (list: { x: number; y: number }[]) =>
+    list
+      .filter(inReach)
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  const look = (t: { x: number; y: number } | undefined) =>
+    t && { x: t.x, y: t.y, verb: 'Look closer', gather: false };
+  const find = closest(
+    disc(Math.round(x), Math.round(y), 2)
+      .filter(([fx, fy]) => land.has(key(fx, fy)) && findHere(s, fx, fy))
+      .map(([fx, fy]) => ({ x: fx, y: fy })),
+  );
+  if (find) return look(find)!;
+  const onScreen = (cx: number, cy: number) => {
+    const p = view.screenOf(cx, cy);
+    return p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight;
+  };
+  const cell = nearestGather(s, onScreen) ?? nearestGather(s);
+  const hand = cell && {
+    x: cell.x,
+    y: cell.y,
+    // What comes in, without a number: numbers stay in the bar (screen rule 4).
+    verb: `${HAND[cell.kind]} for ${listOf(Object.keys(yieldOf(s, cell.x, cell.y)))}`,
+    gather: true,
+  };
+  if (hand && cell.kind !== 'grass') return hand;
+  const built = look(closest([...s.buildings, ...s.plans]));
+  if (built || hand) return built ?? hand;
+  // A full store is said on the button, so a cell in reach does not quietly stop.
+  for (const [cx, cy] of disc(Math.round(x), Math.round(y), Math.ceil(VIEW.reach))) {
+    const why = cannotGather(s, cx, cy);
+    if (why?.endsWith('storage is full')) return { x: cx, y: cy, verb: why, gather: false };
+  }
+  return null;
 });
-/** The one button, or E: does the nearest thing. */
+/** The one button, or E: does the nearest thing, never under a sheet, a card or a dialog. */
 function doNearest() {
   const t = nearest.peek();
-  if (!t) return;
-  if (t.verb !== 'Look closer') return act({ type: 'gather', x: t.x, y: t.y });
+  if (!t || selected.peek() || who.peek() !== null || document.querySelector('[role="dialog"]'))
+    return;
+  if (t.gather) return act({ type: 'gather', x: t.x, y: t.y });
   selected.value = { x: t.x, y: t.y };
   who.value = null;
 }
