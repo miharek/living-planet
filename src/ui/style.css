@@ -1,0 +1,854 @@
+:root {
+  --ink: #14222b;
+  --ink-2: #4a5b66;
+  --surface: rgb(255 255 255 / 0.9);
+  --radius: 16px;
+  --shadow: 0 8px 28px rgb(20 34 43 / 0.16);
+  color: var(--ink);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #bfe2f3;
+  /* No pull-to-refresh mid-drag, and no double-tap page zoom on buttons. */
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  /* A long press on the map shows no selection loupe or callout on iOS. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#scene canvas {
+  display: block;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.top {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.top > * {
+  pointer-events: auto;
+}
+
+.title-card {
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.title-card strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+@media (min-width: 720px) {
+  .top {
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    flex-direction: row;
+  }
+}
+
+/* A cost said as small icons (REWORK R2). */
+.cost {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Rates and bonuses wait here, closed, under the plain sentence. */
+.details {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.details .note {
+  margin: 0 0 6px;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+/* Four tabs share a 390 px phone: each takes an even share, on one line. */
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  white-space: nowrap;
+  border: 1.5px solid rgb(20 34 43 / 0.18);
+  border-radius: 22px;
+  background: white;
+  font: inherit;
+  color: var(--ink);
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
+}
+
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger th,
+.ledger td {
+  padding: 6px 4px;
+  text-align: right;
+  border-bottom: 1px solid rgb(20 34 43 / 0.08);
+}
+
+.ledger thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.ledger tbody th {
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.journal {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.journal li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.journal button {
+  align-self: flex-start;
+  margin-top: 4px;
+  min-width: 96px;
+}
+
+.ledger tbody th .icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.ledger .amount {
+  font-weight: 600;
+}
+
+.plans {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.tile-sheet {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  /* As wide as the row of buildings, up to the screen. */
+  width: fit-content;
+  min-width: min(420px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 4px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tile-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tile-sheet h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.tile-sheet .note,
+.tile-sheet .status {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.tile-sheet .note:empty {
+  display: none;
+}
+
+.tile-sheet .status {
+  color: var(--ink);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.close {
+  margin-right: -10px;
+  border: 0;
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ink-2);
+}
+
+.primary {
+  border: 0;
+  background: var(--ink);
+  color: white;
+  font-weight: 600;
+}
+
+.secondary {
+  border: 1.5px solid var(--ink);
+  background: none;
+  font-weight: 600;
+}
+
+.build-row {
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.build-row li {
+  display: flex;
+}
+
+.build {
+  scroll-snap-align: start;
+  width: 136px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  border: 1.5px solid rgb(20 34 43 / 0.18);
+  background: white;
+  font-size: 13px;
+}
+
+.build strong {
+  font-size: 14px;
+}
+
+.build:disabled {
+  background: rgb(255 255 255 / 0.5);
+  color: var(--ink-2);
+}
+
+.build .why {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* What the building would make on this tile, so spots can be compared. */
+.build .here {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* Advice, not a refusal: the card can still be built. */
+.build .heads-up {
+  color: #9a6a12;
+  font-size: 12px;
+}
+
+.primary:disabled {
+  background: rgb(20 34 43 / 0.35);
+}
+
+.tile-sheet .why {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.toasts {
+  position: fixed;
+  top: calc(152px + env(safe-area-inset-top));
+  left: 8px;
+  right: 8px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  max-width: 420px;
+  padding: 12px 16px;
+  border: 0;
+  font-size: 15px;
+  text-align: left;
+  animation: rise 0.3s ease-out;
+}
+
+@media (min-width: 720px) {
+  .toasts {
+    top: 96px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(20 34 43 / 0.25);
+}
+
+.modal {
+  box-sizing: border-box;
+  width: min(380px, 100%);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.modal p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.gains {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 17px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.title-card {
+  border: 0;
+  text-align: left;
+  align-items: flex-start;
+  min-height: 44px;
+}
+
+.title-card .age {
+  font-size: 12px;
+}
+
+.resource-bar {
+  order: -1;
+  align-self: stretch;
+  border: 0;
+  margin: 0;
+  padding: 8px 6px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  color: var(--ink);
+}
+
+.resource-bar .cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resource-bar .label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.resource-bar .label .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.resource-bar .label,
+.resource-bar .rate {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.resource-bar .amount {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.resource-bar small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.resource-bar .is-full small,
+.resource-bar .rate.is-falling {
+  color: #9a6a12;
+  font-weight: 600;
+}
+
+@media (min-width: 720px) {
+  .top {
+    flex-direction: row;
+  }
+
+  .resource-bar {
+    order: 0;
+    align-self: auto;
+    margin: 0 auto;
+    padding: 8px 12px;
+    /* A wide screen has room: every cell on one row, materials after helpers. */
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 96px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .resource-bar {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+@media (min-width: 1280px) {
+  .resource-bar {
+    grid-auto-columns: 112px;
+  }
+
+  .resource-bar .label,
+  .resource-bar .rate,
+  .resource-bar small {
+    font-size: 13px;
+  }
+
+  .resource-bar .amount {
+    font-size: 20px;
+  }
+}
+
+.modal h3 {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.modal {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  /* Solid, so the bars behind a tall panel don't show through it. */
+  background: #f6f8f9;
+}
+
+.leans {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.leans li {
+  display: grid;
+  grid-template-columns: 64px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.leans .bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(20 34 43 / 0.08);
+  overflow: hidden;
+}
+
+.leans .bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #4f97cb;
+}
+
+.leans .score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.learned {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.learned strong {
+  color: var(--ink);
+}
+
+.modal .hint {
+  font-style: italic;
+}
+
+.pops {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pop {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 1px 4px rgb(20 34 43 / 0.3);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  animation: pop 1.3s ease-out forwards;
+}
+
+/* Fully readable for most of its life, then it fades as it rises. */
+@keyframes pop {
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -100%) translateY(-24px);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -100%) translateY(-36px);
+  }
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.modal:focus {
+  outline: none;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.toggle input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.menu button {
+  flex: 1 1 auto;
+  padding: 0 14px;
+}
+
+.danger {
+  border-color: #b5482f;
+  color: #b5482f;
+}
+
+.modal textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 10px;
+  border: 1.5px solid rgb(20 34 43 / 0.2);
+  border-radius: 12px;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+  resize: vertical;
+}
+
+.modal .why {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.reduce-motion * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.title-card .hungry {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9a6a12;
+}
+
+.gains .is-falling {
+  color: #9a6a12;
+}
+
+/* Pointer feedback, only where there is a mouse to hover with. */
+@media (hover: hover) {
+  .build:not(:disabled):hover {
+    border-color: var(--ink);
+  }
+
+  .primary:not(:disabled):hover {
+    background: #2b3e4a;
+  }
+
+  .secondary:not(:disabled):hover {
+    background: rgb(20 34 43 / 0.07);
+  }
+
+  .close:hover {
+    color: var(--ink);
+  }
+}
+
+.secondary:disabled {
+  opacity: 0.4;
+}
+
+/*
+ * A wide screen: the tile sheet is a panel at the right with the buildings in two columns, so
+ * every card shows at once.
+ */
+@media (min-width: 1024px) {
+  .tile-sheet {
+    left: auto;
+    right: 16px;
+    bottom: 16px;
+    width: 380px;
+    min-width: 0;
+    max-height: calc(100vh - 112px);
+    overflow-y: auto;
+  }
+
+  .build-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .build {
+    width: 100%;
+  }
+}
+
+/* Buildings not yet learned, under the build row (the owner, 17 December 2026). */
+.later ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.later strong {
+  color: var(--ink);
+}
+
+/* What an upgrade changes, right above its button. */
+.upgrade-what {
+  margin: 10px 0 6px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+/* What the schools study, under the age (docs/EVOLVE.md, E2): words and a thin bar. */
+.title-card .study {
+  position: relative;
+  padding-bottom: 5px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.title-card .study i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #6b8f5e;
+}
+
+.title-card .study.is-idle {
+  color: #6b4f1d;
+}
+
+.projects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.projects li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(20, 34, 43, 0.04);
+}
+
+.projects li.is-now {
+  outline: 2px solid #6b8f5e;
+}
+
+.projects li.is-later,
+.projects li.is-done {
+  color: var(--ink-2);
+}
+
+.projects .does {
+  color: var(--ink);
+}
+
+.projects progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #6b8f5e;
+}
+
+.projects button {
+  min-height: 44px;
+}

@@ -1,0 +1,455 @@
+import { people } from './render/life';
+import { computed, effect, signal } from '@preact/signals';
+import { h, render } from 'preact';
+import {
+  AUTOSAVE_SECONDS,
+  AWAY_CAP_SECONDS,
+  AWAY_REPORT_MIN_SECONDS,
+  DAY_SECONDS,
+  START_HOUR,
+  LOW_FOOD_MINUTES,
+  SIGHT_GLIMPSE,
+} from './balance';
+import { createScene, type Find } from './render/scene';
+import { fromSave, toSave } from './save/format';
+import { keepUnreadable, readSave, writeSave, writeSaveNow } from './save/storage';
+import { apply, type Action } from './sim/actions';
+import { advance, effectiveRates, wellFed } from './sim/economy';
+import { awayReport, type AwayReport } from './sim/explore';
+import { newWorld, type State } from './sim/state';
+import { clock, season } from './sim/time';
+import { disc, frontier, key, revealed, revealedTiles, worldName } from './sim/world';
+import { BUILDINGS, caps, idle } from './sim/buildings';
+import { planCost } from './sim/plans';
+import { findAt, findHere, sightAt, siteOf } from './sim/finds';
+import { foundLine } from './sim/names';
+import { INSIGHTS, unlocked } from './sim/insights';
+import { AGE_NAMES, type Age } from './sim/lean';
+import { RESOURCES, type Placed, type Resource } from './sim/state';
+import { loadSettings, saveSettings } from './save/settings';
+import { exportText } from './save/transfer';
+import { Game } from './ui/Game';
+import type { Pop } from './ui/Pops';
+import { ageText, effectText, seasonNews } from './ui/text';
+import './ui/style.css';
+
+const params = new URLSearchParams(location.search);
+// Time belongs to the game. Only the test build (VITE_TEST_HOOKS=1, never deployed) lets
+// screenshots and tests open a fresh world with ?seed=, start its clock at ?hour= and stop
+// time with ?still.
+const hooks = import.meta.env.VITE_TEST_HOOKS === '1';
+const still = hooks && params.has('still');
+const fresh = hooks && params.has('seed');
+
+function freshWorld(): State {
+  const seed = fresh ? Number(params.get('seed')) : crypto.getRandomValues(new Uint32Array(1))[0]!;
+  const startHour = hooks && params.has('hour') ? Number(params.get('hour')) : START_HOUR;
+  return advance(
+    newWorld(seed),
+    ((((startHour - START_HOUR) % 24) + 24) % 24) * (DAY_SECONDS / 24),
+  );
+}
+
+/** The saved world advanced by the time away, or a fresh one, and what to tell the player. */
+async function load(): Promise<{ world: State; report: AwayReport | null; notice: string | null }> {
+  const raw = fresh ? null : await readSave();
+  if (raw == null) return { world: freshWorld(), report: null, notice: null };
+  try {
+    const saved = fromSave(raw);
+    const away = Math.min(Math.max(0, (Date.now() - saved.savedAt) / 1000), AWAY_CAP_SECONDS);
+    const world = advance(saved.state, away);
+    const report = away >= AWAY_REPORT_MIN_SECONDS ? awayReport(saved.state, world) : null;
+    return { world, report, notice: null };
+  } catch (e) {
+    keepUnreadable(raw);
+    const notice = `${(e as Error).message}. A new world has begun, and the old save is kept.`;
+    return { world: freshWorld(), report: null, notice };
+  }
+}
+
+const loaded = await load();
+const state = signal(loaded.world);
+const selected = signal<{ x: number; y: number } | null>(null);
+/** A person tapped on the map, by their place in the list of people. */
+const who = signal<number | null>(null);
+const notice = signal<string | null>(null);
+const report = signal(loaded.report);
+const toasts = signal<string[]>(loaded.notice ? [loaded.notice] : []);
+const pops = signal<Pop[]>([]);
+const settings = signal(loadSettings());
+effect(() => saveSettings(settings.value));
+const intro = signal(!settings.peek().introSeen && !still);
+effect(() => {
+  if (!intro.value && !settings.peek().introSeen)
+    settings.value = { ...settings.peek(), introSeen: true };
+});
+effect(() => {
+  const motion = settings.value.reducedMotion;
+  const reduce = motion ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.documentElement.classList.toggle('reduce-motion', reduce);
+});
+
+let popId = 0;
+
+/** The only way the game state changes on a player's move. */
+function act(action: Action) {
+  const before = state.value;
+  const result = apply(before, action);
+  // Saved at once, so a move is kept even if the page closes right after it.
+  if (result.ok) {
+    state.value = result.state;
+    saveNow();
+  }
+  notice.value = result.ok ? null : result.reason;
+  // The button pressed may be gone once the sheet redraws; focus goes back to the map
+  // rather than the page, so the keyboard carries on from the tile it was on.
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body)
+      document.querySelector<HTMLElement>('#scene canvas')?.focus({ preventScroll: true });
+  });
+  // New land is the reward for exploring: close the sheet and bring the land into view,
+  // moving only if it is not already well inside the screen.
+  if (result.ok && action.type === 'explore') {
+    selected.value = null;
+    const { innerWidth: w, innerHeight: h } = window;
+    const side = Math.min(w * 0.3, 220);
+    view.keepInView(action, { top: h * 0.25, bottom: h * 0.7, left: side, right: w - side });
+  }
+  if (
+    result.ok &&
+    (action.type === 'gather' || action.type === 'search' || action.type === 'clear')
+  ) {
+    const at = view.screenOf(action.x, action.y);
+    const text = RESOURCES.filter((r) => result.state.produced[r] > before.produced[r])
+      .map((r) => `+${Math.round(result.state.produced[r] - before.produced[r])} ${r}`)
+      .join(' ');
+    const pop = { id: ++popId, text, x: at.x, y: at.y };
+    pops.value = [...pops.value, pop];
+    setTimeout(() => (pops.value = pops.value.filter((p) => p !== pop)), 1400);
+  }
+}
+
+/** Set once this world is being replaced, so nothing saves over the new one. */
+let leaving = false;
+function save(now = Date.now()) {
+  if (leaving) return;
+  void writeSave(toSave(state.value, now));
+}
+function saveNow() {
+  if (leaving) return;
+  const snapshot = toSave(state.value, Date.now());
+  writeSaveNow(snapshot);
+  void writeSave(snapshot);
+}
+
+/** Puts another world in this one's place, in both stores, and starts it. */
+async function replace(next: { state: State; savedAt: number } | 'new') {
+  leaving = true;
+  const world = next === 'new' ? { state: freshWorld(), savedAt: Date.now() } : next;
+  const snapshot = toSave(world.state, world.savedAt);
+  writeSaveNow(snapshot);
+  await writeSave(snapshot);
+  location.replace(location.pathname);
+}
+
+const view = createScene(
+  document.getElementById('scene')!,
+  state.value.seed,
+  state.value.origin,
+  (tile) => {
+    selected.value = tile;
+    who.value = null;
+    notice.value = null;
+  },
+  // Stopped time in tests stops the water too, so frames come only when something changes.
+  !still,
+  (i) => {
+    who.value = i;
+    selected.value = null;
+  },
+);
+// Escape closes the tile sheet; an open dialog handles its own Escape.
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) selected.value = null;
+});
+// Screenshots and tests make moves through the same door as the UI, find tiles on screen,
+// and read the world, which the main screen no longer counts out.
+if (hooks) Object.assign(window, { act, screenOf: view.screenOf, peek: () => state.peek() });
+
+// A landmark is a moment: said when it stands, whether its plan finished now or while away.
+const buildings = computed(() => state.value.buildings);
+let standing = new Set(buildings.peek().map((b) => b.type));
+effect(() => {
+  const now = buildings.value;
+  const news = now.filter((b) => !standing.has(b.type)).map((b) => BUILDINGS[b.type].news);
+  standing = new Set(now.map((b) => b.type));
+  const told = news.filter((n): n is string => n !== undefined);
+  if (told.length) toasts.value = [...toasts.peek(), ...told];
+});
+
+// Each insight gets a toast as it is found; those found while away are in the report. Only
+// what it unlocks is said with it: numbers stay off the main screen (screen rule 2).
+const insights = computed(() => state.value.insights);
+let known = insights.peek();
+effect(() => {
+  const now = insights.value;
+  const fresh = INSIGHTS.filter((i) => now.includes(i.id) && !known.includes(i.id));
+  known = now;
+  if (fresh.length)
+    toasts.value = [
+      ...toasts.peek(),
+      ...fresh.map((i) => ('unlock' in i.effect ? `${i.toast} ${effectText(i.effect)}` : i.toast)),
+    ];
+});
+
+// A toast for each place a scout comes upon, naming who found it (REWORK R3).
+const journal = computed(() => state.value.journal);
+let noted = journal.peek().length;
+effect(() => {
+  const now = journal.value;
+  const fresh = now.slice(noted);
+  noted = now.length;
+  if (fresh.length)
+    toasts.value = [...toasts.peek(), ...fresh.slice(-3).map((e) => foundLine(state.peek(), e))];
+});
+
+// Scouts under way walk on the map; the scene carries them on between ticks.
+const walking = computed(() =>
+  state.value.trips
+    .filter((t) => t.left !== undefined)
+    .map((t) => `${t.left} ${t.path!.map((c) => c.join(',')).join(';')}`)
+    .join('|'),
+);
+effect(() => {
+  const list = walking.value
+    .split('|')
+    .filter(Boolean)
+    .map((line) => {
+      const [left, cells] = line.split(' ');
+      return {
+        left: +left!,
+        path: cells!.split(';').map((c) => c.split(',').map(Number) as [number, number]),
+      };
+    });
+  view.setWalkers(list, state.peek().time);
+});
+
+// A toast when the age changes while playing.
+const age = computed(() => state.value.age);
+let lastAge = age.peek();
+effect(() => {
+  const next = age.value;
+  if (next !== lastAge && !report.peek())
+    toasts.value = [
+      ...toasts.peek(),
+      `Your world has entered ${AGE_NAMES[next as Age]}. ${ageText(state.peek(), true)}`.trim(),
+    ];
+  lastAge = next;
+});
+
+// Whether this season's food and firewood warnings have been given; the season turning resets them.
+let warned = false;
+let warnedWood = false;
+// A toast when the season turns while playing; the away report covers the rest.
+const now = computed(() => season(state.value));
+let lastSeason = now.peek();
+effect(() => {
+  const next = now.value;
+  if (next !== lastSeason && !report.peek())
+    toasts.value = [
+      ...toasts.peek(),
+      seasonNews(next, wellFed(state.peek()), state.peek().age as Age),
+    ];
+  if (next !== lastSeason) warned = warnedWood = false;
+  lastSeason = next;
+});
+
+// Once a season, a nudge a few minutes before the food runs out, with time to act.
+const minutesOfFood = computed(() => {
+  const s = state.value;
+  const rate = effectiveRates(s).food;
+  return rate < 0 && s.resources.food > 0 ? s.resources.food / -rate : Infinity;
+});
+effect(() => {
+  const left = minutesOfFood.value;
+  if (left > LOW_FOOD_MINUTES || warned) return;
+  warned = true;
+  const s = state.peek();
+  const help =
+    season(s) !== 'winter'
+      ? 'A fishing dock or a farm makes more.'
+      : unlocked(s, 'smokehouse')
+        ? 'In winter a smokehouse makes as much as in summer.'
+        : 'When it runs out, work slows until there is food again.';
+  toasts.value = [...toasts.peek(), `Food is running low. ${help}`];
+});
+
+// The same nudge for firewood, which only burns in winter.
+const minutesOfWood = computed(() => {
+  const s = state.value;
+  const rate = effectiveRates(s).wood;
+  return rate < 0 && s.resources.wood > 0 ? s.resources.wood / -rate : Infinity;
+});
+effect(() => {
+  const left = minutesOfWood.value;
+  if (left > LOW_FOOD_MINUTES || warnedWood) return;
+  warnedWood = true;
+  toasts.value = [...toasts.peek(), 'Firewood is running low. A woodcutter cuts more.'];
+});
+
+const reveals = computed(() => state.value.reveals);
+const cleared = computed(() => state.value.cleared);
+// Plans rise as materials come in, in fifths, so they are drawn again a few times, not on
+// every tick.
+const plans = computed(() =>
+  state.value.plans
+    .map((p, i) => {
+      const cost = Object.values(planCost(state.value, i)).reduce((a, n) => a + n, 0);
+      const given = Object.values(p.delivered).reduce((a, n) => a + n, 0);
+      return `${p.type} ${p.x} ${p.y} ${Math.floor((given / cost) * 5) / 5}`;
+    })
+    .join('|'),
+);
+// Idle depends only on the buildings, so this runs when they or the plans change, not on
+// every tick. Before the land, so the land's first drawing already has the buildings' pads.
+effect(() => {
+  const list = plans.value
+    .split('|')
+    .filter(Boolean)
+    .map((line) => {
+      const [type, x, y, progress] = line.split(' ');
+      return { type: type as Placed['type'], x: +x!, y: +y!, progress: +progress! };
+    });
+  view.setBuildings(buildings.value, idle(state.peek()), list);
+  view.setPeople(people(state.peek()));
+});
+// People walk by the game clock (REWORK R4).
+effect(() => view.setTime(state.value.time));
+// Stock is drawn where it is kept, in five sizes from empty to full (REWORK R2).
+const stock = computed(() => {
+  const s = state.value;
+  const cap = caps(s);
+  return RESOURCES.map((res) =>
+    s.resources[res] < 1 ? 0 : Math.min(4, Math.ceil((4 * s.resources[res]) / cap[res])),
+  ).join(' ');
+});
+effect(() => {
+  const sizes = stock.value.split(' ').map(Number);
+  view.setStock(
+    Object.fromEntries(RESOURCES.map((res, i) => [res, sizes[i]!])) as Record<Resource, number>,
+  );
+});
+effect(() => {
+  const { seed, origin } = state.peek();
+  const land = { seed, origin, reveals: reveals.value, cleared: cleared.value };
+  const tiles = revealed(land);
+  view.setLand(revealedTiles(land, tiles), frontier(land, tiles), now.value);
+});
+effect(() => view.setHour(clock(state.value).hour));
+// Finds still to search on explored land, and searched springs not yet built on; changes only
+// when land is explored, a find searched or something built.
+const found = computed(() => state.value.found);
+effect(() => {
+  const { seed, origin } = state.peek();
+  const land = { seed, origin, reveals: reveals.value, found: found.value };
+  // An older save may hold a building where a spring now lies: the building wins.
+  const taken = new Set(buildings.value.map((b) => key(b.x, b.y)));
+  const tiles = revealed(land);
+  const list = revealedTiles(land, tiles).flatMap((t): Find[] => {
+    if (taken.has(key(t.x, t.y))) return [];
+    const kind = findHere(land, t.x, t.y);
+    if (kind) return [{ x: t.x, y: t.y, kind }];
+    const site = siteOf(findAt(land, t.x, t.y));
+    if (site) return [{ x: t.x, y: t.y, kind: site.kind, searched: true }];
+    // A sight has nothing to search, so no marker.
+    const sight = sightAt(land, t.x, t.y);
+    return sight ? [{ x: t.x, y: t.y, kind: sight, searched: true }] : [];
+  });
+  // Far sights show faintly through the mist near the edge, something to walk towards.
+  const glimpsed = new Set<string>();
+  for (const [fx, fy] of frontier(land, tiles))
+    for (const [x, y] of disc(fx, fy, SIGHT_GLIMPSE.within)) {
+      const k = key(x, y);
+      if (glimpsed.has(k) || tiles.has(k) || Math.hypot(x, y) < SIGHT_GLIMPSE.from) continue;
+      glimpsed.add(k);
+      const sight = sightAt(land, x, y);
+      if (sight) list.push({ x, y, kind: sight, searched: true, faint: true });
+    }
+  view.setFinds(list);
+});
+// A returning player sees their town, not the empty start tile. After the land is drawn,
+// which places the camera.
+{
+  const list = state.peek().buildings;
+  const mid = (pick: (b: (typeof list)[number]) => number) =>
+    Math.round(list.reduce((sum, b) => sum + pick(b), 0) / list.length);
+  if (list.length) view.centerOn({ x: mid((b) => b.x), y: mid((b) => b.y) }, true);
+}
+effect(() => view.setShadows(settings.value.shadows));
+effect(() => {
+  const tile = selected.value;
+  view.select(tile);
+  // Keep the tapped tile in sight above the sheet that opens for it.
+  if (tile)
+    requestAnimationFrame(() => {
+      const sheet = document.querySelector('.tile-sheet')?.getBoundingClientRect();
+      const bar = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0;
+      if (!sheet) return;
+      // A margin wide enough to show the whole tile. On a wide screen the sheet is a panel
+      // at the side, so the tile stays left of it; otherwise above it.
+      const { innerWidth: w, innerHeight: h } = window;
+      const side = Math.min(80, w / 4);
+      const beside = sheet.left > w / 2;
+      view.keepInView(tile, {
+        top: bar + 24,
+        bottom: beside ? h - 48 : sheet.top - 48,
+        left: side,
+        right: beside ? sheet.left - side : w - side,
+      });
+    });
+});
+
+// The loop: production and the clock about twice a second, a save every few seconds. While
+// the tab is hidden nothing runs; on return the gap is advanced at once, as on a reload.
+let last = Date.now();
+let lastSave = last;
+setInterval(() => {
+  if (document.hidden || still) return;
+  const now = Date.now();
+  const seconds = Math.min((now - last) / 1000, AWAY_CAP_SECONDS);
+  last = now;
+  const before = state.value;
+  state.value = advance(before, seconds);
+  if (seconds >= AWAY_REPORT_MIN_SECONDS) report.value = awayReport(before, state.value);
+  if (now - lastSave >= AUTOSAVE_SECONDS * 1000) {
+    lastSave = now;
+    save(now);
+  }
+}, 500);
+if (!still) {
+  document.addEventListener('visibilitychange', () => document.hidden && saveNow());
+  addEventListener('pagehide', saveNow);
+}
+
+render(
+  h(Game, {
+    name: worldName(state.value.seed),
+    state,
+    selected,
+    who,
+    notice,
+    report,
+    toasts,
+    pops,
+    intro,
+    settings,
+    exportSave: () => exportText(state.value, Date.now()),
+    replace,
+    act,
+  }),
+  document.getElementById('ui')!,
+);
+
+// Offline play once installed or visited (SPEC section 19). Only built pages have the worker.
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  void navigator.serviceWorker.register('./sw.js').catch(() => undefined);

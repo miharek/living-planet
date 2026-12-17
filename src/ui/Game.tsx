@@ -1,0 +1,103 @@
+import { signal, type Signal } from '@preact/signals';
+import type { Settings } from '../save/settings';
+import type { importText } from '../save/transfer';
+import type { Action } from '../sim/actions';
+import type { AwayReport } from '../sim/explore';
+import type { Age } from '../sim/lean';
+import type { State } from '../sim/state';
+import { AwayModal } from './AwayModal';
+import { Intro } from './Intro';
+import { PersonCard } from './PersonCard';
+import { Pops, type Pop } from './Pops';
+import { TileSheet } from './TileSheet';
+import { Toasts } from './Toasts';
+import { TopBar } from './TopBar';
+import { WorldPanel } from './WorldPanel';
+
+interface Props {
+  name: string;
+  state: Signal<State>;
+  selected: Signal<{ x: number; y: number } | null>;
+  who: Signal<number | null>;
+  notice: Signal<string | null>;
+  report: Signal<AwayReport | null>;
+  toasts: Signal<string[]>;
+  pops: Signal<Pop[]>;
+  intro: Signal<boolean>;
+  settings: Signal<Settings>;
+  exportSave: () => string;
+  replace: (next: ReturnType<typeof importText> | 'new') => void;
+  act: (action: Action) => void;
+}
+
+/** The world panel, open on one of its tabs, or closed. */
+const panel = signal<'world' | 'ledger' | 'research' | null>(null);
+
+/** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
+export function Game(props: Props) {
+  const { name, state, selected, notice, report, toasts, pops, intro, act } = props;
+  let modal = null;
+  if (intro.value) modal = <Intro name={name} close={() => (intro.value = false)} />;
+  else if (report.value)
+    modal = (
+      <AwayModal
+        report={report.value}
+        age={state.value.age as Age}
+        land={state.value}
+        close={() => (report.value = null)}
+      />
+    );
+  else if (panel.value)
+    modal = (
+      <WorldPanel
+        key={panel.value}
+        tab={panel.value}
+        act={act}
+        name={name}
+        state={state.value}
+        settings={props.settings}
+        exportSave={props.exportSave}
+        replace={props.replace}
+        close={() => (panel.value = null)}
+        show={(tile) => {
+          panel.value = null;
+          selected.value = tile;
+        }}
+      />
+    );
+  return (
+    <>
+      <TopBar
+        name={name}
+        state={state}
+        open={() => {
+          selected.value = null;
+          panel.value = 'world';
+        }}
+        ledger={() => {
+          selected.value = null;
+          panel.value = 'ledger';
+        }}
+      />
+      <Toasts toasts={toasts} />
+      <Pops pops={pops} />
+      <TileSheet
+        state={state}
+        tile={selected}
+        notice={notice}
+        act={act}
+        close={() => (selected.value = null)}
+        ledger={() => {
+          selected.value = null;
+          panel.value = 'ledger';
+        }}
+        research={() => {
+          selected.value = null;
+          panel.value = 'research';
+        }}
+      />
+      <PersonCard state={state} who={props.who} />
+      {modal}
+    </>
+  );
+}

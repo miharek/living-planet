@@ -1,0 +1,364 @@
+/** Every tunable game number lives here (CLAUDE.md rule 6). */
+
+/** Game hour a new world starts at (SPEC section 9). */
+export const START_HOUR = 8;
+
+/** Each phase lasts until its end hour; after the last one it is night again (SPEC section 9). */
+export const PHASE_ENDS = [
+  { until: 5, phase: 'night' },
+  { until: 7.5, phase: 'dawn' },
+  { until: 11, phase: 'morning' },
+  { until: 14, phase: 'midday' },
+  { until: 17, phase: 'afternoon' },
+  { until: 19, phase: 'golden hour' },
+  { until: 20.5, phase: 'dusk' },
+] as const;
+
+/** Noise octaves for elevation and moisture: weight, and size of one noise cell in tiles (SPEC section 8). */
+export const OCTAVES = [
+  { weight: 0.55, scale: 9 },
+  { weight: 0.3, scale: 4 },
+  { weight: 0.15, scale: 2 },
+] as const;
+
+/** Terrain thresholds, tuned so 100,000 tiles land near the SPEC section 8 target shares. */
+export const TERRAIN = {
+  waterBelow: 0.377,
+  sandBelow: 0.4,
+  rockAbove: 0.667,
+  forestMoistureAbove: 0.538,
+};
+
+/** What a new world reveals and guarantees in sight of its start tile (SPEC section 8). */
+export const START = {
+  revealRadius: 3,
+  nearRadius: 3,
+  minForest: 3,
+  minWater: 2,
+  minRock: 1,
+};
+
+/** Clearing a forest or rock tile to grass: what it costs and gives (SPEC section 11a). */
+export const CLEAR = {
+  forest: { cost: {}, gives: { wood: 10 } },
+  rock: { cost: { wood: 30 }, gives: { stone: 20 } },
+};
+
+/**
+ * While plans wait, time away runs in steps this long, with stock moved into plans after
+ * each. Short enough that a store never fills up within one (REWORK R2).
+ */
+export const PLAN_STEP_SECONDS = 30;
+
+/** Real seconds in one game day (SPEC section 9). */
+export const DAY_SECONDS = 8 * 60;
+
+/** Resources a new world starts with (SPEC section 10). */
+export const START_RESOURCES = { wood: 60, stone: 10, food: 30, supplies: 12, bricks: 0 };
+
+/** Each raise of a landmark costs this many times the one before, from its building cost. */
+export const RAISE_GROWTH = 2;
+
+/**
+ * Upgrading any other building in place (the owner, 17 December 2026): each level costs this
+ * many times the last, starting from the building's price, up to `most` levels.
+ */
+export const UPGRADE = { growth: 3, most: 3 };
+
+/** Storage cap of each resource before any storage is built (SPEC section 10). */
+export const BASE_CAP = 150;
+
+/**
+ * Each producer keeps this many minutes of its own output, at its table rate, so time away
+ * pays for longer as the island grows. Food is left out: its stores are built on purpose.
+ * A building's `keeps` adds more minutes, so storage is how a player sets their time away.
+ */
+export const PRODUCER_STORE_MINUTES = 120;
+
+/**
+ * The numbers of each building (SPEC section 11): cost, helpers housed, workers needed,
+ * production per minute, and storage added to each resource's cap. Names and placement rules live
+ * in `sim/buildings.ts`. Ids are written into saves and must never change meaning.
+ */
+export const BUILDING_NUMBERS = {
+  hut: { cost: { wood: 15 }, homes: 2 },
+  woodcutter: { cost: { wood: 10 }, workers: 1, produces: { wood: 8 } },
+  quarry: { cost: { wood: 20 }, workers: 1, produces: { stone: 5 } },
+  dock: { cost: { wood: 15 }, workers: 1, produces: { food: 6 } },
+  farm: { cost: { wood: 10, stone: 5 }, workers: 1, produces: { food: 5 } },
+  camp: { cost: { wood: 20, food: 20 }, workers: 1, produces: { supplies: 3 } },
+  storehouse: {
+    cost: { wood: 30, stone: 15 },
+    storage: { wood: 200, stone: 200, supplies: 200 },
+    keeps: 30,
+  },
+  'stilt-house': { cost: { wood: 30 }, homes: 3 },
+  sawmill: { cost: { wood: 40, stone: 30 }, workers: 1, produces: { wood: 20 } },
+  'stone-house': { cost: { stone: 50, wood: 20 }, homes: 4 },
+  mason: { cost: { wood: 80, stone: 60 }, workers: 1, produces: { stone: 12 } },
+  orchard: { cost: { wood: 60, stone: 30 }, workers: 1, produces: { food: 6, wood: 3 } },
+  lantern: { cost: { wood: 5, stone: 5 } },
+  smokehouse: {
+    cost: { wood: 30, stone: 15 },
+    workers: 1,
+    produces: { food: 4 },
+    storage: { food: 150 },
+  },
+  granary: { cost: { wood: 60, stone: 40 }, storage: { food: 400 } },
+  harbour: { cost: { wood: 80, stone: 40 }, workers: 2, produces: { food: 10, supplies: 2 } },
+  lighthouse: {
+    cost: { wood: 400, stone: 400, supplies: 150 },
+    workers: 1,
+    produces: { supplies: 6 },
+    raised: { supplies: 0.1 },
+  },
+  'long-hall': {
+    cost: { wood: 600, stone: 300, food: 400 },
+    homes: 8,
+    raised: { wood: 0.05, stone: 0.05, food: 0.05, supplies: 0.05 },
+  },
+  tower: {
+    cost: { stone: 700, wood: 300 },
+    storage: { wood: 500, stone: 500, supplies: 500 },
+    keeps: 120,
+    raised: { stone: 0.1 },
+  },
+  // Knowledge a minute, for study (docs/EVOLVE.md, E2). Upgrades to a college and a university.
+  school: { cost: { wood: 50, stone: 25 }, workers: 1, teaches: 3 },
+  // Fire and craft (docs/LOOP.md, cycle 1): clay from the shore, fired into bricks.
+  kiln: { cost: { wood: 40, stone: 20 }, workers: 1, produces: { bricks: 4 } },
+  'brick-house': { cost: { bricks: 40, wood: 20 }, homes: 5 },
+};
+
+/**
+ * What each study costs in knowledge, and what it gives (docs/EVOLVE.md, E2). A school
+ * teaches 3 a minute, so the first studies take 10 to 20 minutes and the last over an hour.
+ */
+export const RESEARCH = {
+  apprentices: { cost: 30, radius: 1, factor: 1.5 },
+  cropRotation: { cost: 45, radius: 1, factor: 1.25 },
+  cartography: { cost: 45, radius: 3 },
+  carpentry: { cost: 60 },
+  stonework: { cost: 60 },
+  seafaring: { cost: 120 },
+  husbandry: { cost: 120 },
+  forestry: { cost: 120, radius: 2, factor: 1.25 },
+  engineering: { cost: 240 },
+  pottery: { cost: 60 },
+};
+
+/** The numbers in each insight's condition and effect (SPEC section 15). */
+export const INSIGHT_NUMBERS = {
+  stilts: { docks: 2 },
+  sawBlades: { wood: 300 },
+  masonry: { stone: 120 },
+  irrigation: { farms: 3, radius: 2, factor: 1.5 },
+  lanterns: { nights: 1 },
+  mapMaking: { explorations: 6, radius: 3 },
+  preserving: { nights: 6 },
+  oldStories: { finds: 3, radius: 4 },
+  granaries: { food: 1500 },
+  shipwrights: { explorations: 12 },
+  greatWorks: { buildings: 25 },
+  fishRacks: { nights: 12, radius: 1, factor: 1.5 },
+  timberYards: { buildings: 28, radius: 2, factor: 1.25 },
+  starPaths: { radius: 5 },
+  stonecutters: { stone: 5000 },
+  grafting: { food: 5500 },
+  // Any buildings, not huts: a player who builds stone houses must reach schools too.
+  letters: { buildings: 8 },
+  clay: { docks: 3 },
+  kilns: { masons: 1 },
+};
+
+/**
+ * When the age changes (SPEC section 16): a lean needs `start` to end the first days, and must
+ * lead the current age's lean by `lead` to take its place. The buildings of the age's lean
+ * make `bonus` more.
+ */
+export const AGE = { start: 3, lead: 3, bonus: 0.3 };
+
+/**
+ * A building that needs a terrain nearby works faster with more of it around (SPEC section
+ * 12): `step` for each tile of it beyond the first, for at most `extra` tiles.
+ */
+export const SURROUNDINGS = { step: 0.25, extra: 3 };
+
+/** What each building adds to the three leans that name the age (SPEC section 16). */
+export const LEAN = {
+  water: { dock: 1, smokehouse: 1, harbour: 2, lighthouse: 3 },
+  growth: { farm: 1, woodcutter: 0.5, granary: 1, orchard: 2, 'long-hall': 3 },
+  stone: { quarry: 1, sawmill: 2, mason: 2, tower: 3 },
+};
+
+/** What one tap gathers on each terrain (SPEC section 13). */
+export const GATHER = {
+  forest: { wood: 2 },
+  rock: { stone: 1 },
+  water: { food: 2 },
+  grass: { food: 1 },
+};
+
+/** Exploring (SPEC section 14): supplies cost `base + step * floor(distance / every)`. */
+export const EXPLORE = { base: 4, step: 2, every: 4, radius: 2 };
+
+/** Time away is capped at 8 hours (SPEC section 13). */
+export const AWAY_CAP_SECONDS = 8 * 60 * 60;
+
+/** How often the world is saved while it runs, and the shortest absence that gets a report. */
+export const AUTOSAVE_SECONDS = 5;
+export const AWAY_REPORT_MIN_SECONDS = 60;
+
+/** Game days in each season; a year is four seasons (SPEC section 13a). */
+export const DAYS_PER_SEASON = 3;
+
+/** How much a building makes in a season, where it is not 1. */
+export const SEASON_FACTORS = {
+  spring: {},
+  summer: { farm: 1.25 },
+  autumn: { orchard: 1.5 },
+  winter: { farm: 0.25, orchard: 0.25, dock: 0.5, harbour: 0.5 },
+} as const satisfies Record<string, Partial<Record<keyof typeof BUILDING_NUMBERS, number>>>;
+
+/** Firewood each helper living in a home burns a minute in winter (Review 16). */
+export const FUEL_PER_MINUTE = 2;
+
+/** How much faster everyone works in a spring after a winter the food lasted through. */
+export const WELL_FED = 1.25;
+
+/** Food each working helper eats a minute; in winter everyone in a home eats (SPEC 13a). */
+export const EAT_PER_MINUTE = 0.75;
+
+/** How much more everyone eats in winter, when there is nothing to forage. */
+export const WINTER_EAT = 3;
+
+/**
+ * Each age's own way through winter (Review 15): season factors it replaces, and how much of
+ * the usual firewood it burns (Review 16: Chisels ate a third less, on top of the best bonus).
+ */
+export const AGE_WINTER = {
+  water: { factors: { dock: 1, harbour: 1 }, fuel: 1 },
+  growth: { factors: { farm: 0.5 }, fuel: 1 },
+  stone: { factors: {}, fuel: 0.5 },
+} as const satisfies Record<
+  string,
+  { factors: Partial<Record<keyof typeof BUILDING_NUMBERS, number>>; fuel: number }
+>;
+
+/** Each building of a kind already standing makes the next one cost this much more. */
+export const COST_GROWTH = 1.15;
+
+/** The slowest other work gets when the food runs out: half speed. Nothing else is lost. */
+export const HUNGER_FLOOR = 0.5;
+
+/**
+ * Finds on explored land (SPEC section 14a): the terrain each lies on and what searching it
+ * gives, before the bonus for distance.
+ */
+export const FINDS = {
+  ruins: { on: ['grass'], gives: { stone: 30, supplies: 4 } },
+  berries: { on: ['forest'], gives: { food: 40 } },
+  driftwood: { on: ['sand'], gives: { wood: 40 } },
+  cairn: { on: ['rock'], gives: { supplies: 8 } },
+  // The rare far find: some of everything, so it makes every resource faster for good.
+  stones: {
+    on: ['grass', 'sand', 'forest', 'rock'],
+    gives: { wood: 60, stone: 60, food: 60, supplies: 10 },
+  },
+  spring: { on: ['grass'], gives: { food: 60 } },
+  seam: { on: ['grass', 'sand'], gives: { stone: 60 } },
+  cove: { on: ['sand'], gives: { food: 40, wood: 20 } },
+} as const;
+
+/**
+ * Standing stones lie only this far out, on this share of the land tiles that hold no other
+ * find. Never in place of another find, so no searched find changes kind.
+ */
+export const RARE_FIND = { kind: 'stones', distance: 15, chance: 0.008 } as const;
+
+/**
+ * Far sites (Reviews 14 and 15): each lies `distance` or more out, on `on` beside `near`, on
+ * `chance` of the tiles left after common finds, standing stones and the sites before it, so
+ * no find already there changes kind. Once searched, its building makes `factor` times as much
+ * on that very tile. Add new sites at the end only.
+ */
+export const SITES = [
+  { kind: 'spring', distance: 25, chance: 0.006, on: ['grass'], building: 'farm', factor: 2 },
+  {
+    kind: 'seam',
+    distance: 40,
+    chance: 0.03,
+    on: ['grass', 'sand'],
+    near: 'rock',
+    building: 'mason',
+    factor: 2,
+  },
+  {
+    kind: 'cove',
+    distance: 60,
+    chance: 0.03,
+    on: ['sand'],
+    near: 'water',
+    building: 'dock',
+    factor: 2,
+  },
+] as const;
+
+/**
+ * The first find searched makes each resource it gives this much faster to make, for good.
+ * Each later one adds a little less, so the total levels off at FIND_BOOST_MAX.
+ */
+export const FIND_BOOST = 0.03;
+export const FIND_BOOST_MAX = 1;
+
+/** The share of land tiles that hold a find. */
+export const FIND_CHANCE = 0.05;
+
+/** No finds closer than this to the start, so the first ones reward exploring. */
+export const FIND_MIN_DISTANCE = 5;
+
+/** Each tile of distance from the start adds this share to what a find gives. */
+export const FIND_GROWTH = 0.1;
+
+/** Finds stop growing this far out (4.5 times what they hold), so going ever farther no
+ * longer pays for itself many times over (Review 15). */
+export const FIND_GROWTH_UNTIL = 40;
+
+/** When the food will run out within this many minutes, the player gets one nudge a season. */
+export const LOW_FOOD_MINUTES = 3;
+
+/**
+ * Scouts (REWORK R3): walking speed in cells a second, trips each scout holds in its queue,
+ * how far around a harbour scouts may cross water, how much farther a lookout rock lets them
+ * see, and how far past the places scouts look for a way on foot.
+ */
+export const SCOUT = { speed: 1, queue: 3, harbourReach: 6, lookout: 2, roam: 8 };
+
+/**
+ * Sights (REWORK R3): places worth seeing that give nothing. Each lies `distance` or more out,
+ * on `on`, with at least `atLeast` of the 8 cells around it `near` (or, with `across`, land on
+ * two opposite sides). They take only cells that hold no find, so no find changes kind.
+ * Add new sights at the end only.
+ */
+export const SIGHTS = {
+  tree: { on: ['forest'], distance: 10 },
+  // Rock and water almost never touch (sand lies between), so the fall comes off the rock
+  // into a pool of its own in the grove below.
+  falls: { on: ['grass', 'forest'], distance: 5, near: 'rock', atLeast: 3 },
+  meadow: { on: ['grass'], distance: 5, near: 'forest', atLeast: 5 },
+  herons: { on: ['sand'], distance: 5, near: 'water', atLeast: 2 },
+  bridge: { on: ['water'], distance: 5, across: true },
+  lookout: { on: ['rock'], distance: 5, near: 'rock', atLeast: 8 },
+  hotspring: { on: ['rock'], distance: 20 },
+  cave: { on: ['rock'], distance: 30 },
+} as const;
+
+/** The share of cells with no find that hold a sight, where one fits. */
+export const SIGHT_CHANCE = 0.07;
+
+/**
+ * Sights this far out show as a faint shape in the mist, `within` cells of its edge. Only the
+ * mist band itself: past it no land is drawn, and a sight there floated in the sky (the
+ * owner's screenshot, 17 December 2026).
+ */
+export const SIGHT_GLIMPSE = { from: 15, within: 0 };

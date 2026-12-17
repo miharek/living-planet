@@ -1,0 +1,271 @@
+import { CLEAR, GATHER, RAISE_GROWTH, UPGRADE } from '../balance';
+import {
+  article,
+  BUILDINGS,
+  canBuild,
+  costOf,
+  GROWN,
+  level,
+  nameOf,
+  type BuildingId,
+} from './buildings';
+import { deliver, planAt } from './plans';
+import { addCapped, caps } from './economy';
+import { callOff, cannotSend, scout, send, tripTo } from './scouts';
+import { findAt, findGifts, findHere } from './finds';
+import { settle } from './progress';
+import { clock } from './time';
+import { RESOURCES, type Placed, type Resource, type State } from './state';
+import { AROUND, key, revealed, terrain } from './world';
+import { studyable } from './research';
+
+/** A player move. Every change the player makes to the world is one of these. */
+export type Action =
+  | { type: 'build'; building: BuildingId; x: number; y: number }
+  | { type: 'remove'; x: number; y: number }
+  | { type: 'gather'; x: number; y: number }
+  | { type: 'explore'; x: number; y: number }
+  | { type: 'search'; x: number; y: number }
+  | { type: 'clear'; x: number; y: number }
+  | { type: 'rest'; x: number; y: number }
+  | { type: 'raise'; x: number; y: number }
+  | { type: 'first'; x: number; y: number }
+  | { type: 'cancel'; x: number; y: number }
+  /** Chooses what the schools' knowledge goes to (docs/EVOLVE.md, E2). */
+  | { type: 'study'; project: string };
+
+export type Result = { ok: true; state: State } | { ok: false; reason: string };
+
+const fail = (reason: string): Result => ({ ok: false, reason });
+const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
+/**
+ * Applies a player move, returning the new state or one clear reason it cannot be done.
+ * Whatever the move brings in goes on to waiting plans at once.
+ */
+export function apply(state: State, action: Action): Result {
+  const result = move(state, action);
+  return result.ok ? { ok: true, state: settle(deliver(scout(result.state))) } : result;
+}
+
+function move(state: State, action: Action): Result {
+  switch (action.type) {
+    case 'build':
+      return build(state, action.building, action.x, action.y);
+    case 'remove':
+      return remove(state, action.x, action.y);
+    case 'gather':
+      return gather(state, action.x, action.y);
+    case 'search':
+      return search(state, action.x, action.y);
+    case 'clear':
+      return clear(state, action.x, action.y);
+    case 'rest':
+      return rest(state, action.x, action.y);
+    case 'raise':
+      return raise(state, action.x, action.y);
+    case 'first':
+      return first(state, action.x, action.y);
+    case 'cancel':
+      return cancel(state, action.x, action.y);
+    case 'study': {
+      const why = studyable(state, action.project);
+      return why ? fail(why) : { ok: true, state: { ...state, studying: action.project } };
+    }
+    case 'explore': {
+      const reason = cannotSend(state, action.x, action.y);
+      return reason ? fail(reason) : { ok: true, state: send(state, action.x, action.y) };
+    }
+  }
+}
+
+/** Places a plan; with the stock in the stores it becomes the building at once (REWORK R2). */
+function build(state: State, type: BuildingId, x: number, y: number): Result {
+  const reason = canBuild(state, type, x, y);
+  if (reason) return fail(reason);
+  return { ok: true, state: { ...state, plans: [...state.plans, { type, x, y, delivered: {} }] } };
+}
+
+/** Moves a plan to the front, so stock goes to it before any other. */
+function first(state: State, x: number, y: number): Result {
+  const i = planAt(state, x, y);
+  if (i < 0) return fail('Nothing is planned here');
+  const plans = [state.plans[i]!, ...state.plans.filter((_, j) => j !== i)];
+  return { ok: true, state: { ...state, plans } };
+}
+
+/** Drops a plan and gives back everything delivered to it, even past the cap. */
+function cancel(state: State, x: number, y: number): Result {
+  const i = planAt(state, x, y);
+  // A trip that has not set out is called off the same way; one under way goes on.
+  const trip = state.trips[tripTo(state, x, y)];
+  if (i < 0 && trip) {
+    if (trip.left !== undefined) return fail('The scout is already on the way');
+    return { ok: true, state: callOff(state, x, y) };
+  }
+  if (i < 0) return fail('Nothing is planned here');
+  const resources = { ...state.resources };
+  for (const [res, n] of Object.entries(state.plans[i]!.delivered) as [Resource, number][])
+    resources[res] += n;
+  return { ok: true, state: { ...state, resources, plans: state.plans.filter((_, j) => j !== i) } };
+}
+
+/**
+ * Removes a building and refunds half of what the last of its kind cost, rounded down, even
+ * past the cap.
+ */
+function remove(state: State, x: number, y: number): Result {
+  const index = state.buildings.findIndex((b) => b.x === x && b.y === y);
+  if (index < 0) return fail('Nothing is built here');
+  const resources = { ...state.resources };
+  const type = state.buildings[index]!.type;
+  const cost = costOf(state, type, state.buildings.filter((b) => b.type === type).length - 1);
+  for (const [res, n] of Object.entries(cost)) resources[res as Resource] += Math.floor(n / 2);
+  const buildings = state.buildings.filter((_, i) => i !== index);
+  return { ok: true, state: { ...state, resources, buildings } };
+}
+
+/** Rests a building, freeing its helpers, or sends it back to work (SPEC section 12). */
+function rest(state: State, x: number, y: number): Result {
+  const index = state.buildings.findIndex((b) => b.x === x && b.y === y);
+  if (index < 0) return fail('Nothing is built here');
+  const { resting, ...b } = state.buildings[index]!;
+  if (!BUILDINGS[b.type].workers) return fail('Nobody works here');
+  const buildings = state.buildings.map((old, i) =>
+    i === index ? (resting ? b : { ...b, resting: true as const }) : old,
+  );
+  return { ok: true, state: { ...state, buildings } };
+}
+
+/**
+ * What raising a building one level costs: its price, doubled for each level of a landmark,
+ * three times over for each upgrade of anything else.
+ */
+export function raiseCost(b: Placed): Partial<Record<Resource, number>> {
+  const growth = BUILDINGS[b.type].unique ? RAISE_GROWTH : UPGRADE.growth;
+  return Object.fromEntries(
+    Object.entries(BUILDINGS[b.type].cost).map(([res, n]) => [res, n * growth ** level(b)]),
+  );
+}
+
+/** Null if the building on (x, y) can be raised now, otherwise the one reason it cannot. */
+export function cannotRaise(state: State, x: number, y: number): string | null {
+  const b = state.buildings.find((p) => p.x === x && p.y === y);
+  if (!b) return 'Nothing is built here';
+  if (!BUILDINGS[b.type].unique) {
+    if (!GROWN[b.type]) return `${article(nameOf(b))} stays as it is`;
+    if (level(b) >= UPGRADE.most) return `${article(nameOf(b))} is as grown as it gets`;
+  }
+  const price = raiseCost(b);
+  const cap = caps(state);
+  const short = RESOURCES.filter((res) => state.resources[res] < (price[res] ?? 0));
+  // A price the stores can never hold comes first: waiting won't fix it.
+  const big = short.find((res) => price[res]! > cap[res]);
+  if (big) return `Needs room for ${price[big]} ${big}`;
+  return short.length ? `Waiting for ${short[0]}` : null;
+}
+
+/** Raises a landmark one level, for its price (Review 14: a use for the late surplus). */
+function raise(state: State, x: number, y: number): Result {
+  const reason = cannotRaise(state, x, y);
+  if (reason) return fail(reason);
+  const index = state.buildings.findIndex((b) => b.x === x && b.y === y);
+  const b = state.buildings[index]!;
+  const resources = { ...state.resources };
+  for (const [res, n] of Object.entries(raiseCost(b)) as [Resource, number][]) resources[res] -= n;
+  const buildings = state.buildings.map((old, i) =>
+    i === index ? { ...b, level: level(b) + 1 } : old,
+  );
+  return { ok: true, state: { ...state, resources, buildings } };
+}
+
+/** Searches a find once, for what it holds (SPEC section 14a). */
+function search(state: State, x: number, y: number): Result {
+  const reason = cannotSearch(state, x, y);
+  if (reason) return fail(reason);
+  const after = addCapped(state, findGifts(findAt(state, x, y)!, x, y));
+  return { ok: true, state: { ...after, found: [...state.found, key(x, y)] } };
+}
+
+/** Null if (x, y) can be searched now, otherwise the one reason it cannot. */
+export function cannotSearch(state: State, x: number, y: number): string | null {
+  if (!revealed(state).has(key(x, y))) return 'Explore this land first';
+  const find = findAt(state, x, y);
+  if (!find) return 'Nothing to find here';
+  if (state.found.includes(key(x, y))) return 'Already searched';
+  // Never blocked by a full store: what does not fit is left behind, and the sheet says so first.
+  return null;
+}
+
+/** What a find on (x, y) gives that a full store would leave behind, so the sheet can warn. */
+export function leftBehind(state: State, x: number, y: number): Resource[] {
+  const find = findAt(state, x, y);
+  if (!find) return [];
+  return (Object.keys(findGifts(find, x, y)) as Resource[]).filter(
+    (res) => state.resources[res] >= caps(state)[res],
+  );
+}
+
+/** Turns a forest or rock tile into grass, for its cost, giving what it held (SPEC 11a). */
+function clear(state: State, x: number, y: number): Result {
+  const reason = cannotClear(state, x, y);
+  if (reason) return fail(reason);
+  const { cost, gives } = CLEAR[terrain(state, x, y) as keyof typeof CLEAR];
+  const paid = { ...state.resources };
+  for (const [res, n] of Object.entries(cost) as [Resource, number][]) paid[res] -= n;
+  const after = addCapped({ ...state, resources: paid }, gives);
+  return { ok: true, state: { ...after, cleared: [...state.cleared, key(x, y)] } };
+}
+
+/** Null if (x, y) can be cleared now, otherwise the one reason it cannot. */
+export function cannotClear(state: State, x: number, y: number): string | null {
+  const land = revealed(state);
+  if (!land.has(key(x, y))) return 'Explore this land first';
+  const kind = terrain(state, x, y);
+  if (kind !== 'forest' && kind !== 'rock') return 'Only forest and rock can be cleared';
+  if (findHere(state, x, y)) return 'Search here first';
+  // A building, or a plan, keeps the last tile of the kind it was placed beside.
+  const needy = [...state.buildings, ...state.plans].find((b) => {
+    if (BUILDINGS[b.type].needsNearby !== kind) return false;
+    if (Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) !== 1) return false;
+    return !AROUND.some(([dx, dy]) => {
+      const [nx, ny] = [b.x + dx, b.y + dy];
+      return (nx !== x || ny !== y) && land.has(key(nx, ny)) && terrain(state, nx, ny) === kind;
+    });
+  });
+  if (needy) return `The ${BUILDINGS[needy.type].name.toLowerCase()} next to it needs this ${kind}`;
+  const short = (Object.entries(CLEAR[kind].cost) as [Resource, number][]).find(
+    ([res, n]) => state.resources[res] < n,
+  );
+  return short ? `Waiting for ${short[0]}` : null;
+}
+
+function gather(state: State, x: number, y: number): Result {
+  const reason = cannotGather(state, x, y);
+  if (reason) return fail(reason);
+  const { day } = clock(state);
+  const today = state.gathered.day === day ? state.gathered.tiles : [];
+  const gives = GATHER[terrain(state, x, y) as keyof typeof GATHER];
+  return {
+    ok: true,
+    state: { ...addCapped(state, gives), gathered: { day, tiles: [...today, key(x, y)] } },
+  };
+}
+
+/** Null if (x, y) can be gathered now, otherwise the one reason it cannot. */
+export function cannotGather(state: State, x: number, y: number): string | null {
+  if (!revealed(state).has(key(x, y))) return 'Explore this land first';
+  if (state.buildings.some((b) => b.x === x && b.y === y)) return 'Something is built here';
+  if (planAt(state, x, y) >= 0) return 'Something is planned here';
+  const gives: Partial<Record<Resource, number>> | undefined =
+    GATHER[terrain(state, x, y) as keyof typeof GATHER];
+  if (!gives) return 'Nothing to gather here';
+  const full = (Object.keys(gives) as Resource[]).find(
+    (res) => state.resources[res] >= caps(state)[res],
+  );
+  if (full) return `${capital(full)} storage is full`;
+  // Each tile can be gathered once a day, so buildings, not tapping, carry the economy.
+  const { tiles, day } = state.gathered;
+  if (day === clock(state).day && tiles.includes(key(x, y))) return 'Already gathered today';
+  return null;
+}

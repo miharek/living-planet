@@ -1,0 +1,143 @@
+import { BUILDING_NUMBERS, START, START_RESOURCES } from '../balance';
+import type { BuildingId } from './buildings';
+import { findStart, type Land } from './world';
+
+/**
+ * Every resource, in the order the bar shows them. A material is added here alone: empty
+ * stocks, caps and saves are built from this list (docs/LOOP.md, the ladder).
+ */
+export const RESOURCES = ['wood', 'stone', 'food', 'supplies', 'bricks'] as const;
+export type Resource = (typeof RESOURCES)[number];
+export type Resources = Record<Resource, number>;
+/** The four every world has from the start; materials join them as the world climbs. */
+export const BASICS: readonly Resource[] = ['wood', 'stone', 'food', 'supplies'];
+
+/** A building on the map. Its type id is written into saves and never changes meaning. */
+export interface Placed {
+  type: BuildingId;
+  x: number;
+  y: number;
+  /** Set by the player: it takes no helpers and makes nothing. Absent means working. */
+  resting?: true;
+  /** A raised landmark's level, 2 or more. Absent means 1. */
+  level?: number;
+}
+
+/**
+ * A building waiting for its materials (REWORK R2). It holds its cell and counts as no
+ * building for any other rule until what it was given meets its cost.
+ */
+export interface Plan {
+  type: BuildingId;
+  x: number;
+  y: number;
+  /** What the stores have moved into it so far. */
+  delivered: Partial<Resources>;
+}
+
+/**
+ * A scout's trip into the mist (REWORK R3), in the order the player sent them. It waits in
+ * its scout's queue until the scout is home and the supplies are in, then sets out.
+ */
+export interface Trip {
+  /** The mist cell the player sent the scout to. */
+  x: number;
+  y: number;
+  /** Where the scout lives: an explorer camp, or the start cell while no camp stands. */
+  home: [number, number];
+  /** Once under way: when the scout set out, in game seconds. */
+  left?: number;
+  /** Once under way: the cells walked to the place, from home; back the same way. */
+  path?: [number, number][];
+  /** Once under way: how far around them the scout sees as they walk. */
+  sees?: number;
+  /** Once under way: how many cells of the path the scout has reached. */
+  walked?: number;
+}
+
+/** A place a scout came upon, for the journal (REWORK R3). */
+export interface Entry {
+  x: number;
+  y: number;
+  /** The day it was found. */
+  day: number;
+  /** Who found it. */
+  by: string;
+}
+
+/** The whole game state: one plain, serializable object. */
+export interface State extends Land {
+  /** Real seconds the world has run since it began. */
+  time: number;
+  resources: Resources;
+  /** Lifetime totals produced, by buildings and by gathering. */
+  produced: Resources;
+  /** Buildings in the order they were built; helpers are handed out in this order. */
+  buildings: Placed[];
+  /** Plans in the order stock goes to them. */
+  plans: Plan[];
+  /** Insight ids in the order they were discovered. */
+  insights: string[];
+  /** Scouts' trips, waiting and under way, in the order they were sent. */
+  trips: Trip[];
+  /** How many trips have reached their place: what insights count as explorations. */
+  explored: number;
+  /** Places scouts came upon, in the order they were found. */
+  journal: Entry[];
+  /** The age the world is in; ties between leans keep it (SPEC section 16). */
+  age: string;
+  /** Tiles whose find has been searched, as "x,y" (SPEC section 14a). */
+  found: string[];
+  /** Forest and rock tiles cleared to grass, as "x,y" (SPEC section 11a). */
+  cleared: string[];
+  /** Tiles gathered on `day`; each grows back the next day (SPEC section 13). */
+  gathered: { day: number; tiles: string[] };
+  /** The year (0 is the first) of the latest winter the food ran out in; absent if never. */
+  hungryWinter?: number;
+  /** Knowledge taught and not yet put into a study (docs/EVOLVE.md, E2). */
+  knowledge: number;
+  /** The study knowledge goes to, or null. */
+  studying: string | null;
+  /** Knowledge put into each study so far; kept when another is chosen. */
+  progress: Record<string, number>;
+}
+
+export const noResources = (): Resources =>
+  Object.fromEntries(RESOURCES.map((res) => [res, 0])) as Resources;
+
+/** Whether the player knows a resource: a basic, or a material they have or something makes. */
+export function known(state: State, res: Resource): boolean {
+  return (
+    BASICS.includes(res) ||
+    state.resources[res] > 0 ||
+    state.produced[res] > 0 ||
+    state.buildings.some(
+      (b) => res in ((BUILDING_NUMBERS[b.type] as { produces?: object }).produces ?? {}),
+    )
+  );
+}
+
+/** A new world: start tile found, start area revealed, starting resources. */
+export function newWorld(seed: number): State {
+  return {
+    seed,
+    origin: findStart(seed),
+    reveals: [[0, 0, START.revealRadius]],
+    time: 0,
+    resources: { ...START_RESOURCES },
+    produced: noResources(),
+    buildings: [],
+    plans: [],
+    insights: [],
+    trips: [],
+    explored: 0,
+    journal: [],
+    age: 'first',
+    found: [],
+    cleared: [],
+    gathered: { day: 0, tiles: [] },
+    knowledge: 0,
+    studying: null,
+    progress: {},
+  };
+}

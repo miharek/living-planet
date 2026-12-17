@@ -1,0 +1,10 @@
+dist
+screenshots
+test-results
+playwright-report
+package-lock.json
+SPEC.md
+CLAUDE.md
+PROMPTS.md
+docs/REWORK.md
+docs/PLANET.md

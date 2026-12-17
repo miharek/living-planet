@@ -1,0 +1,172 @@
+# Living Planet
+
+You are a person on a planet like Earth. Walk it, find the parts of recipes out there, and
+build your way to a bike, a car, a boat, a plane and a rocket, and on to other planets, each
+unlike any other. Your town keeps working while you are away, and its people want things of
+their own. For the browser on phone and desktop.
+
+`docs/PLANET.md` is the brief and the log, `SPEC.md` describes the game as built, `CLAUDE.md`
+says how to work on it, and `docs/DECISIONS.md` what was decided along the way.
+
+Play it at https://miharek.github.io/living-planet/
+
+## What works so far
+
+Step P0: the starting copy, a town builder on a floating island, renamed so it keeps its own
+saves and cache. The planet, the character, recipes and vehicles come next, in steps P1 to P3
+of `docs/PLANET.md`. What the copy does today:
+
+- A world generated from a seed: grass, sand, water, forest and rock, with a start area
+  that always has room for a woodcutter, a quarry and a fishing dock. The first visit makes a new
+  random world, and it is saved on this device.
+- Tap a tile to open its sheet: gather from it, or build one of seven buildings (hut,
+  woodcutter, quarry, fishing dock, farm, explorer camp, storehouse), and four more once
+  discovered (stilt house, sawmill, stone house, lantern). A building that cannot go on a
+  tile says why, calmly. Each card shows its cost as small icons, what the building is for,
+  and what it would make on that tile.
+- Nothing is refused for cost: a building you cannot pay for yet becomes a plan, a faint
+  scaffold that rises as materials come in, in the order you placed them, even while you are
+  away. Tap it to see when it will be ready, move it to the front, or cancel it for
+  everything back.
+- Tap a building for one plain sentence of what it does and who works there; the numbers
+  are under Details. Remove it for half its price back.
+- Where you build matters: a building that needs forest, rock or water nearby makes up to
+  75% more with more of it around.
+- Each building of a kind costs 15% more than the one before, so there is always something
+  to save for and bigger stores matter.
+- Helpers live in huts and work in buildings in the order they were built. A building
+  without one is idle. Rest a building to free its helpers for the next in line, and send
+  it back to work when you want it again.
+- Stock is drawn in the world: log stacks, stone blocks, baskets and crates beside the
+  stores and producers, growing from empty to full. The ledger in the world panel has the
+  amounts, caps, rates, helpers and plans. With nothing selected, the only number on screen
+  is the day. Production runs on a real clock: one day lasts 8 minutes.
+- Tap the mist at the edge to send a scout. They walk out from the nearest explorer camp
+  and back, and the mist rolls back around them. Each scout takes up to three trips in turn,
+  and trips wait for supplies like plans. Water stops them until a harbour stands.
+- Every find and sight has a name and a story. Scouts come upon ruins, thickets and
+  standing stones, and places that are only worth seeing: great trees, waterfalls, deer
+  meadows, herons, old bridges, lookouts, hot springs and caves. The journal in the world
+  panel lists them all, with who found each and a way there.
+- Bricks: a kiln by the water fires them, and brick houses are home for five. Learned with
+  3 fishing docks, a mason's yard, or the study of pottery. New materials join the resource
+  bar once you have them.
+- Schools (learned once 8 buildings stand) teach knowledge. In the world panel's Research tab
+  you choose what your people study: nine studies so far, each opening buildings sooner or
+  rewarding where things stand, like farms beside farms. A school grows into a college and a
+  university.
+- Every building but a lantern can be upgraded twice in place: a hut grows into a cottage and
+  then a house, a woodcutter into a logging camp and a lumber yard. Each level does its work
+  once more and needs a helper more. Under the build row, "Still to learn" lists the
+  buildings your people don't know yet and how they learn them.
+- The world lives on its own. Helpers walk to work at dawn, carry what they make to the
+  stores and walk home at dusk, wearing paths into the ground; tap one to see who they are.
+  Deer graze, birds circle, fish jump, a fox comes out at dusk, trees sway, chimneys smoke,
+  crops grow through the year, and it rains in spring and snows in winter.
+- Your people learn as you play: two docks teach them to build on water, enough wood and
+  stone bring the sawmill and the stone house, three farms dig channels for irrigation, the
+  first night brings lanterns, and six explorations bring maps. A toast says when.
+- The title card names the age your world is in, after what you build most: reeds, orchards
+  or chisels. The age's producers make 30% more and each age meets winter its own way, so leaning one way pays. Tap it for the world panel: what your world leans to, what your people have
+  learned, and a hint.
+- A short intro greets you on your first visit.
+- At night homes, camps and lanterns glow. Water spills over the edge of the island. A
+  building without a helper carries a grey marker.
+- The world panel also has settings (shadows, less motion) and lets you copy your save to
+  another device, load one, or start a new world.
+- After one visit the game works offline, and it can be installed to the home screen.
+- Seasons turn every three game days. Working helpers eat; in winter everyone eats from the
+  store, more than usual, while farms and docks make less, so autumn is for storing food. A
+  toast warns a few minutes before it runs out. If it does, work slows down until there is
+  food again, and nothing is ever lost.
+- Explored land holds finds, marked in gold: old ruins, berry thickets, driftwood and stone
+  cairns, and far out a rare ring of standing stones. Search each once: the farther out, the
+  more it gives, and each find makes what it gives a little faster for good, up to twice as
+  fast. A find can always be searched; the sheet says first what a full store would leave
+  behind.
+- Four more things to learn later on: preserving in the first autumn (the smokehouse),
+  old stories after three finds (explorers see farther), granaries once food piles up, and
+  shipwrights after twelve explorations (the harbour).
+- Great works once 25 buildings stand: a lighthouse, a long hall and a stone tower, one of
+  each per world, each told in a toast when it is built.
+- Two late lessons reward building side by side: after the first winter, smokehouses
+  beside a fishing dock make 50% more; at 28 buildings, sawmills near a woodcutter make
+  25% more.
+- Each resource has its own store. Food keeps apart, in granaries and smokehouses, so a
+  winter stockpile is built on purpose. If the food lasts all winter, everyone works 25%
+  faster the next spring. Every producer keeps 2 hours of its own output, and
+  each storehouse adds 30 minutes more, so storage sets how long you can be away.
+- In the third hour, stonecutters and grafting unlock the mason's yard and the orchard.
+- Landmarks can be raised level by level, each costing twice the last and doing its work once
+  more, so a big island's surplus has somewhere to go.
+- Past 40 tiles, seams of good stone make a mason's yard twice as good; past 60, sheltered
+  coves do the same for a fishing dock.
+- Farther out, past 25 tiles, clear springs lie on the grass: once searched, a farm on one
+  makes twice as much, a reason to build an outpost far from home.
+- Far out, past 15 tiles, lie rings of standing stones. Searching one teaches star paths:
+  exploring then shows land 5 tiles around.
+- Helpers stand at their workplaces by day and go home at dusk.
+- Clear forest or rock to grass to make room for a town. The sheet says first what the
+  buildings beside it would lose.
+- The world saves itself on this device every few seconds and when you leave. Time keeps
+  passing while you are away, up to 8 hours, and a report says what was made.
+- The island floats in a soft sky as smooth land, with no tile edges: a sea bed under the
+  water, low beaches, rolling grass and forest, rock rising in crags to snowy peaks, and a
+  curving coast with a grass lip, soil and stone on its sides. Water ripples and spills off
+  the edge in waterfalls. A bank of mist around it hides the land you can explore later.
+- Drag to pan, pinch or use the mouse wheel to zoom, twist two fingers or press Q and E to
+  turn the view, and tap the ground to select the cell there.
+- Day and night lighting: a sun that crosses the sky with shadows, warm dawn and dusk, a dim
+  blue night, and a sky gradient that follows the time of day.
+- A title card shows the world's name, the day and the time of day.
+- Time belongs to the game: it can't be set or stopped. Only the test build that
+  `npm run e2e` and `npm run shots` make has `?hour=20` (start at 20:00) and `?still` (stop
+  time), for steady screenshots.
+- The scene is drawn on demand, except moving water: at most 30 frames a second while the
+  page shows, and not at all with reduced motion.
+
+## Run
+
+Needs Node 24 or later.
+
+```sh
+npm install
+npm run dev
+```
+
+Open the URL Vite prints. To try it on a phone on the same network, run `npm run dev -- --host`
+and open the network URL.
+
+## Commands
+
+| Command             | Does                               |
+| ------------------- | ---------------------------------- |
+| `npm run dev`       | Start the dev server               |
+| `npm run typecheck` | TypeScript, no emit                |
+| `npm run lint`      | ESLint and Prettier check          |
+| `npm test`          | Vitest, simulation tests           |
+| `npm run e2e`       | Playwright smoke test              |
+| `npm run shots`     | Save screenshots to `screenshots/` |
+| `npm run build`     | Production build into `dist/`      |
+| `npm run format`    | Rewrite files with Prettier        |
+
+## Test
+
+```sh
+npm test                          # simulation tests
+npx playwright install chromium webkit firefox   # once, before the first e2e run
+npm run e2e        # builds, serves and runs the smoke test in Chrome, Safari's engine and Firefox
+npm run shots                     # phone and desktop, midday and night, into screenshots/
+```
+
+Look at the screenshots after every visual change.
+
+## Deploy
+
+Every push to `main` runs two workflows:
+
+- `ci.yml`: typecheck, lint, test and build.
+- `deploy.yml`: builds and publishes `dist/` to GitHub Pages.
+
+One-time setup on GitHub: repository Settings, Pages, Source set to GitHub Actions. The site
+then appears at `https://<user>.github.io/<repository>/`.
