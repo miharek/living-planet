@@ -6,7 +6,8 @@ import { findAt } from '../../src/sim/finds';
 import {
   craftSpot,
   knows,
-  LOOT,
+  hint,
+  LEVELLED,
   lootAt,
   missing,
   PARTS,
@@ -30,10 +31,13 @@ function withBench(state = rich(1, 100)): State {
 }
 
 describe('recipes', () => {
-  it('start with the axe, pickaxe, workbench, campfire and machines known, and no found recipe', () => {
+  it('start with the tools, workbench, campfire, machines, workshop, bike and improvements known', () => {
     const fresh = newWorld(1);
     expect(ids.filter((id) => knows(fresh, id)).sort()).toEqual(
-      ['campfire', 'pickaxe', 'stone-axe', 'workbench', 'furnace', 'drill', 'belt'].sort(),
+      [
+        ...['campfire', 'pickaxe', 'stone-axe', 'workbench', 'furnace', 'drill', 'belt'],
+        ...['workshop', 'bike', 'cottage', 'logging-camp'],
+      ].sort(),
     );
     expect(fresh.pack).toEqual([]);
     expect(fresh.recipes).toEqual([]);
@@ -41,7 +45,7 @@ describe('recipes', () => {
 
   it('give every recipe and part a name and a sentence', () => {
     for (const id of ids) expect(RECIPES[id].name && RECIPES[id].does, id).toBeTruthy();
-    for (const p of Object.values(PARTS)) expect(p.name && p.said && p.where).toBeTruthy();
+    for (const p of Object.values(PARTS)) expect(p.name && p.said && p.at.length).toBeTruthy();
   });
 
   it('make an axe from the stores, and a chop with it gives twice the wood', () => {
@@ -111,7 +115,7 @@ describe('recipes', () => {
     });
     const learned = { ...benched, recipes: ['fishing-rod'] };
     expect(missing(learned, 'fishing-rod')).toEqual([
-      `${PARTS['bone-hook'].name}, ${PARTS['bone-hook'].where}`,
+      `${PARTS['bone-hook'].name}, ${hint(learned, { part: 'bone-hook' })}`,
     ]);
     const held = { ...learned, pack: ['bone-hook', 'bone-hook'] };
     const made = must(held, { type: 'craft', recipe: 'fishing-rod' });
@@ -141,12 +145,7 @@ describe('recipes', () => {
     }
   });
 
-  it('leave no dead end: every part and found recipe lies at some find within 40 cells', () => {
-    const wanted = new Set(
-      Object.values(LOOT)
-        .flat()
-        .map((l) => JSON.stringify(l)),
-    );
+  it('leave no dead end: every level 1 part and found recipe lies at some find within 40 cells', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const state = newWorld(seed);
       const got = new Set(
@@ -155,11 +154,8 @@ describe('recipes', () => {
           .map(([x, y]) => JSON.stringify(lootAt(state, x, y)))
           .filter((l) => l !== 'null'),
       );
-      for (const id of ids.filter((r) => !RECIPES[r].known))
-        expect(got.has(JSON.stringify({ recipe: id })), `seed ${seed}, ${id}`).toBe(true);
-      for (const part of Object.keys(PARTS))
-        expect(got.has(JSON.stringify({ part })), `seed ${seed}, ${part}`).toBe(true);
-      expect(wanted.size).toBeGreaterThan(0);
+      for (const { loot } of LEVELLED.filter((l) => l.level === 1))
+        expect(got.has(JSON.stringify(loot)), `seed ${seed}, ${JSON.stringify(loot)}`).toBe(true);
     }
   });
 });

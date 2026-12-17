@@ -1,7 +1,8 @@
 import type { Signal } from '@preact/signals';
 import { people, pose } from '../render/life';
-import { BUILDINGS, nameOf } from '../sim/buildings';
-import type { State } from '../sim/state';
+import { article, BUILDINGS, nameOf } from '../sim/buildings';
+import type { Placed, State } from '../sim/state';
+import { workAt } from '../sim/works';
 
 /** A person tapped on the map: who they are, where they live and work, and what they're doing. */
 export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<number | null> }) {
@@ -24,6 +25,11 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
     back: `Walking back from the ${store}.`,
     'to home': 'Walking home.',
   }[q.doing];
+  // Their own improvement of their home or work, if one is under way (docs/PLANET.md section 10).
+  const mine = [home, p.job === undefined ? undefined : s.buildings[p.job]];
+  const work = mine
+    .map((b) => b && ([b, s.works[workAt(s, b.x, b.y)]?.to] as const))
+    .find((w): w is readonly [Placed, number] => !!w && w[1] !== undefined);
   return (
     <section class="card tile-sheet" aria-label={p.name} data-person={who.value}>
       <header>
@@ -33,6 +39,12 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
         </button>
       </header>
       <p class="status">{doing}</p>
+      {work && (
+        <p class="status">
+          Rebuilding the {nameOf(work[0]).toLowerCase()} as{' '}
+          {article(nameOf({ ...work[0], level: work[1] })).toLowerCase()}, in their own time.
+        </p>
+      )}
       <p class="why">
         Lives in the {home ? nameOf(home).toLowerCase() : name(p.homeType)}.{' '}
         {job ? `Works at the ${job}.` : 'Has no work yet.'}

@@ -25,6 +25,23 @@ export interface Placed {
   level?: number;
   /** It has grown into the next cell along its length (step 5, rooms). Absent means one cell. */
   wide?: true;
+  /** Its helper was told to leave it as it is: they never improve it (P2). Absent means they may. */
+  asIs?: true;
+}
+
+/**
+ * A helper's own improvement of the building they live or work in (docs/PLANET.md section 10):
+ * it brings the building on (x, y) up to level `to`. It fills only from what no plan of the
+ * player's waits for.
+ */
+export interface Work {
+  x: number;
+  y: number;
+  to: number;
+  /** When the helper started, in game seconds. */
+  since: number;
+  /** What the stores have moved into it so far. */
+  delivered: Partial<Resources>;
 }
 
 /**
@@ -123,6 +140,10 @@ export interface State extends Land {
   pack: string[];
   /** Recipes found, in the order found; those known from the start are not listed. */
   recipes: string[];
+  /** Helpers' improvements of their own buildings, in the order they started (P2). */
+  works: Work[];
+  /** Improvement recipes made, each with the game time it was made (P2). */
+  made: Record<string, number>;
   /** The explorer's warmth and fullness, each 0 (run out) to 1 (whole) (step 3, the night). */
   body: { warmth: number; fullness: number };
 }
@@ -171,5 +192,7 @@ export function newWorld(seed: number): State {
     pack: [],
     recipes: [],
     body: { warmth: 1, fullness: 1 },
+    works: [],
+    made: {},
   };
 }

@@ -169,7 +169,32 @@ export const RECIPE_NUMBERS = {
   furnace: { stone: 20, wood: 10 },
   drill: { wood: 20, stone: 10, metal: 6 },
   belt: { wood: 3, metal: 1 },
+  // P2, recipes and parts. The bike's place is a workshop. An improvement takes only its parts:
+  // each helper's work pays for their own building, as raising it would.
+  workshop: { wood: 30, stone: 12 },
+  bike: { wood: 12 },
+  cottage: {},
+  house: {},
+  'logging-camp': {},
 };
+
+/**
+ * Where the parts and found recipes of each level lie, in cells from home (docs/PLANET.md
+ * section 6): level 1 a short walk, level 2 across the home continent.
+ */
+export const LEVELS = {
+  1: { from: 5, to: 28 },
+  2: { from: 40, to: 120 },
+} as const;
+
+/**
+ * How many days after an improvement is made each kind of helper starts on their own building
+ * (docs/PLANET.md section 10). Which kind a building's helper is comes from the seed.
+ */
+export const PACES = { eager: 0, steady: 1, slow: 3 } as const;
+
+/** A hint says a thing lies close by when it is nearer than this, in cells. */
+export const HINT_NEAR = 4;
 
 /** How many times more a gather gives with each tool carried, by terrain; factors multiply. */
 export const TOOLS = {
@@ -178,9 +203,11 @@ export const TOOLS = {
   'fishing-rod': { water: 2 },
   sickle: { grass: 2 },
   handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5, ore: 1.5 },
+  // Carried until P3 lets it be ridden.
+  bike: {},
 };
 
-/** A workbench is close by when it stands this near the explorer, in cells. */
+/** A workbench or workshop is close by when it stands this near the explorer, in cells. */
 export const BENCH_NEAR = 2.5;
 
 /**
@@ -252,6 +279,7 @@ export const BUILDING_NUMBERS = {
     machine: { uses: { wood: 1 }, makes: { ore: 4 } },
   },
   belt: { cost: RECIPE_NUMBERS.belt },
+  workshop: { cost: RECIPE_NUMBERS.workshop },
 };
 
 /**

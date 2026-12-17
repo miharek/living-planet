@@ -23,12 +23,12 @@ import { glowAt } from './render/lighting';
 import { newWorld, type State } from './sim/state';
 import { clock, season } from './sim/time';
 import { disc, frontier, key, revealed, revealedTiles, terrain, worldName } from './sim/world';
-import { BUILDINGS, caps, idle } from './sim/buildings';
+import { article, BUILDINGS, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { lootAt, lootLine, RECIPES } from './sim/recipes';
-import { foundLine } from './sim/names';
+import { foundLine, personAt } from './sim/names';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
 import { RESOURCES, type Placed, type Resource } from './sim/state';
@@ -130,7 +130,9 @@ function act(action: Action) {
     const at = view.screenOf(cx, cy);
     const text =
       action.type === 'craft'
-        ? `${RECIPES[action.recipe].name} made`
+        ? 'grow' in RECIPES[action.recipe].makes
+          ? 'Your helpers know it now'
+          : `${RECIPES[action.recipe].name} made`
         : RESOURCES.filter((r) => result.state.produced[r] > before.produced[r])
             .map((r) => `+${Math.round(result.state.produced[r] - before.produced[r])} ${r}`)
             .join(' ');
@@ -246,6 +248,25 @@ effect(() => {
   noted = now.length;
   if (fresh.length)
     toasts.value = [...toasts.peek(), ...fresh.slice(-3).map((e) => foundLine(state.peek(), e))];
+});
+
+// A toast as each helper starts on their own building (docs/PLANET.md section 10).
+const works = computed(() => state.value.works);
+let begun = new Set(works.peek().map((w) => `${w.x},${w.y},${w.to}`));
+effect(() => {
+  const now = works.value;
+  const s = state.peek();
+  const fresh = now.filter((w) => !begun.has(`${w.x},${w.y},${w.to}`));
+  begun = new Set(now.map((w) => `${w.x},${w.y},${w.to}`));
+  const lines = fresh.flatMap((w) => {
+    const b = s.buildings.find((o) => o.x === w.x && o.y === w.y);
+    if (!b) return [];
+    const into = article(nameOf({ ...b, level: w.to })).toLowerCase();
+    return [
+      `${personAt(s.seed, b.x, b.y)} is rebuilding the ${nameOf(b).toLowerCase()} as ${into}.`,
+    ];
+  });
+  if (lines.length) toasts.value = [...toasts.peek(), ...lines.slice(-3)];
 });
 
 // Scouts under way walk on the map; the scene carries them on between ticks.

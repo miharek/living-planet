@@ -1,4 +1,4 @@
-import { costOf, widen, type BuildingId } from './buildings';
+import { costOf, level, raiseCost, widen, type BuildingId } from './buildings';
 import { effectiveRates } from './economy';
 import { heldSupplies } from './scouts';
 import { RESOURCES, type Resource, type Resources, type State } from './state';
@@ -60,10 +60,62 @@ export function deliver(state: State): State {
     });
     s = { ...s, resources, plans };
     const done = s.plans.findIndex((_, i) => Object.keys(needOf(s, i)).length === 0);
-    if (done < 0) return s;
+    if (done < 0) break;
     s = finish(s, done);
   }
-  return s;
+  return fillWorks(s);
+}
+
+/**
+ * Moves stock into the helpers' works, in the order they started, from only what no plan of
+ * the player's still waits for, so a work never takes what the player is saving for
+ * (docs/PLANET.md section 10). Food and wood go a little at a time on the same terms as for
+ * plans. A work with all it needs raises its building one level, as raising does.
+ */
+function fillWorks(state: State): State {
+  if (!state.works.length) return state;
+  const spare = { ...state.resources };
+  spare.supplies -= heldSupplies(state);
+  state.plans.forEach((_, i) => {
+    for (const [res, n] of Object.entries(needOf(state, i)) as [Resource, number][])
+      spare[res] -= n;
+  });
+  let net: Resources | undefined;
+  const trickles = (res: Resource) =>
+    (res !== 'food' && res !== 'wood') || (net ??= effectiveRates(state))[res] >= 0;
+  const resources = { ...state.resources };
+  let buildings = state.buildings;
+  const raised: number[] = [];
+  const works = [];
+  for (const w of state.works) {
+    const i = buildings.findIndex((b) => b.x === w.x && b.y === w.y);
+    const b = buildings[i];
+    // Gone, or raised past it: improve() drops it and gives back what it held.
+    if (!b || level(b) >= w.to) {
+      works.push(w);
+      continue;
+    }
+    const cost = raiseCost(b);
+    const delivered = { ...w.delivered };
+    for (const [res, n] of Object.entries(cost) as [Resource, number][]) {
+      const want = n - (delivered[res] ?? 0);
+      const give = Math.min(spare[res], want);
+      if (want <= MET || give <= 0 || (give < want && !trickles(res))) continue;
+      spare[res] -= give;
+      resources[res] -= give;
+      delivered[res] = (delivered[res] ?? 0) + give;
+    }
+    const done = (Object.entries(cost) as [Resource, number][]).every(
+      ([res, n]) => n - (delivered[res] ?? 0) <= MET,
+    );
+    if (!done) {
+      works.push({ ...w, delivered });
+      continue;
+    }
+    buildings = buildings.map((o, j) => (j === i ? { ...o, level: level(o) + 1 } : o));
+    raised.push(i);
+  }
+  return raised.reduce((s, i) => widen(s, i), { ...state, resources, buildings, works });
 }
 
 /** Plan `i` becomes a building, at the end of the build order; anything over its cost goes back. */

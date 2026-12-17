@@ -26,6 +26,7 @@ import { anyMachine, runMachines } from './machines';
 import { settle } from './progress';
 import { learn, teaching } from './research';
 import { scout } from './scouts';
+import { improve } from './works';
 import { revealed } from './world';
 import { noResources, RESOURCES, type Resources, type State } from './state';
 import { season, untilNextDawn, untilNextSeason, year } from './time';
@@ -187,10 +188,10 @@ export function advance(state: State, seconds: number): State {
       left,
       untilNextSeason(s),
       untilNextDawn(s),
-      s.plans.length || s.trips.length ? PLAN_STEP_SECONDS : Infinity,
+      s.plans.length || s.trips.length || s.works.length ? PLAN_STEP_SECONDS : Infinity,
       anyMachine(s) ? MACHINES.step : Infinity,
     );
-    s = settle(learn(deliver(scout(runMachines(run(s, step), step)))));
+    s = settle(learn(deliver(improve(scout(runMachines(run(s, step), step))))));
     left -= step;
   }
   return settle(s);

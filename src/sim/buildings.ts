@@ -3,7 +3,9 @@ import {
   BUILDING_NUMBERS,
   COST_GROWTH,
   PRODUCER_STORE_MINUTES,
+  RAISE_GROWTH,
   SURROUNDINGS,
+  UPGRADE,
 } from '../balance';
 import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { findHere } from './finds';
@@ -172,6 +174,12 @@ const RULES: Record<BuildingId, Rules> = {
     name: 'Belt',
     does: 'Planks on rollers that carry what machines make on to the stores, cell by cell.',
     placedOn: ['grass', 'sand', 'rock'],
+    crafted: true,
+  },
+  workshop: {
+    name: 'Workshop',
+    does: 'A roofed shed with a forge and a long bench, where things with wheels are put together.',
+    placedOn: ['grass', 'sand'],
     crafted: true,
   },
 };
@@ -354,6 +362,17 @@ export const GROWN: Partial<Record<BuildingId, [string, string]>> = {
   kiln: ['Double kiln', 'Brickworks'],
   'brick-house': ['Brick terrace', 'Townhouse'],
 };
+
+/**
+ * What raising a building one level costs: its price, doubled for each level of a landmark,
+ * three times over for each upgrade of anything else.
+ */
+export function raiseCost(b: Placed): Partial<Record<Resource, number>> {
+  const growth = BUILDINGS[b.type].unique ? RAISE_GROWTH : UPGRADE.growth;
+  return Object.fromEntries(
+    Object.entries(BUILDINGS[b.type].cost).map(([res, n]) => [res, n * growth ** level(b)]),
+  );
+}
 
 /** A building's name as it stands: "Cottage" for a hut upgraded once. */
 export const nameOf = (b: Placed) =>

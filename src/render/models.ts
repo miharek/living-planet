@@ -552,6 +552,25 @@ export const buildingModels = {
         box(0.03, 0.07, 0.03, 0.17, 0, z, P.trunk),
       ]),
     ),
+  // An open-fronted shed on posts over a forge and a long bench, a wheel leaning on it (P2).
+  workshop: () =>
+    merge(
+      ...[
+        [-0.3, -0.24],
+        [0.3, -0.24],
+        [-0.3, 0.24],
+        [0.3, 0.24],
+      ].map(([x, z]) => box(0.05, 0.5, 0.05, x!, 0, z!, P.trunk)),
+      box(0.66, 0.5, 0.04, 0, 0, -0.26, P.walls, P.wallShade),
+      pyramid(0.76, 0.3, 0, 0.5, 0, P.roofs[1]),
+      box(0.4, 0.04, 0.16, -0.08, 0.2, -0.12, P.plank, P.trunk),
+      box(0.14, 0.2, 0.14, 0.2, 0, -0.1, P.stone[0], P.stone[1]),
+      box(0.08, 0.04, 0.08, 0.2, 0.2, -0.1, '#F08A3A'),
+      paint(
+        new CylinderGeometry(0.12, 0.12, 0.03, 10).rotateX(Math.PI / 2).translate(0.36, 0.12, 0.2),
+        SLATE,
+      ),
+    ),
 } satisfies Record<string, () => BufferGeometry>;
 
 /** The drill's bit and its turning wheel, turned about y by the drawing clock (scene.ts). */

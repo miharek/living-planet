@@ -1,12 +1,12 @@
 import { PLANET, TOOLS } from '../balance';
-import { PARTS, RECIPES } from '../sim/recipes';
+import { PARTS, RECIPES, stash } from '../sim/recipes';
 import { BUILDINGS, widen } from '../sim/buildings';
 import { chunksAround } from '../sim/planet';
 import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -51,6 +51,21 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       return s as unknown as Record<string, unknown>;
     for (let i = 0; i < s.buildings.length; i++) s = widen(s, i);
     return s as unknown as Record<string, unknown>;
+  },
+  // Version 8 places parts by the seed and has helpers improve their own buildings (P2): no
+  // work begun and no improvement made. A find already searched where a thing now lies gives
+  // it now, so no part is out of reach.
+  7: (old) => {
+    const next: Record<string, unknown> = { ...old, version: 8, works: [], made: {} };
+    if (!isInt(old.seed) || !isObj(old.origin) || !Array.isArray(old.found)) return next;
+    const pack = Array.isArray(old.pack) ? [...(old.pack as string[])] : [];
+    const recipes = Array.isArray(old.recipes) ? [...(old.recipes as string[])] : [];
+    for (const [cell, loot] of stash(old as unknown as State)) {
+      if (!old.found.includes(cell)) continue;
+      if ('part' in loot && !pack.includes(loot.part)) pack.push(loot.part);
+      if ('recipe' in loot && !recipes.includes(loot.recipe)) recipes.push(loot.recipe);
+    }
+    return { ...next, pack, recipes };
   },
 };
 
@@ -115,7 +130,8 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
         Object.hasOwn(BUILDINGS, b.type as string) &&
         (b.resting === undefined || b.resting === true) &&
         (b.level === undefined || (Number.isInteger(b.level) && (b.level as number) >= 2)) &&
-        (b.wide === undefined || b.wide === true),
+        (b.wide === undefined || b.wide === true) &&
+        (b.asIs === undefined || b.asIs === true),
     ) &&
     Array.isArray(s.plans) &&
     s.plans.every(
@@ -157,6 +173,12 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     ) &&
     Array.isArray(s.recipes) &&
     s.recipes.every((id) => Object.hasOwn(RECIPES, id as string)) &&
+    Array.isArray(s.works) &&
+    s.works.every(
+      (w) => point(w) && isObj(w) && isInt(w.to) && isNum(w.since) && some(w.delivered),
+    ) &&
+    isObj(s.made) &&
+    Object.entries(s.made).every(([id, t]) => Object.hasOwn(RECIPES, id) && isNum(t)) &&
     isObj(s.body) &&
     [s.body.warmth, s.body.fullness].every((n) => isNum(n) && n >= 0 && n <= 1) &&
     isNum(s.savedAt);

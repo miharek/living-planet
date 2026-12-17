@@ -485,20 +485,41 @@ section 6):
 | Fishing rod | tool: fishing gives 2x food | 8 wood, a bone hook | workbench | found |
 | Sickle | tool: picking gives 2x food | 4 wood, 6 stone, a whetstone | workbench | found |
 | Handcart | tool: every gather 1.5x | 40 wood, 10 stone, a cracked gear, a wooden axle | workbench | found |
+| Workshop | building | 30 wood, 12 stone | by hand | start |
+| Bike | carried (ridden in P3) | 12 wood, a bike frame, a pair of wheels, a chain | workshop | start |
+| Cottage | helpers raise their huts to cottages | a carved lintel | workbench | start |
+| House | helpers raise their cottages to houses | a pane of glass, an iron hinge | workbench | found |
+| Logging camp | helpers raise their woodcutters | a saw blade | workbench | start |
 
 - The explorer carries a pack of tools and parts (`state.pack`) and knows the
   recipes found (`state.recipes`). Materials stay in the stores.
-- Searching ruins, a cairn or a cove also gives one part or teaches one recipe
-  (`LOOT`), chosen from the seed and the cell, skipping a recipe already known.
-  A toast gives its name and sentence: "A cracked gear: brass teeth, worn but
-  true."
+- Levels (P2, docs/PLANET.md section 6). Recipes with parts have a level: the
+  fishing rod, sickle, handcart, bike and cottage level 1, the house and logging
+  camp level 2. Every part, and every found recipe, lies at one find chosen from
+  the seed (`stash`): level 1 within `LEVELS[1]` (5 to 28 cells) of home, level 2
+  within `LEVELS[2]` (40 to 120 cells), only at finds reached on foot from home,
+  at a kind it prefers when one is free in its band. Searching that find gives it;
+  other finds give only their stores. A toast gives its name and sentence: "A
+  cracked gear: brass teeth, worn but true." A test checks over 40 seeds that
+  every level 1 and 2 recipe can be completed.
+- Hints: for a missing part the book names the kind of place and the way from
+  where the explorer stands, never the cell: "A bike frame, at old ruins, a
+  short walk to the east".
+- Improvements (docs/PLANET.md section 10): made once, from their parts. Then
+  each helper whose building is below that level starts a work of their own
+  (`state.works`) to raise it one level, for what raising costs, at a pace from
+  the seed and the cell (`PACES`: eager the same day, steady a day later, slow
+  three days later). Works fill only from what no plan of the player's still
+  waits for. The tile sheet says who is rebuilding what, and "Leave it as it is"
+  calls the work off for good, giving back what it held. A work whose building
+  is gone or raised by the player is dropped and gives back what it held.
 - `{ type: 'craft', recipe, x?, y? }` makes a tool, using up its parts, or sets
   a crafted building down on open ground within reach. A workbench is "close by"
   within 2.5 cells. The build menu never offers a crafted building and `build`
   refuses it.
 - The recipe book (the Recipes button, lower right) lists every known recipe:
   what it takes, and what is still to get as a list ("4 more wood", "A bone
-  hook, under stone cairns", "A workbench close by"); with nothing missing,
+  hook, at a stone cairn, far to the west", "A workbench close by"); with nothing missing,
   Make or Set down. Never a message that the player cannot afford it.
 
 ### 13c. The night (step 3, docs/DECISIONS.md)
@@ -1054,7 +1075,9 @@ Performance of the scene:
   resources, lifetime totals, insights, game clock, and the real time of the
   last save. Version 4 of this game adds the explorer's pack and found recipes;
   version 5 adds the explorer's warmth and fullness; version 6 adds ore and metal;
-  version 7 marks homes and halls grown to two cells (`wide`).
+  version 7 marks homes and halls grown to two cells (`wide`); version 8 adds
+  helpers' works, the improvements made, and buildings left as they are (`asIs`),
+  and gives any thing now placed at a find already searched.
 - Autosave every 5 seconds when something changed, and when the page is hidden.
 - Each version change adds a migration function and a test with a sample save
   of the old version. Old saves must always load.

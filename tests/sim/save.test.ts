@@ -4,6 +4,7 @@ import { fromSave, SAVE_VERSION, toSave } from '../../src/save/format';
 import { exportText, importText } from '../../src/save/transfer';
 import { advance } from '../../src/sim/economy';
 import { chunkOf } from '../../src/sim/planet';
+import { stash } from '../../src/sim/recipes';
 import { findStart } from '../../src/sim/world';
 import { grow } from './player';
 
@@ -103,6 +104,28 @@ describe('save', () => {
     expect(fromSave(save).state.buildings[0]!.wide).toBe(true);
     save.buildings[0].wide = 'yes';
     expect(() => fromSave(save)).toThrow('This save could not be read');
+  });
+
+  it('opens a version 7 world with no works and nothing made, and parts placed where it searched', () => {
+    const { state } = fromSave(sample(7));
+    expect(state.works).toEqual([]);
+    expect(state.made).toEqual({});
+    // What the pack held is kept; a searched find where a thing now lies gives it now.
+    expect(state.pack.slice(0, 2)).toEqual(['stone-axe', 'cracked-gear']);
+    const placed = stash(state).get('5,-2');
+    if (placed && 'part' in placed) expect(state.pack).toContain(placed.part);
+  });
+
+  it("keeps helpers' works and the improvements made, and refuses a broken work", () => {
+    const { state } = fromSave(sample(8));
+    expect(state.works).toEqual([{ x: 1, y: 0, to: 2, since: 900, delivered: { wood: 12 } }]);
+    expect(state.made).toEqual({ cottage: 880 });
+    const odd = sample(8);
+    odd.works[0].to = 'two';
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+    const bad = sample(8);
+    bad.made = { castle: 3 };
+    expect(() => fromSave(bad)).toThrow('This save could not be read');
   });
 
   it('refuses a character with no place, or a map that is not chunks', () => {

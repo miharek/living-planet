@@ -1,51 +1,83 @@
-import { BENCH_NEAR, MACHINES, RECIPE_NUMBERS, TOOLS, VIEW } from '../balance';
+import { BENCH_NEAR, HINT_NEAR, LEVELS, MACHINES, RECIPE_NUMBERS, TOOLS, VIEW } from '../balance';
 import { aName, BUILDINGS, canPlace, type BuildingId } from './buildings';
-import { findAt, type FindId } from './finds';
+import { FIND_NAMES, findAt, type FindId } from './finds';
 import { hash2 } from './hash';
+import { BARRIER, nearX } from './planet';
 import { RESOURCES, type Resource, type State } from './state';
-import { disc, key, revealed } from './world';
+import { disc, key, natural, revealed, type Land } from './world';
 
 /** Recipe ids. They are written into saves and must never change meaning. */
 export type RecipeId = keyof typeof RECIPE_NUMBERS;
 /** Tool ids, carried in the pack. Written into saves. */
 export type ToolId = keyof typeof TOOLS;
 
-/** Parts lie at finds (docs/PLANET.md section 6). Ids are written into saves. */
+/**
+ * Parts lie at finds (docs/PLANET.md section 6), one find each, chosen from the seed; `at` is
+ * the kind of find a part would rather lie in. Ids are written into saves.
+ */
 export const PARTS = {
-  'cracked-gear': {
-    name: 'A cracked gear',
-    said: 'Brass teeth, worn but true.',
-    where: 'in old ruins',
-  },
+  'cracked-gear': { name: 'A cracked gear', said: 'Brass teeth, worn but true.', at: ['ruins'] },
   axle: {
     name: 'A wooden axle',
     said: 'Straight oak, its ends still dark with grease.',
-    where: 'in old ruins',
+    at: ['ruins'],
   },
-  whetstone: {
-    name: 'A whetstone',
-    said: 'Grey and fine, hollowed by long use.',
-    where: 'under stone cairns',
-  },
+  whetstone: { name: 'A whetstone', said: 'Grey and fine, hollowed by long use.', at: ['cairn'] },
   'bone-hook': {
     name: 'A bone hook',
     said: 'Carved thin, its barb still sharp.',
-    where: 'under stone cairns, or in a sheltered cove',
+    at: ['cairn', 'cove'],
   },
-};
+  frame: {
+    name: 'A bike frame',
+    said: 'Bent ash, joined with iron at every corner.',
+    at: ['ruins'],
+  },
+  wheels: {
+    name: 'A pair of wheels',
+    said: 'Spoked and rimmed, and they still spin true.',
+    at: ['ruins', 'driftwood'],
+  },
+  chain: { name: 'A chain', said: 'Small iron links, stiff with old oil.', at: ['cairn', 'ruins'] },
+  lintel: {
+    name: 'A carved lintel',
+    said: 'An oak beam with a row of leaves, made to sit over a door.',
+    at: ['ruins'],
+  },
+  'glass-pane': {
+    name: 'A pane of glass',
+    said: 'Clear and only a little wavy, wrapped in straw.',
+    at: ['ruins'],
+  },
+  hinge: { name: 'An iron hinge', said: 'Heavy and black, and it still swings.', at: ['cairn'] },
+  'saw-blade': {
+    name: 'A saw blade',
+    said: 'Long and toothed, with only a little rust.',
+    at: ['ruins', 'cairn'],
+  },
+} satisfies Record<string, { name: string; said: string; at: FindId[] }>;
 export type PartId = keyof typeof PARTS;
+
+/** The place a recipe is made at: a workbench or a workshop close by, or none, by hand. */
+export type Place = 'workbench' | 'workshop';
 
 interface Recipe {
   name: string;
   /** One plain sentence of what it does. */
   does: string;
-  makes: { tool: ToolId } | { building: BuildingId };
+  /**
+   * A tool carried, a building set down, or an improvement the helpers learn: each brings
+   * their own building of that type up to level `to` (docs/PLANET.md section 10).
+   */
+  makes: { tool: ToolId } | { building: BuildingId } | { grow: BuildingId; to: number };
   /** Parts used up in the making. */
   parts: PartId[];
-  /** The place it needs: a workbench close by, or none, made by hand. */
-  at: 'workbench' | null;
+  /** The place it needs, or null: made by hand. */
+  at: Place | null;
   /** Known from the start; the rest are found. */
   known: boolean;
+  /** Where its parts, and the recipe if found, lie (balance.ts LEVELS). None if neither. */
+  level?: 1 | 2;
 }
 
 /** The recipe book (step 2, crafting). Materials are in balance.ts, RECIPE_NUMBERS. */
@@ -89,6 +121,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     parts: ['bone-hook'],
     at: 'workbench',
     known: false,
+    level: 1,
   },
   sickle: {
     name: 'Sickle',
@@ -97,6 +130,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     parts: ['whetstone'],
     at: 'workbench',
     known: false,
+    level: 1,
   },
   furnace: {
     name: 'Furnace',
@@ -129,43 +163,180 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     parts: ['cracked-gear', 'axle'],
     at: 'workbench',
     known: false,
+    level: 1,
+  },
+  workshop: {
+    name: 'Workshop',
+    does: 'A roofed shed with a forge, set down beside you. Things with wheels are made in it.',
+    makes: { building: 'workshop' },
+    parts: [],
+    at: null,
+    known: true,
+  },
+  bike: {
+    name: 'Bike',
+    does: 'A frame, two wheels and a chain: the first thing you make that goes farther than your feet.',
+    makes: { tool: 'bike' },
+    parts: ['frame', 'wheels', 'chain'],
+    at: 'workshop',
+    known: true,
+    level: 1,
+  },
+  cottage: {
+    name: 'Cottage',
+    does: 'Your helpers learn to build cottages: each brings their own hut up to one, in their own time.',
+    makes: { grow: 'hut', to: 2 },
+    parts: ['lintel'],
+    at: 'workbench',
+    known: true,
+    level: 1,
+  },
+  house: {
+    name: 'House',
+    does: 'Your helpers learn to build houses: each brings their own cottage up to one, in their own time.',
+    makes: { grow: 'hut', to: 3 },
+    parts: ['glass-pane', 'hinge'],
+    at: 'workbench',
+    known: false,
+    level: 2,
+  },
+  'logging-camp': {
+    name: 'Logging camp',
+    does: 'Your woodcutters learn to run a logging camp: each brings their own woodcutter up to one, in their own time.',
+    makes: { grow: 'woodcutter', to: 2 },
+    parts: ['saw-blade'],
+    at: 'workbench',
+    known: true,
+    level: 2,
   },
 };
 
 /** What a find may hold besides its stores: a part, or a recipe. */
 export type Loot = { part: PartId } | { recipe: RecipeId };
 
-/** What each kind of find may hold, one item per find, chosen from the seed. */
-export const LOOT: Partial<Record<FindId, Loot[]>> = {
-  ruins: [
-    { recipe: 'handcart' },
-    { part: 'cracked-gear' },
-    { part: 'axle' },
-    { recipe: 'fishing-rod' },
-  ],
-  cairn: [{ recipe: 'sickle' }, { part: 'whetstone' }, { part: 'bone-hook' }],
-  cove: [{ part: 'bone-hook' }, { recipe: 'fishing-rod' }],
-};
+const STASH_SALT = 0x4f1bbcdc;
+const STASH_STEP = 0x9e3779b9;
+/** Found recipes would rather lie in old ruins. */
+const RECIPES_AT: FindId[] = ['ruins'];
 
-const LOOT_SALT = 0x4f1bbcdc;
+/** Every part and found recipe that has a level, with its level, in table order. */
+export const LEVELLED: { loot: Loot; level: 1 | 2 }[] = (Object.keys(RECIPES) as RecipeId[])
+  .filter((id) => RECIPES[id].level)
+  .flatMap((id) => {
+    const r = RECIPES[id];
+    const level = r.level!;
+    return [
+      ...(r.known ? [] : [{ loot: { recipe: id } as Loot, level }]),
+      ...r.parts.map((part) => ({ loot: { part } as Loot, level })),
+    ];
+  });
+
+/**
+ * The cells, as "x,y", the explorer can walk to from home before `LEVELS[2].to`: a flood over
+ * land that is not water or ice, as the world was made, step by step along the axes.
+ */
+export function onFoot(land: Land): Set<string> {
+  const far = LEVELS[2].to;
+  const seen = new Set([key(0, 0)]);
+  const queue: [number, number][] = [[0, 0]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i]!;
+    for (const [nx, ny] of [
+      [x + 1, y],
+      [x - 1, y],
+      [x, y + 1],
+      [x, y - 1],
+    ] as [number, number][]) {
+      const k = key(nx, ny);
+      if (seen.has(k) || Math.hypot(nx, ny) > far) continue;
+      if (BARRIER.includes(natural(land, nx, ny))) continue;
+      seen.add(k);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+const stashes = new Map<number, Map<string, Loot>>();
+
+/**
+ * Where every part and found recipe lies on this seed, by cell (P2): each at one find the
+ * explorer can walk to, within its level's band from home, of a kind it would rather lie in if
+ * one is free there. A band with no free find lends the next nearest find outside it, so no
+ * thing is ever left unplaced. The same seed always gives the same places.
+ */
+export function stash(land: Land): Map<string, Loot> {
+  const known = stashes.get(land.seed);
+  if (known) return known;
+  const finds = [...onFoot(land)]
+    .map((k) => k.split(',').map(Number) as [number, number])
+    .map(([x, y]) => ({ x, y, d: Math.hypot(x, y), kind: findAt(land, x, y) }))
+    .filter((f): f is { x: number; y: number; d: number; kind: FindId } => f.kind !== null)
+    .sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+  const out = new Map<string, Loot>();
+  LEVELLED.forEach(({ loot, level }, i) => {
+    const band = LEVELS[level];
+    const free = finds.filter((f) => !out.has(key(f.x, f.y)));
+    const inBand = free.filter((f) => f.d >= band.from && f.d <= band.to);
+    const kinds = 'part' in loot ? (PARTS[loot.part].at as FindId[]) : RECIPES_AT;
+    const liked = inBand.filter((f) => kinds.includes(f.kind));
+    const pool = liked.length ? liked : inBand;
+    const salt = land.seed ^ STASH_SALT ^ Math.imul(i + 1, STASH_STEP);
+    const pick = pool.length
+      ? pool.reduce((a, b) => (hash2(salt, b.x, b.y) < hash2(salt, a.x, a.y) ? b : a))
+      : free.sort((a, b) => Math.abs(a.d - band.to) - Math.abs(b.d - band.to))[0];
+    if (pick) out.set(key(pick.x, pick.y), loot);
+  });
+  stashes.set(land.seed, out);
+  return out;
+}
+
+/** The cell a thing lies at on this seed, or null. */
+export function whereIs(land: Land, loot: Loot): { x: number; y: number } | null {
+  const want = JSON.stringify(loot);
+  for (const [k, l] of stash(land))
+    if (JSON.stringify(l) === want) {
+      const [x, y] = k.split(',').map(Number) as [number, number];
+      return { x, y };
+    }
+  return null;
+}
+
+const WAYS = [
+  'north',
+  'north-east',
+  'east',
+  'south-east',
+  'south',
+  'south-west',
+  'west',
+  'north-west',
+];
+
+/**
+ * Where a thing may be, said from where the explorer stands: the kind of place and the way,
+ * never the cell. "At old ruins, a short walk to the north-east."
+ */
+export function hint(state: State, loot: Loot): string {
+  const at = whereIs(state, loot);
+  if (!at) return 'somewhere out there';
+  const place = FIND_NAMES[findAt(state, at.x, at.y)!].toLowerCase();
+  const [dx, dy] = [nearX(at.x - state.me.x), at.y - state.me.y];
+  const d = Math.hypot(dx, dy);
+  if (d < HINT_NEAR) return `at ${place} close by`;
+  // North is up the map, toward smaller y.
+  const way = WAYS[(Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8];
+  return `at ${place}, ${d <= LEVELS[1].to ? 'a short walk' : 'far'} to the ${way}`;
+}
 
 export const knows = (state: State, id: RecipeId) =>
   RECIPES[id].known || state.recipes.includes(id);
 
-/**
- * What searching the find on (x, y) adds to the pack or the book, or null. Fixed by the seed
- * and the cell, except that a recipe already known gives way to the next item in the list.
- */
+/** What searching the find on (x, y) adds to the pack or the book, or null. Fixed by the seed. */
 export function lootAt(state: State, x: number, y: number): Loot | null {
-  const find = findAt(state, x, y);
-  const list = find ? LOOT[find] : undefined;
-  if (!list) return null;
-  const start = Math.floor(hash2(state.seed ^ LOOT_SALT, x, y) * list.length);
-  for (let i = 0; i < list.length; i++) {
-    const item = list[(start + i) % list.length]!;
-    if (!('recipe' in item) || !knows(state, item.recipe)) return item;
-  }
-  return null;
+  const item = stash(state).get(key(x, y));
+  if (!item || ('recipe' in item && knows(state, item.recipe))) return null;
+  return item;
 }
 
 /** A find's loot in a sentence: "A cracked gear: brass teeth, worn but true." */
@@ -197,10 +368,10 @@ export function toolFactor(state: State, kind: string): number {
   );
 }
 
-/** Whether a workbench stands close to the explorer. */
-const benchNear = (state: State) =>
+/** Whether a workbench or workshop stands close to the explorer. */
+const near = (state: State, place: Place) =>
   state.buildings.some(
-    (b) => b.type === 'workbench' && Math.hypot(b.x - state.me.x, b.y - state.me.y) <= BENCH_NEAR,
+    (b) => b.type === place && Math.hypot(b.x - state.me.x, b.y - state.me.y) <= BENCH_NEAR,
   );
 
 /** The land a building may be set on: what is explored, and what the explorer stands beside. */
@@ -245,8 +416,8 @@ export function missing(state: State, id: RecipeId): string[] {
   const counts = new Map<PartId, number>();
   for (const p of r.parts) counts.set(p, (counts.get(p) ?? 0) + 1);
   for (const [p, n] of counts)
-    if (carried(state, p) < n) out.push(`${PARTS[p].name}, ${PARTS[p].where}`);
-  if (r.at === 'workbench' && !benchNear(state)) out.push('A workbench close by');
+    if (carried(state, p) < n) out.push(`${PARTS[p].name}, ${hint(state, { part: p })}`);
+  if (r.at && !near(state, r.at)) out.push(`A ${r.at} close by`);
   if ('building' in r.makes && !craftSpot(state, r.makes.building))
     out.push(
       BUILDINGS[r.makes.building].onVein
@@ -262,6 +433,7 @@ export function cannotCraft(state: State, id: RecipeId, x?: number, y?: number):
   if (!r) return 'There is no such recipe';
   if (!knows(state, id)) return 'Not known yet';
   if ('tool' in r.makes && state.pack.includes(r.makes.tool)) return 'You carry one already';
+  if (id in state.made) return 'Your helpers know it already';
   const left = missing(state, id);
   if (left.length) return `Still to get: ${left.join('; ')}`;
   if ('building' in r.makes) {
@@ -281,6 +453,8 @@ export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
   const pack = [...state.pack];
   for (const p of r.parts) pack.splice(pack.indexOf(p), 1);
   if ('tool' in r.makes) return { ...state, resources, pack: [...pack, r.makes.tool] };
+  if ('grow' in r.makes)
+    return { ...state, resources, pack, made: { ...state.made, [id]: state.time } };
   const buildings = [...state.buildings, { type: r.makes.building, x, y }];
   return { ...state, resources, pack, buildings };
 }

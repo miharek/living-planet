@@ -31,6 +31,15 @@ Play it at https://miharek.github.io/living-planet/
   a campfire are known from the start; a fishing rod, a sickle and a handcart are found in
   ruins and under cairns, with the parts they need. Each recipe lists what is still to get.
   Tools make gathering give more; the workbench and campfire are set down beside you.
+- Parts and levels: every part lies at one find the seed chose, level 1 a short walk from
+  home, level 2 farther out. For each missing part the book says the kind of place and the
+  way to go ("A bike frame, at old ruins, a short walk to the east"). The bike is known from
+  the start: find its frame, wheels and chain, set down a workshop, and make it (riding it
+  comes next).
+- Helpers improve their own homes: find the carved lintel and show your helpers the cottage
+  at a workbench. Each brings their own hut up to a cottage at their own pace, some the same
+  day, some days later, only from what your own plans leave. Tap a hut to see who is
+  rebuilding it, or tell them to leave it as it is.
 - The night: the title card shows how warm and fed the explorer is. Nights are dark and
   cold; a campfire, a lit home or the town keeps you warm, and near them you eat from the
   town's food (or press Eat). Run out and you walk slower, then wake by the nearest campfire
@@ -48,7 +57,7 @@ Play it at https://miharek.github.io/living-planet/
   cottage, a stone or brick house and the long hall cover two cells when the cell beside
   them is free.
 
-Next, chosen by the owner: parts found out in the world, recipes, and a bike. The town below
+Next, chosen by the owner: riding the bike, and the first neighbouring town. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:
 
 - A world generated from a seed: grass, sand, water, forest and rock, with a start area

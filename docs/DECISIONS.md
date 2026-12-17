@@ -426,3 +426,65 @@ Tests that prove it:
 - E2E: the explorer walks out past the start's land, taps a cell there, and the sheet offers
   to build instead of "Unknown land"; a hut built there brings a helper.
 - E2E: the drawing budget holds (the existing test).
+
+## P2, recipes and parts: the plan, 17 December 2026
+
+Step 2 gave the recipe book, tools, the workbench and finds that hold a part or a recipe. What
+P2 adds (docs/PLANET.md sections 6, 10 and 17):
+
+1. **Levels.** Each recipe has a level. Level 1: the fishing rod, sickle and handcart, the
+   bike (a frame, wheels and a chain, made at a new workshop) and the cottage. Level 2: the
+   house and the logging camp. Recipes with no parts, known from the start, have no level.
+2. **Placed by the seed.** Every part, and every recipe that is found rather than known, lies
+   at one find chosen from the seed: a level 1 thing within `LEVELS[1]` cells of home (a short
+   walk), a level 2 thing between `LEVELS[2].from` and `LEVELS[2].to`. Only finds the explorer
+   can walk to from home count (a flood over land that is not water or ice), and a thing goes
+   to a find of the kind it prefers if one is in its band, otherwise to any find there. So
+   there is no dead end on any seed. The old per-kind loot lists go: a find holds its one
+   placed thing or nothing, besides its stores. Searched finds and carried parts in old saves
+   are kept as they are.
+3. **Hints.** For a missing part, or a part of a recipe not found yet, the book says the kind
+   of place and the way to go from where the explorer stands, never the cell: "Old ruins, a
+   short walk to the north-east", "A stone cairn, far to the west".
+4. **Bike.** Known from the start, made at a workshop (a crafted building, like the
+   workbench) from its three parts and some wood. Made, it is carried; riding it is P3.
+5. **Helpers improve their own buildings (section 10).** The cottage, house and logging camp
+   are improvement recipes: made once, at the workbench, from their parts. From then on every
+   helper whose hut (or woodcutter) is below that level starts a work of their own to bring it
+   up, one level at a time. Each building's helper has a pace from the seed and the cell:
+   eager (starts the day they hear), steady (a day later) or slow (three days later),
+   `PACES`. A work costs what raising does today and lives in its own list, `works`, which
+   fills only from what is left after every plan the player placed still has what it needs.
+   Done, the building's level goes up, as raising does. Cancelling a work leaves the building
+   as it is for good (`asIs`). A work whose building is gone or already raised by the player
+   is dropped and gives back what it held. Helpers never place, move or remove a building.
+6. Save version 8 adds `works` (empty) and `made` (the improvements made, with the time),
+   with a migration and samples.
+
+Tests that prove it:
+
+- No dead ends, 40 seeds: every level 1 and 2 recipe has its parts, and its recipe if found,
+  at a find reached on foot from home; level 1 within `LEVELS[1].to` cells, level 2 farther
+  than `LEVELS[1].to`. Searching the find gives the thing, and with them and the materials
+  each recipe can be made.
+- Hints name a kind of place and one of the eight ways, and no number or cell.
+- A scripted player on seeds 1 to 3, by walk, search and craft actions only, follows the
+  bike's hints to its three parts, walks home, sets down a workshop and makes the bike.
+- Helpers: with the cottage made and two huts of different paces, and a player's plan
+  waiting for wood, no work gets wood while the plan waits; the plan fills first; the eager
+  helper's hut becomes a cottage days before the slow one's.
+- Cancelling a work gives back what it held and the helper leaves that hut as it is.
+- A version 7 save loads into version 8 with no works and nothing made.
+- E2E: the book shows the bike with its hints; a cottage made from a held part sets a helper
+  to work, which the tile sheet shows.
+
+Along the way:
+
+- An improvement takes only its parts, no materials: each helper's work pays for their own
+  building, as raising it would, so the town is not charged twice.
+- `raiseCost` moved from `actions.ts` to `buildings.ts`, as the works need it and actions
+  already import the works; `actions.ts` still exports it.
+- Placing the stash floods about 40,000 cells once per seed (about a tenth of a second); it is
+  kept for the session.
+- The e2e test "the clock runs" fails on this machine with or without this step's changes
+  (the first frame comes after the three real seconds it allows); it is left as it was.

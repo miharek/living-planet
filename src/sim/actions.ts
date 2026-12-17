@@ -1,4 +1,4 @@
-import { CLEAR, NIGHT, PLANET, RAISE_GROWTH, UPGRADE, WALK } from '../balance';
+import { CLEAR, NIGHT, PLANET, UPGRADE, WALK } from '../balance';
 import { covered, rooms, walls } from './rooms';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
@@ -9,6 +9,7 @@ import {
   GROWN,
   level,
   nameOf,
+  raiseCost,
   widen,
   type BuildingId,
 } from './buildings';
@@ -18,12 +19,15 @@ import { callOff, cannotSend, scout, send, tripTo } from './scouts';
 import { findAt, findGifts, findHere, placeAt } from './finds';
 import { settle } from './progress';
 import { cannotGather, gather } from './gather';
-import { RESOURCES, type Placed, type Resource, type State } from './state';
+import { RESOURCES, type Resource, type State } from './state';
 import { AROUND, disc, key, revealed, terrain, type Reveal } from './world';
 import { clock } from './time';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type RecipeId } from './recipes';
 import { cannotEat, eat, worn } from './night';
+import { improve, workAt } from './works';
+
+export { raiseCost };
 
 /** A player move. Every change the player makes to the world is one of these. */
 export type Action =
@@ -58,7 +62,7 @@ export function apply(state: State, action: Action): Result {
   // Walking brings nothing in: it skips the plans and scouts, as it comes many times a second.
   if (action.type === 'walk') return walk(state, action.dx, action.dy, action.seconds);
   const result = move(state, action);
-  return result.ok ? { ok: true, state: settle(deliver(scout(result.state))) } : result;
+  return result.ok ? { ok: true, state: settle(deliver(improve(scout(result.state)))) } : result;
 }
 
 function move(state: State, action: Action): Result {
@@ -128,11 +132,26 @@ function cancel(state: State, x: number, y: number): Result {
     if (trip.left !== undefined) return fail('The scout is already on the way');
     return { ok: true, state: callOff(state, x, y) };
   }
+  // A helper's work is called off the same way, and they leave that building as it is.
+  const w = workAt(state, x, y);
+  if (i < 0 && w >= 0) return { ok: true, state: leaveAsIs(state, w) };
   if (i < 0) return fail('Nothing is planned here');
   const resources = { ...state.resources };
   for (const [res, n] of Object.entries(state.plans[i]!.delivered) as [Resource, number][])
     resources[res] += n;
   return { ok: true, state: { ...state, resources, plans: state.plans.filter((_, j) => j !== i) } };
+}
+
+/** Drops work `w`, giving back what it held, and marks its building to be left as it is. */
+function leaveAsIs(state: State, w: number): State {
+  const work = state.works[w]!;
+  const resources = { ...state.resources };
+  for (const [res, n] of Object.entries(work.delivered) as [Resource, number][])
+    resources[res] += n;
+  const buildings = state.buildings.map((b) =>
+    b.x === work.x && b.y === work.y ? { ...b, asIs: true as const } : b,
+  );
+  return { ...state, resources, buildings, works: state.works.filter((_, j) => j !== w) };
 }
 
 /**
@@ -160,17 +179,6 @@ function rest(state: State, x: number, y: number): Result {
     i === index ? (resting ? b : { ...b, resting: true as const }) : old,
   );
   return { ok: true, state: { ...state, buildings } };
-}
-
-/**
- * What raising a building one level costs: its price, doubled for each level of a landmark,
- * three times over for each upgrade of anything else.
- */
-export function raiseCost(b: Placed): Partial<Record<Resource, number>> {
-  const growth = BUILDINGS[b.type].unique ? RAISE_GROWTH : UPGRADE.growth;
-  return Object.fromEntries(
-    Object.entries(BUILDINGS[b.type].cost).map(([res, n]) => [res, n * growth ** level(b)]),
-  );
 }
 
 /** Null if the building on (x, y) can be raised now, otherwise the one reason it cannot. */

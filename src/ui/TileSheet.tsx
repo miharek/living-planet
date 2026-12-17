@@ -26,6 +26,7 @@ import { Cost } from './Cost';
 import { exploreCost } from '../sim/explore';
 import { cannotSend, scoutFor, tripTo } from '../sim/scouts';
 import { personAt, placeLine, placeName } from '../sim/names';
+import { paceOf, workAt, type Pace } from '../sim/works';
 import { boost, learnedWhen, unlocked } from '../sim/insights';
 import { teachesAt } from '../sim/research';
 import { AGE_NAMES, ageBoost, type Age } from '../sim/lean';
@@ -178,48 +179,51 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     const type = s.buildings[index]!.type;
     title = nameOf(s.buildings[index]!);
     body = (
-      <BuildingInfo
-        key={key(t.x, t.y)}
-        type={type}
-        working={staffed(s)[index]!}
-        resting={s.buildings[index]!.resting === true}
-        // Resting another only helps if another has a helper to free.
-        others={staffed(s).some(
-          (on, i) => on && i !== index && BUILDINGS[s.buildings[i]!.type].workers > 0,
-        )}
-        factor={
-          boost(s, s.buildings[index]!) *
-          surroundings(s, type, t.x, t.y, land) *
-          siteBoost(s, s.buildings[index]!)
-        }
-        place={placeReasons(s, s.buildings[index]!, land)}
-        now={season(s)}
-        seasonal={seasonFactor(s, type)}
-        foodShare={hunger(s)}
-        fireShare={warmth(s)}
-        refund={costOf(s, type, s.buildings.filter((b) => b.type === type).length - 1)}
-        lasting={findBonus(s)}
-        age={ageBoost(s, type)}
-        fed={wellFed(s) ? WELL_FED : 1}
-        ageName={AGE_NAMES[s.age as Age]}
-        level={level(s.buildings[index]!)}
-        raise={
-          BUILDINGS[type].unique || GROWN[type]
-            ? {
-                cost: raiseCost(s.buildings[index]!),
-                why: cannotRaise(s, t.x, t.y),
-                hint: roomHint(s, cannotRaise(s, t.x, t.y)),
-              }
-            : null
-        }
-        tile={t}
-        act={act}
-        ledger={ledger}
-        research={research}
-        teaches={teachesAt(s, s.buildings[index]!) * Math.min(hunger(s), warmth(s))}
-        wait={(cost) => readyText(readyIn(s, cost), blocked(s, cost))}
-        machine={machineLine(s, index)}
-      />
+      <>
+        <WorkNote state={s} at={index} act={act} />
+        <BuildingInfo
+          key={key(t.x, t.y)}
+          type={type}
+          working={staffed(s)[index]!}
+          resting={s.buildings[index]!.resting === true}
+          // Resting another only helps if another has a helper to free.
+          others={staffed(s).some(
+            (on, i) => on && i !== index && BUILDINGS[s.buildings[i]!.type].workers > 0,
+          )}
+          factor={
+            boost(s, s.buildings[index]!) *
+            surroundings(s, type, t.x, t.y, land) *
+            siteBoost(s, s.buildings[index]!)
+          }
+          place={placeReasons(s, s.buildings[index]!, land)}
+          now={season(s)}
+          seasonal={seasonFactor(s, type)}
+          foodShare={hunger(s)}
+          fireShare={warmth(s)}
+          refund={costOf(s, type, s.buildings.filter((b) => b.type === type).length - 1)}
+          lasting={findBonus(s)}
+          age={ageBoost(s, type)}
+          fed={wellFed(s) ? WELL_FED : 1}
+          ageName={AGE_NAMES[s.age as Age]}
+          level={level(s.buildings[index]!)}
+          raise={
+            BUILDINGS[type].unique || GROWN[type]
+              ? {
+                  cost: raiseCost(s.buildings[index]!),
+                  why: cannotRaise(s, t.x, t.y),
+                  hint: roomHint(s, cannotRaise(s, t.x, t.y)),
+                }
+              : null
+          }
+          tile={t}
+          act={act}
+          ledger={ledger}
+          research={research}
+          teaches={teachesAt(s, s.buildings[index]!) * Math.min(hunger(s), warmth(s))}
+          wait={(cost) => readyText(readyIn(s, cost), blocked(s, cost))}
+          machine={machineLine(s, index)}
+        />
+      </>
     );
   } else if (findHere(s, t.x, t.y)) {
     const find = findHere(s, t.x, t.y)!;
@@ -453,6 +457,36 @@ function clearingNote(s: State, kind: 'forest' | 'rock', t: Tile): string {
   );
   if (full.length) notes.push(`${capital(full[0]!)} storage is full, so it gives nothing.`);
   return notes.join(' ');
+}
+
+/** What each pace says of when a helper began (docs/PLANET.md section 10). */
+const PACE_LINES: Record<Pace, string> = {
+  eager: 'They started as soon as they heard.',
+  steady: 'They thought it over for a day first.',
+  slow: 'They took their time to come round to it.',
+};
+
+/**
+ * A helper's own improvement of this building, if one is under way: who, into what, what it
+ * has so far, and the choice to leave the building as it is.
+ */
+function WorkNote({ state: s, at, act }: { state: State; at: number; act: (a: Action) => void }) {
+  const b = s.buildings[at]!;
+  const w = s.works[workAt(s, b.x, b.y)];
+  if (!w) return null;
+  const into = nameOf({ ...b, level: w.to }).toLowerCase();
+  return (
+    <div class="work">
+      <p class="status">
+        {personAt(s.seed, b.x, b.y)} is rebuilding the {nameOf(b).toLowerCase()} as{' '}
+        {article(into).toLowerCase()}. {PACE_LINES[paceOf(s.seed, b)]}
+      </p>
+      <p class="note">
+        Has <Cost cost={w.delivered} of={raiseCost(b)} />, from what your own plans leave.
+      </p>
+      <button onClick={() => act({ type: 'cancel', x: b.x, y: b.y })}>Leave it as it is</button>
+    </div>
+  );
 }
 
 function BuildingInfo(props: {

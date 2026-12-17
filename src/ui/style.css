@@ -996,3 +996,11 @@ button {
   );
   opacity: var(--night, 0);
 }
+
+/* A helper's own work on the building, above its details (P2). */
+.work {
+  margin-bottom: 12px;
+}
+.work button {
+  margin-top: 8px;
+}

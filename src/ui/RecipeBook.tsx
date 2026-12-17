@@ -23,7 +23,8 @@ function takes(id: RecipeId): string {
     ...Object.entries(RECIPE_NUMBERS[id]).map(([res, n]) => `${n} ${res}`),
     ...r.parts.map((p) => PARTS[p].name.toLowerCase()),
   ];
-  return `${listOf(things)}, ${r.at === 'workbench' ? 'at a workbench' : 'by hand'}.`;
+  const where = r.at ? `at a ${r.at}` : 'by hand';
+  return things.length ? `${listOf(things)}, ${where}.` : `nothing, ${where}.`;
 }
 
 /**
@@ -35,7 +36,7 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
   const ready = (id: RecipeId) => missing(s, id).length === 0;
   const has = (id: RecipeId) => {
     const m = RECIPES[id].makes;
-    return 'tool' in m && s.pack.includes(m.tool);
+    return ('tool' in m && s.pack.includes(m.tool)) || id in s.made;
   };
   // What can be made now first, then what waits on something, then what is carried; ranked
   // once as the book opens, so a button never slides under the finger that just made a thing.
@@ -63,7 +64,9 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
                 <span class="does">{r.does}</span>
                 <span>Takes {takes(id)}</span>
                 {has(id) ? (
-                  <span class="note">Carried.</span>
+                  <span class="note">
+                    {'grow' in r.makes ? 'Your helpers know it.' : 'Carried.'}
+                  </span>
                 ) : left.length ? (
                   <>
                     <span class="note">Still to get:</span>
@@ -88,7 +91,9 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
                   >
                     {building
                       ? `Set down a ${r.name.toLowerCase()}`
-                      : `Make a ${r.name.toLowerCase()}`}
+                      : 'grow' in r.makes
+                        ? `Show your helpers the ${r.name.toLowerCase()}`
+                        : `Make a ${r.name.toLowerCase()}`}
                   </button>
                 )}
               </li>
