@@ -743,3 +743,4 @@ Nothing yet.
 One line for each shipped step or cycle, newest last, in this form:
 
 `- [shipped] date · P0, or run and direction · what the owner can try · commit`
+- [shipped] 2026-12-17 · P0 · open miharek.github.io/living-planet on a phone: the old island game loads under its new name, with saves of its own · 9f9d7f2
