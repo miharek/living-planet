@@ -24,7 +24,7 @@ import { AROUND, disc, key, revealed, terrain, type Reveal, type Terrain } from 
 import { clock } from './time';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
-import { cannotLearn, cannotTrade, learn, meet, trade } from './neighbour';
+import { cannotLearn, cannotTrade, intoTown, learn, meet, trade } from './neighbour';
 import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
@@ -353,7 +353,9 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
   );
   let { x, y } = state.me;
   const open = (nx: number, ny: number) =>
-    !barred.includes(terrain(state, Math.round(nx), Math.round(ny))) && !walls(near, x, y, nx, ny);
+    !barred.includes(terrain(state, Math.round(nx), Math.round(ny))) &&
+    !walls(near, x, y, nx, ny) &&
+    !intoTown(state, x, y, nx, ny);
   let left = far * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
   while (left > 1e-9) {
     const d = Math.min(STEP, left) / Math.min(len, 1);

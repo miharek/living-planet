@@ -504,7 +504,9 @@ section 6):
   within `LEVELS[2]` (40 to 120 cells), only at finds reached on foot from home,
   at a kind it prefers when one is free in its band. Searching that find gives it;
   other finds give only their stores. A toast gives its name and sentence: "A
-  cracked gear: brass teeth, worn but true." A test checks over 40 seeds that
+  cracked gear: brass teeth, worn but true.", at once, ahead of any toast
+  waiting. Places first seen on the way stand aside: one not yet shown gives
+  way to newer ones, and a toast with more behind it shows for 3 seconds, not 6. A test checks over 40 seeds that
   every level 1 and 2 recipe can be completed.
 - Hints: for a missing part the book names the kind of place and the way from
   where the explorer stands, never the cell: "A bike frame, at old ruins, a
@@ -518,7 +520,8 @@ section 6):
   calls the work off for good, giving back what it held. A work whose building
   is gone or raised by the player is dropped and gives back what it held.
 - The bike (P3a, docs/PLANET.md section 7). Made at a workshop, it stands where
-  the explorer is (`state.vehicles`). The Ride button, shown with the bike within
+  the explorer is (`state.vehicles`). The Ride button ("Ride the bike", naming the
+  nearest vehicle, which it takes), shown with the bike within
   `VEHICLES.bike.reach` cells, gets on; Get off leaves it where the explorer
   stands, and it stays there for good. Ridden, a walk goes `VEHICLES.bike.pace`
   (3) times as far; water, ice and rock (the mountains) stop it, and along them
@@ -537,7 +540,9 @@ section 6):
   of its recipe (every crafted building's refund is half its recipe, however many
   stand).
 - A plan farther than `DELIVERY.far` (30) cells from home and every store
-  building is far: the stores do not fill it, and its sheet says it fills by van.
+  building is far: the stores do not fill it, and its sheet says it fills by van,
+  or, with no van made yet, that it waits for one. A build card on far land says
+  so before it is placed.
   With the van ridden or within reach near the stores, Load the van takes what
   the far plans still need, in plan order, up to `VEHICLES.van.carries` (120),
   into `state.cargo`. Beside a far plan, Unload gives it what it needs; the rest
@@ -555,6 +560,10 @@ section 6):
   before and after. Its hall and homes are round under plum cone roofs, drawn in
   one merged mesh with its people by their doors and its doors lit at night.
   Nobody but it builds within its radius, and its hearths warm a guest at night.
+  Its hall and homes never stand on a cell the player's buildings cover or plans
+  hold (saves from before it could build there): they take the next open cells.
+  They stop walking and riding at `NEIGHBOUR.walls`, as the player's walls do,
+  and anyone already inside may walk out.
 - The player's level is 1, and 2 once the bike is made (`NEIGHBOUR.opens`);
   `state.reached` keeps when. The town's level is 1, plus a lead of 0 or 1 from
   the seed, plus each player level reached at least its lag (1 to 3 days, from
@@ -567,12 +576,16 @@ section 6):
   `{ type: 'trade', loot }`. Each fair trade raises its standing
   (`state.neighbour.standing`, 0 to 1, starting friendly at 0.5) by 0.1. From
   0.7 (warm) it teaches its one found recipe, free and once:
-  `{ type: 'learn' }`. The panel says how they see the player and why.
+  `{ type: 'learn' }`. The panel says how they see the player and why. Each part
+  offered says which recipes it goes into. The offers are fixed as the panel
+  opens: one traded says "Traded" in its place, so no button slides under the
+  finger.
 - `{ type: 'craft', recipe, x?, y? }` makes a tool, using up its parts, or sets
   a crafted building down on open ground within reach. A workbench is "close by"
   within 2.5 cells. The build menu never offers a crafted building and `build`
   refuses it.
-- The recipe book (the Recipes button, lower right) lists every known recipe:
+- The recipe book (the Recipes button, lower right) lists every known recipe,
+  what can be made now first, then the vehicles still to make:
   what it takes, and what is still to get as a list ("4 more wood", "A bone
   hook, at a stone cairn, far to the west", "A workbench close by"); with nothing missing,
   Make or Set down. Never a message that the player cannot afford it.

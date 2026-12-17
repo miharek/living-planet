@@ -95,16 +95,58 @@ test('the explorer rides into the neighbouring town, meets it and trades for a p
   const s = await world(page);
   const offer = offers(s).find((o) => 'part' in o.loot)!;
   const part = (offer.loot as { part: keyof typeof PARTS }).part;
+  // Each part offered says what it goes into, so the trade can be weighed.
+  await expect(panel.locator('li', { hasText: PARTS[part].name })).toContainText('It goes into');
   await panel
     .locator('li', { hasText: PARTS[part].name })
     .getByRole('button', { name: 'Trade' })
     .click();
   await expect.poll(async () => (await world(page)).pack).toContain(part);
   await expect(panel).toContainText('You have traded fairly with them once.');
-  await expect(panel.locator('li', { hasText: PARTS[part].name })).toHaveCount(0);
+  // The list keeps its order: the offer stays in its place, said traded, so the next Trade
+  // button does not slide under the finger.
+  await expect(panel.locator('li', { hasText: PARTS[part].name })).toContainText('Traded');
+  await expect(
+    panel.locator('li', { hasText: PARTS[part].name }).getByRole('button', { name: 'Trade' }),
+  ).toHaveCount(0);
   await panel.getByRole('button', { name: 'Close' }).click();
 
   // The world panel names the town and how it stands with the player.
   await page.locator('.title-card').click();
   await expect(page.getByTestId('neighbours')).toContainText(`${name}, to the`);
+});
+
+test('in phone landscape every side button stays on screen', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  // On the way in, close enough to visit, clear of the hall and homes.
+  const [sx, sy] = wayIn().find(([x, y]) => {
+    const d = Math.hypot(x - town.x, y - town.y);
+    return d <= NEIGHBOUR.near - 1 && d >= NEIGHBOUR.radius;
+  })!;
+  await open(page, {
+    ...base,
+    reveals: [...base.reveals, [town.x, town.y, 10]],
+    me: { x: sx, y: sy, facing: 0 },
+    pack: ['bike'],
+    vehicles: { bike: { x: sx, y: sy } },
+    riding: 'bike',
+    reached: [0],
+    neighbour: { ...base.neighbour, met: 0 },
+    body: { warmth: 1, fullness: 0.2 },
+    resources: { ...base.resources, food: 50 },
+  });
+  const buttons = page.locator('.side > button');
+  await expect(page.getByRole('button', { name: /^Visit / })).toBeVisible();
+  for (const box of await buttons.evaluateAll((els) =>
+    els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect),
+  )) {
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(390);
+  }
+  await context.close();
 });

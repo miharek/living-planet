@@ -23,6 +23,8 @@ import {
 } from '../sim/buildings';
 import {
   awaitsVan,
+  farOff,
+  hasVan,
   blocked,
   needOf,
   nextCost,
@@ -165,7 +167,11 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
           {BUILDINGS[plan.type].does}{' '}
           {far ? (
             // P3b: the stores do not reach a far plan.
-            'It is far from the stores, so it fills only by van: load the van at the stores and drive it here, or lay a road from the stores to it.'
+            hasVan(s) ? (
+              'It is far from the stores, so it fills only by van: load the van at the stores and drive it here, or lay a road from the stores to it.'
+            ) : (
+              'It is far from the stores, so it waits for a van to bring what it needs. Until you make one, cancel it and plan nearer home, where the stores reach.'
+            )
           ) : (
             <>
               Materials go to it as they come in
@@ -340,7 +346,9 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
                 const lonely = !why && BUILDINGS[id].workers > crew.total - crew.used;
                 const cost = nextCost(s, id);
                 // Too little stock never blocks: the plan waits, and the card says how long.
-                const wait = why ? null : readyText(readyIn(s, cost), blocked(s, cost));
+                // P3b: far from the stores, a plan fills only by van, so the wait is not said.
+                const far = !why && farOff(s, t);
+                const wait = why || far ? null : readyText(readyIn(s, cost), blocked(s, cost));
                 return (
                   <li key={id}>
                     <button
@@ -357,6 +365,13 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
                       {why && <span class="why">{why}</span>}
                       {wait && <span class="why">{wait}</span>}
                       {lonely && <span class="heads-up">Will stand idle: no free helper</span>}
+                      {far && (
+                        <span class="heads-up">
+                          {hasVan(s)
+                            ? 'Far from the stores: the van brings what it needs'
+                            : 'Far from the stores: waits for a van'}
+                        </span>
+                      )}
                     </button>
                   </li>
                 );

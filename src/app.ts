@@ -15,7 +15,7 @@ import {
 import { createScene, type Find } from './render/scene';
 import { fromSave, toSave } from './save/format';
 import { keepUnreadable, readSave, writeSave, writeSaveNow } from './save/storage';
-import { apply, cannotRide, type Action } from './sim/actions';
+import { apply, cannotRide, vehicleNear, type Action } from './sim/actions';
 import { advance, effectiveRates, wellFed } from './sim/economy';
 import { awayReport, type AwayReport } from './sim/explore';
 import { cannotEat, dawnCame, live, localHour, worn } from './sim/night';
@@ -102,6 +102,8 @@ effect(() => {
 });
 
 let popId = 0;
+/** How far above the last a pop made right after it stands, in pixels. */
+const POP_STACK = 26;
 
 /** The only way the game state changes on a player's move. */
 function act(action: Action) {
@@ -139,8 +141,11 @@ function act(action: Action) {
             .map((r) => `+${Math.round(result.state.produced[r] - before.produced[r])} ${r}`)
             .join(' ');
     // Kept on screen, as a cell in reach may lie just past its edge.
-    const x = Math.min(Math.max(at.x, 60), innerWidth - 60);
-    const pop = { id: ++popId, text, x, y: Math.max(at.y, 140) };
+    const x = Math.min(Math.max(at.x, 110), innerWidth - 110);
+    // One made right after another stacks above it rather than over it.
+    const y = Math.max(at.y, 140);
+    const under = pops.value.filter((p) => Math.abs(p.x - x) < 120 && p.y > y - 120).length;
+    const pop = { id: ++popId, text, x, y: y - under * POP_STACK };
     pops.value = [...pops.value, pop];
     setTimeout(() => (pops.value = pops.value.filter((p) => p !== pop)), 1400);
   }
@@ -158,7 +163,8 @@ function act(action: Action) {
   }
   // A part or a recipe found has its name and its sentence (docs/PLANET.md section 16).
   const loot = result.ok && action.type === 'search' && lootAt(before, action.x, action.y);
-  if (loot) toasts.value = [...toasts.peek(), lootLine(loot)];
+  // It is said now, before anything waiting, as it is the moment's news.
+  if (loot) toasts.value = [lootLine(loot), ...toasts.peek().filter((t) => t !== lootLine(loot))];
 }
 
 /** Set once this world is being replaced, so nothing saves over the new one. */
@@ -268,14 +274,20 @@ const visit = computed(() => {
 });
 
 // A toast for each place a scout comes upon, naming who found it (REWORK R3).
+const passing = new Set<string>();
 const journal = computed(() => state.value.journal);
 let noted = journal.peek().length;
 effect(() => {
   const now = journal.value;
   const fresh = now.slice(noted);
   noted = now.length;
-  if (fresh.length)
-    toasts.value = [...toasts.peek(), ...fresh.slice(-3).map((e) => foundLine(state.peek(), e))];
+  if (!fresh.length) return;
+  // Places seen on the way stand aside: one not yet shown gives way to newer ones, and a line
+  // already waiting is not queued twice, so a long ride leaves no backlog.
+  const lines = fresh.slice(-3).map((e) => foundLine(state.peek(), e));
+  const queue = toasts.peek().filter((t, i) => i === 0 || !passing.has(t));
+  lines.forEach((l) => passing.add(l));
+  toasts.value = [...queue, ...new Set(lines.filter((l) => !queue.includes(l)))];
 });
 
 // A toast as each helper starts on their own building (docs/PLANET.md section 10).
@@ -462,9 +474,11 @@ const lay = computed(() => {
   return at && at.x === Math.round(s.me.x) && at.y === Math.round(s.me.y) ? at : null;
 });
 /** Ride or Get off, for the button, or null when neither can be done here. */
-const ride = computed(() =>
-  cannotRide(state.value) ? null : state.value.riding ? 'Get off' : 'Ride',
-);
+const ride = computed(() => {
+  const s = state.value;
+  if (cannotRide(s)) return null;
+  return s.riding ? 'Get off' : `Ride the ${vehicleNear(s)}`;
+});
 const mapped = computed(() => state.value.mapped);
 effect(() => view.setMap(mapped.value, state.peek().origin));
 

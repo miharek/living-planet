@@ -38,9 +38,14 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
     const m = RECIPES[id].makes;
     return ('tool' in m && s.pack.includes(m.tool)) || id in s.made;
   };
-  // What can be made now first, then what waits on something, then what is carried; ranked
+  // What can be made now first, then the vehicles still to make (the next thing worth saving
+  // for), then what waits on something, then what is carried; ranked
   // once as the book opens, so a button never slides under the finger that just made a thing.
-  const rank = (id: RecipeId) => (has(id) ? 2 : ready(id) ? 0 : 1);
+  const vehicle = (id: RecipeId) => {
+    const m = RECIPES[id].makes;
+    return 'tool' in m && m.tool in VEHICLES;
+  };
+  const rank = (id: RecipeId) => (has(id) ? 3 : ready(id) ? 0 : vehicle(id) ? 1 : 2);
   const [order] = useState(() => [...ids].sort((a, b) => rank(a) - rank(b)));
   const hidden = ids.length - known.length;
   const parts = [...new Set(s.pack)].filter((p): p is PartId => p in PARTS);

@@ -639,6 +639,11 @@ export const NEIGHBOUR = {
   lags: [1, 2, 3],
   homes: [0, 4, 7, 10],
   folk: 4,
+  /** Each person stands `door` cells from their home toward the hall, `aside` to one side. */
+  door: 0.42,
+  aside: 0.1,
+  /** How far from its middle the hall and each home stop the explorer, in cells. */
+  walls: { hall: 0.45, home: 0.3 },
   holds: 3,
   price: {
     1: { wood: 40, food: 20 },

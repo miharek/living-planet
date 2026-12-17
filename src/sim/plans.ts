@@ -57,13 +57,23 @@ export const hasVan = (state: State) =>
  * store, and every road cell within `DELIVERY.step` of one of them, on and on.
  */
 function roadsFromStores(state: State): At[] {
+  const known = linkedBy.get(state.buildings);
+  if (known) return known;
   const roads = state.buildings.filter((b) => BUILDINGS[b.type].laid);
   const ends = stores(state);
   const on = roads.filter((r) => ends.some((e) => apart(r, e) <= DELIVERY.near));
+  const seen = new Set(on);
   for (let i = 0; i < on.length; i++)
-    for (const r of roads) if (!on.includes(r) && apart(r, on[i]!) <= DELIVERY.step) on.push(r);
+    for (const r of roads) {
+      if (seen.has(r) || apart(r, on[i]!) > DELIVERY.step) continue;
+      seen.add(r);
+      on.push(r);
+    }
+  linkedBy.set(state.buildings, on);
   return on;
 }
+/** Roads and stores are both buildings, so the same buildings link the same roads. */
+const linkedBy = new WeakMap<State['buildings'], At[]>();
 
 /**
  * Whether plan `i` waits for the van (P3b): it lies far from the stores, and no road from them

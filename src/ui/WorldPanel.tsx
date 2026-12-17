@@ -56,7 +56,7 @@ export function WorldPanel(props: Props) {
       {(view === 'main' || view === 'ledger' || view === 'journal' || view === 'research') && (
         <div class="tabs" role="group" aria-label="Panel">
           <button class="tab" aria-pressed={view === 'main'} onClick={() => setView('main')}>
-            Your world
+            World
           </button>
           <button class="tab" aria-pressed={view === 'ledger'} onClick={() => setView('ledger')}>
             Ledger

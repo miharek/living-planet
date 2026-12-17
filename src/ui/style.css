@@ -553,7 +553,10 @@ button:disabled {
   position: sticky;
   bottom: 0;
   flex-shrink: 0;
-  box-shadow: 0 -8px 12px #f6f8f9;
+  /* The second shadow fills the card's padding below it, so nothing peeks out under it. */
+  box-shadow:
+    0 -8px 12px #f6f8f9,
+    0 20px 0 20px #f6f8f9;
 }
 
 .modal h3 {
@@ -971,11 +974,25 @@ button {
   flex-basis: 100%;
 }
 
-.eat,
-.ride {
+/* Eat, Ride, the van's and the road's buttons and Visit, stacked up from above the one button;
+   on a short screen they wrap into a second column to the left. The left is the thumb stick's. */
+.side {
   position: fixed;
   right: 16px;
+  left: 16px;
   bottom: calc(148px + env(safe-area-inset-bottom));
+  top: calc(96px + env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column-reverse;
+  flex-wrap: wrap-reverse;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.side > button {
+  pointer-events: auto;
   min-height: 44px;
   padding: 0 18px;
   border: none;
@@ -983,38 +1000,8 @@ button {
   color: var(--ink);
 }
 
-.ride {
-  bottom: calc(204px + env(safe-area-inset-bottom));
-}
-
-/* The van's and the road's buttons, above Ride; the left is the thumb stick's (P3b). */
-.haul,
-.lay {
-  position: fixed;
-  right: 16px;
-  bottom: calc(260px + env(safe-area-inset-bottom));
-  min-height: 44px;
-  padding: 0 18px;
-  border: none;
-  font: inherit;
-  color: var(--ink);
-}
-
-.lay {
-  bottom: calc(316px + env(safe-area-inset-bottom));
-}
-
-/* The neighbouring town's button, above the rest, while the explorer is in it (P3c). */
-.visit {
-  position: fixed;
-  right: 16px;
-  bottom: calc(372px + env(safe-area-inset-bottom));
-  min-height: 44px;
-  padding: 0 18px;
-  border: none;
-  font: inherit;
+.side > .visit {
   font-weight: 600;
-  color: var(--ink);
 }
 
 .folk .does {

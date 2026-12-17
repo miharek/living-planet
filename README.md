@@ -74,6 +74,8 @@ Play it at https://miharek.github.io/living-planet/
   and, once they think warmly of you after two fair trades, learn the one recipe they teach.
   Its level follows yours a few days behind (or a level ahead), and it grows more homes as
   it does. Only they build in it; its hearths keep you warm at night.
+  Its homes never stand on anything you built before it was there, and its walls stop you
+  as your own do. Each part it offers says what it goes into.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

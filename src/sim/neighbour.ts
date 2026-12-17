@@ -13,6 +13,7 @@ import {
   type RecipeId,
 } from './recipes';
 import { RESOURCES, type Neighbour, type Resource, type State } from './state';
+import { covered } from './rooms';
 import { openAround, townAt } from './town';
 import { type Land } from './world';
 
@@ -90,16 +91,35 @@ export function townLevel(state: State): number {
   return 1 + lead(state.seed) + state.reached.filter((t) => state.time >= t + after).length;
 }
 
-/** The town's hall (its centre) and its homes, as many as its level has, on open ground. */
+/**
+ * The town's hall (its centre) and its homes, as many as its level has, on open ground. None
+ * stands on a cell the player's buildings cover or plans hold: saves from before the town
+ * could build where it now stands, and those stay theirs.
+ */
 export function homesOf(state: State): { x: number; y: number; hall: boolean }[] {
   const at = townAt(state);
   const homes = NEIGHBOUR.homes[Math.min(townLevel(state), NEIGHBOUR.homes.length - 1)]!;
+  const free = ({ x, y }: { x: number; y: number }) =>
+    !covered(state.seed, state.buildings, x, y) && !state.plans.some((p) => p.x === x && p.y === y);
   // Nearest the hall first, so a town that grows keeps every home it had.
   return openAround(state, at)
+    .filter(free)
     .slice(0, homes)
     .map((h) => ({ ...h, hall: false }))
-    .concat({ ...at, hall: true })
+    .concat(free(at) ? [{ ...at, hall: true }] : [])
     .reverse();
+}
+
+/** Whether a step from (x, y) to (nx, ny) goes into the town's hall or a home (walls). */
+export function intoTown(state: State, x: number, y: number, nx: number, ny: number): boolean {
+  const at = townAt(state);
+  if (Math.hypot(nearX(at.x - x), at.y - y) > NEIGHBOUR.radius + 2) return false;
+  return homesOf(state).some((h) => {
+    const r = h.hall ? NEIGHBOUR.walls.hall : NEIGHBOUR.walls.home;
+    const to = Math.hypot(nearX(nx - h.x), ny - h.y);
+    // Anyone already inside may walk out.
+    return to < r && to < Math.hypot(nearX(x - h.x), y - h.y);
+  });
 }
 
 /** The people with a card: one at each of the first homes, by its door. */
@@ -113,7 +133,10 @@ export function townsfolk(state: State) {
     // By their door, which faces the hall.
     const [dx, dy] = [at.x - home.x, at.y - home.y];
     const d = Math.hypot(dx, dy) || 1;
-    const [x, y] = [home.x + (0.42 * dx) / d + 0.1, home.y + (0.42 * dy) / d];
+    const [x, y] = [
+      home.x + (NEIGHBOUR.door * dx) / d + NEIGHBOUR.aside,
+      home.y + (NEIGHBOUR.door * dy) / d,
+    ];
     return { name, ...WORK[(first + i) % WORK.length]!, x, y };
   });
 }

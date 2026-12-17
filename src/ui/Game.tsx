@@ -36,8 +36,8 @@ interface Props {
   doNearest: () => void;
   /** Whether the explorer can eat a meal now, from the town's food. */
   canEat: ReadonlySignal<boolean>;
-  /** Ride or Get off, when the bike can be got on or off here, or null (P3a). */
-  ride: ReadonlySignal<'Ride' | 'Get off' | null>;
+  /** "Ride the bike" or Get off, when a vehicle can be got on or off here, or null (P3a). */
+  ride: ReadonlySignal<string | null>;
   /** Load the van or Unload, when the van can do either here, or null (P3b). */
   haul: ReadonlySignal<'Load the van' | 'Unload' | null>;
   /** The cell underfoot a road can be laid on while riding, or null (P3b). */
@@ -136,33 +136,38 @@ export function Game(props: Props) {
           Recipes
         </button>
       )}
-      {props.canEat.value && !selected.value && props.who.value === null && !modal && (
-        <button class="eat card" onClick={() => act({ type: 'eat' })}>
-          Eat
-        </button>
-      )}
-      {props.ride.value && !selected.value && props.who.value === null && !modal && (
-        <button class="ride card" onClick={() => act({ type: 'ride' })}>
-          {props.ride.value}
-        </button>
-      )}
-      {props.haul.value && !selected.value && props.who.value === null && !modal && (
-        <button class="haul card" onClick={() => act({ type: 'haul' })}>
-          {props.haul.value}
-        </button>
-      )}
-      {props.lay.value && !selected.value && props.who.value === null && !modal && (
-        <button
-          class="lay card"
-          onClick={() => act({ type: 'craft', recipe: 'road', ...props.lay.value! })}
-        >
-          Lay road
-        </button>
-      )}
-      {props.visit.value && !selected.value && props.who.value === null && !modal && (
-        <button class="visit card" onClick={() => (panel.value = 'town')}>
-          Visit {props.visit.value}
-        </button>
+      {/* The side buttons, stacked from the bottom; a short screen wraps them leftward. */}
+      {!selected.value && props.who.value === null && !modal && (
+        <div class="side">
+          {props.canEat.value && (
+            <button class="eat card" onClick={() => act({ type: 'eat' })}>
+              Eat
+            </button>
+          )}
+          {props.ride.value && (
+            <button class="ride card" onClick={() => act({ type: 'ride' })}>
+              {props.ride.value}
+            </button>
+          )}
+          {props.haul.value && (
+            <button class="haul card" onClick={() => act({ type: 'haul' })}>
+              {props.haul.value}
+            </button>
+          )}
+          {props.lay.value && (
+            <button
+              class="lay card"
+              onClick={() => act({ type: 'craft', recipe: 'road', ...props.lay.value! })}
+            >
+              Lay road
+            </button>
+          )}
+          {props.visit.value && (
+            <button class="visit card" onClick={() => (panel.value = 'town')}>
+              Visit {props.visit.value}
+            </button>
+          )}
+        </div>
       )}
       {modal}
     </>

@@ -33,7 +33,7 @@ test('the explorer gets in the car, lays a road, and drives faster on it', async
     vehicles: { car: { x: 0.5, y: 0 } },
     buildings: roads,
   });
-  await page.getByRole('button', { name: 'Ride', exact: true }).click();
+  await page.getByRole('button', { name: 'Ride the car' }).click();
   await expect.poll(async () => (await world(page)).riding).toBe('car');
   await page.getByRole('button', { name: 'Lay road' }).click();
   await expect
@@ -99,7 +99,7 @@ test('the van loads at the stores, drives to a far plan and fills it', async ({ 
   });
   // Far from the stores, the plan waits however long the stores hold enough.
   expect((await world(page)).plans).toHaveLength(1);
-  await page.getByRole('button', { name: 'Ride', exact: true }).click();
+  await page.getByRole('button', { name: 'Ride the van' }).click();
   await page.getByRole('button', { name: 'Load the van' }).click();
   await expect.poll(async () => (await world(page)).cargo).toEqual({ wood: 15 });
   // Driven out along the open line until the plan is close.
@@ -116,4 +116,14 @@ test('the van loads at the stores, drives to a far plan and fills it', async ({ 
   const after = await world(page);
   expect(after.buildings).toContainEqual({ type: 'hut', x: at.x, y: at.y });
   expect(after.cargo).toEqual({});
+});
+
+test('Ride names the vehicle it takes: the nearest of two', async ({ page }) => {
+  await open(page, {
+    ...base,
+    pack: ['car', 'van'],
+    vehicles: { car: { x: 0.2, y: 0 }, van: { x: -1, y: 0 } },
+  });
+  await page.getByRole('button', { name: 'Ride the car' }).click();
+  await expect.poll(async () => (await world(page)).riding).toBe('car');
 });

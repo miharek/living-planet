@@ -34,7 +34,7 @@ test('the explorer gets on the bike, rides it, and gets off, and the bike stays'
   page,
 }) => {
   await withBike(page);
-  await page.getByRole('button', { name: 'Ride', exact: true }).click();
+  await page.getByRole('button', { name: 'Ride the bike' }).click();
   await expect.poll(async () => (await world(page)).riding).toBe('bike');
   await expect(page.getByRole('button', { name: 'Get off' })).toBeVisible();
   await page.locator('#scene canvas').focus();
@@ -51,7 +51,7 @@ test('the explorer gets on the bike, rides it, and gets off, and the bike stays'
   const after = await world(page);
   expect(after.vehicles.bike).toEqual(left);
   expect(after.riding).toBeNull();
-  await expect(page.getByRole('button', { name: 'Ride', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ride the bike' })).toHaveCount(0);
 });
 
 test('riding goes three times as far as walking in the same time', async ({ page }) => {

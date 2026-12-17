@@ -669,3 +669,51 @@ Along the way:
 - The phone thumb test now waits until the walk has gone a cell, as the W test does, instead
   of a fixed 1.2 seconds: on seed 1 home sits against the water, the walk slides along it, and
   under a loaded test run it fell just short. What it checks is unchanged.
+
+## P3 review fixes (17 December 2026)
+
+The review of P3a to P3c found one broken rule and a set of screen faults. Plan, most severe
+first:
+
+1. **The town never stands on the player's things.** Saves of versions 8 to 10 could build or
+   plan anywhere explored, so a hut may already stand where the neighbour's homes go. The town
+   stays where the seed puts it (moving it would need a new save field for an edge case), but
+   its hall and homes skip every cell the player's buildings cover or plans hold, and take the
+   next open cells instead. Nothing of the player's moves or is lost.
+2. **The van's button is cheap.** The roads a van can follow from the stores are worked out
+   once per set of buildings, not once per plan per tick, and the walk over them keeps a set.
+3. **Townsfolk spots** (`NEIGHBOUR.door`, `NEIGHBOUR.aside`) and the **town's walls**
+   (`NEIGHBOUR.walls`) live in balance.ts. The hall and homes stop walking and riding, as the
+   player's walls do; anyone already inside may walk out.
+4. **A find's thing is said at once.** Its toast goes to the front of the queue. Places first
+   seen on the way stand aside: one not yet shown is dropped when newer ones come, and a line
+   already waiting is not queued twice. Toasts with more behind them show for half as long.
+5. **Town trades stay put.** The offers are fixed as the panel opens; one traded says so in its
+   place, so the next Trade button never slides under the finger. Each offer names the recipe
+   that uses the part.
+6. **Far plans are said before and after.** A build card on far land says the van brings what
+   it needs; a far plan with no van yet says it waits until one is made.
+7. **Ride says what**: "Ride the van". The nearest one is taken; stepping closer to another
+   chooses it.
+8. **The side buttons stack** in one column from the bottom and wrap to a second column on a
+   short screen, so none leaves the screen in phone landscape.
+9. **The bike is in sight**: the book lists the vehicles not yet made right after what can be
+   made now, and the intro says a bike's parts lie out there.
+10. Toasts on a phone start below the title card, pops made one after another stack upward, the
+    first panel tab reads "World", and nothing peeks out under a panel's sticky Close button.
+
+Left: vehicles still go through forest. Barring forest would move every seed's town (its site
+is found over land a bike crosses) and the rides the tests take; hiding crowns around the rider
+needs the tree instances redrawn as they move. Both are larger than this fix.
+
+Tests that prove it:
+
+- Seeds 1 to 3: a hut on a cell where a town home would stand, saved as version 10 and loaded,
+  is kept, and no town home or hall stands on any cell a player building covers or a plan
+  holds; the town still has its full count of homes.
+- Walking into a town home from outside stops at its wall; walking out of one from inside does
+  not.
+- The van's haul button over 300 road cells takes less than a few milliseconds.
+- Townsfolk stand `NEIGHBOUR.door` from their home toward the hall.
+- E2E: the trade list keeps its order after a trade, with "Traded" where the offer was; Ride
+  names the vehicle; the side buttons are all on screen at 844 by 390.
