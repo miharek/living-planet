@@ -660,6 +660,8 @@ Discovery:
 - Old roads under the grass that lead to buried towns.
 - A bottle on the shore with a map to another shore.
 - A record of firsts: first to cross the sea, first into a cave, with the day.
+- Whales that pass the coast in one season, on a route the seed draws. Follow
+  them and they lead to their feeding grounds, far out at sea.
 
 Society:
 
@@ -679,6 +681,8 @@ Learning:
   trades.
 - Locks in ruins that open with a little logic or arithmetic.
 - A weather station that lets the player read tomorrow's sky.
+- A lead line with tallow in its foot: a sounding reads the depth and brings
+  up the sea bed, sand, shell or mud, and marks it on the chart.
 
 Conflict:
 
@@ -700,6 +704,9 @@ Nature:
 - Riding: a tamed animal before the bike.
 - Land that answers what is done to it: fell the forest and the deer go.
 - A volcano that warns for days before it wakes.
+- Tides set by the moon. At low water a causeway or a wreck's ribs show on
+  the flats, to be reached on foot before the sea comes back.
+- A reef that gives fish and shell, and fades if it is fished too hard.
 
 Trade:
 
@@ -707,6 +714,8 @@ Trade:
 - Routes the player sets, driven by helpers along roads and sea lanes.
 - A town that grows known for one thing, by what the player chose to make.
 - Deals with a speaker that last a year and can be kept or broken.
+- A harbour on another continent, built from goods the ship carries there:
+  the first plan the player places away from home's land.
 
 Making:
 
@@ -721,6 +730,8 @@ Travel:
 - Signposts and a compass. A lighthouse that guides ships home.
 - Stations the player has built, between which travel is quick.
 - An airship that drifts with the wind.
+- Currents and trade winds the seed lays across the seas. A boat going with
+  them goes faster; a bottle dropped in one comes ashore where it leads.
 
 Mystery:
 
