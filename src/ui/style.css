@@ -852,3 +852,40 @@ button {
 .projects button {
   min-height: 44px;
 }
+
+/* The thumb stick, where the left thumb lands (docs/PLANET.md section 5). */
+.stick {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.22);
+  border: 2px solid rgb(255 255 255 / 0.55);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.stick[hidden] {
+  display: none;
+}
+.stick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: var(--shadow);
+}
+
+/* The one button, lower right: does the nearest thing and names it. */
+.do {
+  position: fixed;
+  right: 16px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  min-height: 56px;
+  padding: 0 22px;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+}

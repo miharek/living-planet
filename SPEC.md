@@ -18,8 +18,10 @@ is away, and its people have purposes, improve their own buildings, vote, can re
 leave to found towns of their own. It runs in the browser on desktop and phone from one
 codebase, with no server and no AI.
 
-Until step P1 lands, the code is still the town builder on a floating island that sections
-3 onwards describe.
+Step P1a put the town on a planet the character walks (`docs/PLANET.md` sections 4 and 5,
+`src/sim/planet.ts`, `src/render/camera.ts`, `src/render/globe.ts`). The town rules in
+sections 3 onwards still hold around home; where they speak of the island, the mist or the
+fixed view, read the planet, the hazed land not yet explored, and the follow camera.
 
 ## 2. Hard rules
 

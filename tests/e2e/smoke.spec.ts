@@ -3,7 +3,7 @@ import type { Action } from '../../src/sim/actions';
 import { findHere, placeAt } from '../../src/sim/finds';
 import { placeName } from '../../src/sim/names';
 import { INSIGHTS } from '../../src/sim/insights';
-import { AROUND, disc, key, revealed, revealedTiles, terrain } from '../../src/sim/world';
+import { AROUND, disc, revealed, revealedTiles, terrain } from '../../src/sim/world';
 import { apply } from '../../src/sim/actions';
 import { canBuild, idle } from '../../src/sim/buildings';
 import { helpers } from '../../src/sim/economy';
@@ -95,6 +95,7 @@ test('tapping the centre opens the tile sheet, and a hut adds two helpers', asyn
     `Wood${START_RESOURCES.wood - 15}150`,
   );
   await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toBeHidden();
 
   await page.mouse.click(c.x, c.y);
   await sheet(page).getByRole('button', { name: 'Remove' }).click();
@@ -137,59 +138,9 @@ test('with a mouse: a right click selects nothing, and land shows a pointer', as
   const canvas = page.locator('#scene canvas');
   await page.mouse.move(c.x, c.y);
   await expect(canvas).toHaveCSS('cursor', 'pointer');
-  await page.mouse.move(4, page.viewportSize()!.height - 4);
-  await expect(canvas).not.toHaveCSS('cursor', 'pointer');
   await page.mouse.click(c.x, c.y, { button: 'right' });
   await page.waitForTimeout(200);
   await expect(sheet(page)).toHaveCount(0);
-});
-
-test('with a keyboard: Enter closes the intro, arrows look around', async ({ page }) => {
-  await page.goto('/?seed=1&hour=12');
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  const at = () => page.evaluate(() => (window as unknown as Hooks).screenOf(1, 0));
-  // Zoomed in first: the small start island leaves little room to pan.
-  const far = await at();
-  await page.keyboard.press('+');
-  await page.keyboard.press('+');
-  const before = await at();
-  expect(before.x - 640).toBeGreaterThan((far.x - 640) * 1.4);
-  await page.keyboard.press('ArrowRight');
-  // The view glides over a dozen frames, which software drawing in tests makes slow.
-  await expect.poll(async () => (await at()).x, { timeout: 10_000 }).toBeLessThan(before.x - 50);
-});
-
-test('with a keyboard alone: Tab to the map, arrows pick a tile, Enter opens it', async ({
-  page,
-}) => {
-  await open(page);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
-  await expect(sheet(page)).toHaveAttribute('data-tile', '0,0');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await expect(sheet(page)).not.toHaveAttribute('data-tile', '0,0');
-  const [x, y] = (await sheet(page).getAttribute('data-tile'))!.split(',').map(Number);
-  const at = (t: { x: number; y: number }) =>
-    page.evaluate((t) => (window as unknown as Hooks).screenOf(t.x, t.y), t);
-  // The tile opened is the one shown to the right of the start tile.
-  const start = await at({ x: 0, y: 0 });
-  const next = await at({ x: x!, y: y! });
-  expect(next.x).toBeGreaterThan(start.x + 20);
-  expect(Math.abs(next.y - start.y)).toBeLessThan(12);
-  // Building from the sheet by keyboard hands focus back to the map, on the same tile.
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Enter');
-  await expect(sheet(page)).toHaveAttribute('data-tile', `${x},${y}`);
-  // Focused directly: WebKit, like Safari by default, does not Tab to buttons.
-  await sheet(page).getByRole('button', { name: /^Hut/ }).focus();
-  await page.keyboard.press('Enter');
-  await expect(sheet(page).getByRole('heading')).toHaveText('Hut');
-  await expect(page.locator('#scene canvas')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(sheet(page)).toHaveAttribute('data-tile', `${x},${y}`);
 });
 
 test('on a wide screen the sheet is a panel at the side showing every building', async ({
@@ -216,28 +167,6 @@ test('the clock runs', async ({ page }) => {
   await expect(page.getByText('midday')).toBeVisible({ timeout: 5000 });
 });
 
-test('a click selects a tile, a drag pans instead, and the wheel zooms', async ({ page }) => {
-  await open(page);
-  const c = centre(page);
-  await page.mouse.click(c.x, c.y);
-  await expect(sheet(page)).toHaveAttribute('data-tile', '0,0');
-  await sheet(page).getByRole('button', { name: 'Close' }).click();
-  await expect(sheet(page)).toHaveCount(0);
-
-  await page.mouse.move(c.x, c.y);
-  await page.mouse.down();
-  await page.mouse.move(c.x - 200, c.y, { steps: 8 });
-  await page.mouse.up();
-  await expect(sheet(page)).toHaveCount(0);
-  await page.mouse.click(c.x, c.y);
-  await expect(sheet(page)).not.toHaveAttribute('data-tile', '0,0');
-
-  const canvas = page.locator('#scene canvas');
-  const before = await canvas.screenshot();
-  await page.mouse.wheel(0, -400);
-  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
-});
-
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -248,9 +177,8 @@ test.describe('on a phone', () => {
       const { screenOf } = window as unknown as {
         screenOf: (x: number, y: number) => { x: number; y: number };
       };
-      // Measured out in the mist, where the ground is level: the slopes of the land would
-      // add their rise to the camera's scale, which is what this guards.
-      return screenOf(21, 21).y - screenOf(20, 20).y;
+      // At the first view, a cell in front of the character, from its near edge to its far one.
+      return screenOf(0, 1).y - screenOf(0, 0).y;
     });
     expect(tall).toBeGreaterThanOrEqual(44);
   });
@@ -286,52 +214,11 @@ test.describe('on a phone', () => {
     await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
     await expect(sheet(page)).toHaveCount(0);
   });
-
-  test('a two-finger twist turns the view and settles on an eighth', async ({
-    page,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'two-finger touches are sent through Chrome only');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await open(page);
-    const at = () =>
-      page.evaluate(() =>
-        (
-          window as unknown as { screenOf: (x: number, y: number) => { x: number; y: number } }
-        ).screenOf(2, 0),
-      );
-    const start = await at();
-    const c = centre(page);
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', turn: number) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints:
-          type === 'touchEnd'
-            ? []
-            : [
-                { x: c.x - 80 * Math.cos(turn), y: c.y - 80 * Math.sin(turn), id: 1 },
-                { x: c.x + 80 * Math.cos(turn), y: c.y + 80 * Math.sin(turn), id: 2 },
-              ],
-      });
-    // Half a radian clockwise: past half an eighth, so it settles a whole eighth on.
-    await touch('touchStart', 0);
-    for (const turn of [0.1, 0.2, 0.3, 0.4, 0.5]) await touch('touchMove', turn);
-    await touch('touchEnd', 0);
-    await expect(sheet(page)).toHaveCount(0);
-    const twisted = await at();
-    expect(twisted.y).toBeGreaterThan(start.y + 10);
-    // Q turns back an eighth, to the start, and E turns on to where the twist settled.
-    await page.keyboard.press('q');
-    expect((await at()).y).toBeCloseTo(start.y, 0);
-    await page.keyboard.press('e');
-    expect((await at()).y).toBeCloseTo(twisted.y, 0);
-  });
 });
 
 type Hooks = {
   act: (a: Action) => void;
-  screenOf: (x: number, y: number) => { x: number; y: number };
+  screenOf: (x: number, y: number, lift?: number) => { x: number; y: number };
   peek: () => State;
 };
 
@@ -358,57 +245,6 @@ test('a click on rock picks that cell, though the rock rises above the ground', 
     await expect(sheet(page)).toHaveAttribute('data-tile', `${r.x},${r.y}`);
     await page.keyboard.press('Escape');
   }
-});
-
-test.describe('turning the view', () => {
-  // Turns glide over a dozen frames; with less motion they are instant, so a cell's place on
-  // screen can be read straight after.
-  test.beforeEach(async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await open(page);
-  });
-  const at = (page: Page) => page.evaluate(() => (window as unknown as Hooks).screenOf(2, 0));
-
-  test('E and Q turn it an eighth each way, and a click still finds its cell', async ({ page }) => {
-    const start = await at(page);
-    await page.keyboard.press('e');
-    const turned = await at(page);
-    // An eighth clockwise: a cell right of the middle swings down the screen.
-    expect(turned.y).toBeGreaterThan(start.y + 10);
-    await page.mouse.click(turned.x, turned.y);
-    await expect(sheet(page)).toHaveAttribute('data-tile', '2,0');
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('q');
-    const back = await at(page);
-    expect(back.x).toBeCloseTo(start.x, 0);
-    expect(back.y).toBeCloseTo(start.y, 0);
-  });
-});
-
-test('a scout walks out, and the mist rolls back as they go', async ({ page }) => {
-  await open(page, 10, false);
-  const at = await page.evaluate(() => (window as unknown as Hooks).screenOf(4, 0));
-  await page.mouse.click(at.x, at.y);
-  await expect(sheet(page).getByRole('heading')).toHaveText('Unknown land');
-  await expect(sheet(page)).toContainText('can walk out and see what lies here');
-  await sheet(page).getByRole('button', { name: 'Send a scout 6 supplies' }).click();
-  // The sheet closes, the supplies go with the scout, and the new land is well inside the screen.
-  await expect(sheet(page)).toHaveCount(0);
-  expect((await current(page)).resources.supplies).toBe(6);
-  expect((await current(page)).trips).toHaveLength(1);
-  // Four cells there at a cell a second.
-  await expect
-    .poll(async () => revealed(await current(page)).has(key(4, 0)), { timeout: 10_000 })
-    .toBe(true);
-  const now = await page.evaluate(() => (window as unknown as Hooks).screenOf(4, 0));
-  const { width, height } = page.viewportSize()!;
-  const side = Math.min(width * 0.3, 220);
-  expect(now.x).toBeGreaterThanOrEqual(side - 2);
-  expect(now.x).toBeLessThanOrEqual(width - side + 2);
-  expect(now.y).toBeGreaterThanOrEqual(height * 0.25 - 2);
-  expect(now.y).toBeLessThanOrEqual(height * 0.7 + 2);
-  await page.mouse.click(now.x, now.y);
-  await expect(sheet(page).getByRole('heading')).not.toHaveText('Unknown land');
 });
 
 test('the journal names the places scouts found, and shows the way there', async ({ page }) => {
@@ -546,7 +382,8 @@ test('resting a building frees its helper for one that stands idle', async ({ pa
   );
 
   await page.keyboard.press('Escape');
-  await page.mouse.click(c.x, c.y);
+  const camp = await page.evaluate(() => (window as unknown as Hooks).screenOf(0, 0));
+  await page.mouse.click(camp.x, camp.y);
   await sheet(page).getByRole('button', { name: 'Rest' }).click();
   await expect(sheet(page)).toContainText('Resting: its helper is free for other work.');
   expect(idle(await current(page)).filter(Boolean)).toHaveLength(0);
@@ -727,22 +564,6 @@ test('clearing a forest tile turns it to grass you can build on', async ({ page 
   await expect(sheet(page).getByRole('heading')).toHaveText('Grass');
 });
 
-test('a returning player sees their town in the middle of the screen', async ({ page }) => {
-  const { state } = grow(1, ['hut']);
-  const away = { ...state, reveals: [[0, 0, 8]] as [number, number, number][] };
-  const town = { ...away, buildings: [{ type: 'hut' as const, x: 6, y: -4 }] };
-  await page.addInitScript(
-    (save) => localStorage.setItem('living-planet.save', JSON.stringify(save)),
-    toSave(town, Date.now()),
-  );
-  await page.goto('/?still');
-  await page.waitForSelector('#scene canvas[data-frames]');
-  const at = await page.evaluate(() => (window as unknown as Hooks).screenOf(6, -4));
-  const c = centre(page);
-  expect(Math.abs(at.x - c.x)).toBeLessThan(4);
-  expect(Math.abs(at.y - c.y)).toBeLessThan(4);
-});
-
 test('building a landmark is told in a toast', async ({ page }) => {
   const base = grow(1, ['hut']).state;
   const world = {
@@ -776,6 +597,8 @@ test('a find on explored land is searched once, from its sheet', async ({ page }
   const find = disc(0, 0, 12)
     .filter(([x, y]) => findHere(world, x, y))
     .sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0]!;
+  // The character stands beside it, so it is in view.
+  world.me = { x: find[0], y: find[1] + 1, facing: Math.PI };
   await page.addInitScript(
     (save) => localStorage.setItem('living-planet.save', JSON.stringify(save)),
     toSave(world, Date.now()),
@@ -865,18 +688,32 @@ test('people walk to work at dawn, and a tap on one says who they are', async ({
   const leave = (24 + LIFE.leave + LIFE.spread * p.rest - START_HOUR) * H;
   const time = leave + (p.toWork.length - 1) / 2 / LIFE.speed;
   expect(pose(p, time).doing).toBe('to work');
+  const { x, z } = pose(p, time);
+  // The character stands a little way off, so the walker is in view.
   await page.addInitScript(
     (save) => localStorage.setItem('living-planet.save', JSON.stringify(save)),
-    toSave({ ...state, time }, Date.now()),
+    toSave({ ...state, time, me: { x: x + 1, y: z + 1, facing: 0 } }, Date.now()),
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
-  const { x, z } = pose(p, time);
-  const at = await page.evaluate(
-    ([px, pz]) => (window as unknown as Hooks).screenOf(px!, pz!),
+  const screen = () =>
+    page.evaluate(([px, pz]) => (window as unknown as Hooks).screenOf(px!, pz!), [x, z]);
+  // The camera glides to the character after loading; tap once it has settled.
+  let at = await screen();
+  await expect
+    .poll(async () => {
+      const now = await screen();
+      const still = Math.hypot(now.x - at.x, now.y - at.y) < 0.5;
+      at = now;
+      return still;
+    })
+    .toBe(true);
+  // On the walker's body, halfway up: seen close, a person stands well above the ground.
+  const body = await page.evaluate(
+    ([px, pz]) => (window as unknown as Hooks).screenOf(px!, pz!, 0.07),
     [x, z],
   );
-  await page.mouse.click(at.x, at.y - 6);
+  await page.mouse.click(body.x, body.y);
   const card = page.locator('[data-person]');
   await expect(card.getByRole('heading')).toHaveText(p.name);
   await expect(card).toContainText('Walking to the woodcutter.');

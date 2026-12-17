@@ -29,13 +29,76 @@ export const TERRAIN = {
   forestMoistureAbove: 0.538,
 };
 
+/**
+ * The home planet (docs/PLANET.md section 4): a map of cells that wraps east to west, with ice
+ * at both poles. Noise is sampled on a sphere of radius width / 2π, so a cell is one unit.
+ */
+export const PLANET = {
+  width: 8192,
+  height: 4096,
+  /** Explored land is kept by chunks this many cells a side. */
+  chunk: 16,
+  /** Cells around the character that count as seen while walking. */
+  sight: 20,
+  /** Past this latitude, in degrees, lies ice that cannot be crossed. */
+  iceFrom: 72,
+  /** A new world starts between these latitudes, north or south. */
+  startLatitudes: [30, 50],
+  /** Continents: octaves of noise over thousands of cells, and the share of the sea. */
+  continents: [
+    { weight: 0.55, scale: 1100 },
+    { weight: 0.3, scale: 420 },
+    { weight: 0.15, scale: 140 },
+  ],
+  seaBelow: 0.5,
+  /** Continent noise this far over the sea is beach. */
+  coast: 0.008,
+  /** Continent noise this far over the sea starts to raise mountains. */
+  mountainsFrom: 0.16,
+  /** Lakes stay within regions where this noise, over hundreds of cells, is low. */
+  lakes: [{ weight: 1, scale: 90 }],
+  lakesBelow: 0.48,
+  /** Rivers follow the middle line of this noise, narrow and winding. */
+  rivers: [
+    { weight: 0.7, scale: 260 },
+    { weight: 0.3, scale: 70 },
+  ],
+  riverWidth: 0.0045,
+  /** Dry belts, by distance from the equator in degrees, turn open land to sand where dry. */
+  dryLatitudes: [15, 35],
+  dryBelow: 0.47,
+} as const;
+
+/** The land drawn around the character: a disc this many cells across, moved in steps. */
+export const VIEW = {
+  radius: 32,
+  step: 6,
+  /** The nearest-thing button reaches this far from the character, in cells. */
+  reach: 1.6,
+  /** Walk actions are sent this often while the player asks to walk, in seconds. */
+  tick: 0.1,
+};
+
+/** How the character moves (docs/PLANET.md section 5): about an hour to walk around the world. */
+export const WALK = {
+  /** Cells a second on foot. */
+  speed: 2.2,
+  /** The longest a single walk action may last, in seconds. */
+  longest: 1,
+};
+
 /** What a new world reveals and guarantees in sight of its start tile (SPEC section 8). */
 export const START = {
   revealRadius: 3,
   nearRadius: 3,
   minForest: 3,
-  minWater: 2,
+  minWater: 4,
   minRock: 1,
+  /** Grass and sand cells in sight of the start: room for a town (docs/PLANET.md, P1a). */
+  minOpen: 14,
+  /** Of the cells within `wideRadius`, at least this share is land: room to explore on foot. */
+  wideRadius: 10,
+  minLandShare: 0.7,
 };
 
 /** Clearing a forest or rock tile to grass: what it costs and gives (SPEC section 11a). */

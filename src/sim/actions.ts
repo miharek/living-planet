@@ -1,4 +1,5 @@
-import { CLEAR, GATHER, RAISE_GROWTH, UPGRADE } from '../balance';
+import { CLEAR, GATHER, PLANET, RAISE_GROWTH, UPGRADE } from '../balance';
+import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
   article,
   BUILDINGS,
@@ -32,7 +33,9 @@ export type Action =
   | { type: 'first'; x: number; y: number }
   | { type: 'cancel'; x: number; y: number }
   /** Chooses what the schools' knowledge goes to (docs/EVOLVE.md, E2). */
-  | { type: 'study'; project: string };
+  | { type: 'study'; project: string }
+  /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
+  | { type: 'walk'; dx: number; dy: number; seconds: number };
 
 export type Result = { ok: true; state: State } | { ok: false; reason: string };
 
@@ -44,6 +47,8 @@ const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
  * Whatever the move brings in goes on to waiting plans at once.
  */
 export function apply(state: State, action: Action): Result {
+  // Walking brings nothing in: it skips the plans and scouts, as it comes many times a second.
+  if (action.type === 'walk') return walk(state, action.dx, action.dy, action.seconds);
   const result = move(state, action);
   return result.ok ? { ok: true, state: settle(deliver(scout(result.state))) } : result;
 }
@@ -72,6 +77,8 @@ function move(state: State, action: Action): Result {
       const why = studyable(state, action.project);
       return why ? fail(why) : { ok: true, state: { ...state, studying: action.project } };
     }
+    case 'walk':
+      return walk(state, action.dx, action.dy, action.seconds);
     case 'explore': {
       const reason = cannotSend(state, action.x, action.y);
       return reason ? fail(reason) : { ok: true, state: send(state, action.x, action.y) };
@@ -268,4 +275,44 @@ export function cannotGather(state: State, x: number, y: number): string | null 
   const { tiles, day } = state.gathered;
   if (day === clock(state).day && tiles.includes(key(x, y))) return 'Already gathered today';
   return null;
+}
+
+/** A walker's steps are this long at most, so they cannot step over a cell of water. */
+const STEP = 0.25;
+
+/**
+ * Moves the character (docs/PLANET.md section 5). Water and ice stop them; along a shore they
+ * slide. East and west wrap around the planet; the place is kept within half a world of home.
+ */
+function walk(state: State, dx: number, dy: number, seconds: number): Result {
+  if (![dx, dy, seconds].every(Number.isFinite)) return fail('That is not a way to walk.');
+  const len = Math.hypot(dx, dy);
+  if (len === 0) return { ok: true, state };
+  const [ux, uy] = len > 1 ? [dx / len, dy / len] : [dx, dy];
+  const open = (x: number, y: number) =>
+    !BARRIER.includes(terrain(state, Math.round(x), Math.round(y)));
+  let { x, y } = state.me;
+  let left = stride(seconds) * Math.min(len, 1);
+  while (left > 1e-9) {
+    const d = Math.min(STEP, left) / Math.min(len, 1);
+    left -= Math.min(STEP, left);
+    if (open(x + ux * d, y + uy * d)) [x, y] = [x + ux * d, y + uy * d];
+    else if (ux && open(x + ux * d, y)) x += ux * d;
+    else if (uy && open(x, y + uy * d)) y += uy * d;
+    else break;
+  }
+  const place = { x: nearX(x), y };
+  const seen = chunksAround(
+    state.origin.x + Math.round(place.x),
+    state.origin.y + Math.round(place.y),
+    PLANET.sight,
+  ).filter((c) => !state.mapped.includes(c));
+  return {
+    ok: true,
+    state: {
+      ...state,
+      me: { ...place, facing: Math.atan2(ux, uy) },
+      mapped: seen.length ? [...state.mapped, ...seen] : state.mapped,
+    },
+  };
 }

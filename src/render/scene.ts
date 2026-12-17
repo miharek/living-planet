@@ -2,10 +2,12 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  Group,
   CanvasTexture,
   Color,
   DirectionalLight,
   DoubleSide,
+  Fog,
   HemisphereLight,
   IcosahedronGeometry,
   InstancedMesh,
@@ -33,7 +35,10 @@ import { hash2 } from '../sim/hash';
 import { noResources, RESOURCES, type Placed, type Resource } from '../sim/state';
 import type { Season } from '../sim/time';
 import { key, type Terrain, type Tile } from '../sim/world';
-import { createCamera, START_YAW } from './camera';
+import { W } from '../sim/planet';
+import { bendAll, bendAt } from './bend';
+import { createCamera, START_YAW, viewDir } from './camera';
+import { createGlobe } from './globe';
 import { attachInput } from './input';
 import { createLand, WATER_LEVEL, type Land } from './land';
 import {
@@ -87,9 +92,6 @@ const WORK_SPOTS: Partial<Record<Placed['type'], [number, number, number][]>> = 
 const WORK_SPOT: [number, number, number] = [0.34, 0, 0.32];
 /** Buildings turn by a seeded quarter turn and up to this much more either way, in radians. */
 const TURN_WOBBLE = 0.08;
-/** The view turns in eighths, gliding over this many frames. */
-const EIGHTH = Math.PI / 4;
-const TURN_FRAMES = 12;
 /** Moving water draws at most this many frames a second. */
 const FPS = 30;
 /** The selection ring: where it fades in, is brightest and fades out, from a cell's centre. */
@@ -97,6 +99,13 @@ const RING_RADII = [0.31, 0.4, 0.47] as const;
 const RING_SEGMENTS = 32;
 /** Mist this far from a frontier cell's centre still selects it. */
 const MIST_REACH = 1;
+/** Shadows and weather reach this far around the character, in cells. */
+const NEAR_RADIUS = 12;
+/** Haze begins and is whole at these distances from the character, in cells. */
+export const FOG_NEAR = 16;
+export const FOG_FAR = 28;
+/** Trees and rocks stand this far from the character when the land is drawn, in cells. */
+const PROPS_RADIUS = 24;
 
 export type Find = {
   x: number;
@@ -220,8 +229,19 @@ function pilesOf(type: Placed['type']): [Resource, [number, number, number]][] {
 }
 
 export interface WorldView {
-  /** Redraws the land. Call when revealed land changes. */
-  setLand(tiles: Tile[], frontier: [number, number][], season: Season): void;
+  /**
+   * Redraws the land: `tiles` are the cells drawn around the character, `known` the ones the
+   * town has explored and may build on, `frontier` the cells scouts may be sent to.
+   */
+  setLand(tiles: Tile[], frontier: [number, number][], season: Season, known: Set<string>): void;
+  /** Where the character stands and faces; the drawing glides there. */
+  setMe(me: { x: number; y: number; facing: number }): void;
+  /** Which way the player is asking the character to walk, in game cells, at most 1 long. */
+  intent(): { dx: number; dy: number };
+  /** Where the map's explored chunks are, for the globe, and where home is on the planet. */
+  setMap(mapped: number[], home: { x: number; y: number }): void;
+  /** Zooms by `factor`, more than 1 closer, as a pinch would. */
+  zoom(factor: number): void;
   setHour(hour: number): void;
   /**
    * Redraws the buildings, with a grey marker over each idle one, and the plans in their
@@ -242,14 +262,8 @@ export interface WorldView {
   /** Highlights a tile, or nothing. */
   select(tile: { x: number; y: number } | null): void;
   /** Where the ground at a tile's centre shows on the canvas, in CSS pixels. */
-  screenOf(x: number, y: number): { x: number; y: number };
-  /** Pans, gently and only as far as needed, so a tile shows inside a box of the screen. */
-  keepInView(
-    tile: { x: number; y: number },
-    box: { top: number; bottom: number; left: number; right: number },
-  ): void;
-  /** Glides the view to put `tile` in the middle, or jumps there when `instant`. */
-  centerOn(tile: { x: number; y: number }, instant?: boolean): void;
+  /** Where a cell's ground, or a point `lift` above it, shows on screen. */
+  screenOf(x: number, y: number, lift?: number): { x: number; y: number };
 }
 
 /**
@@ -265,6 +279,8 @@ export function createScene(
   moving = true,
   /** Gets the index of a person tapped, in the list given to setPeople. */
   onPerson: (index: number) => void = () => undefined,
+  /** The nearest-thing button's key, E or Enter on the map, was pressed. */
+  onAction: () => void = () => undefined,
 ): WorldView {
   // The stencil lets the mist draw only where no land was drawn.
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true });
@@ -278,13 +294,21 @@ export function createScene(
   renderer.domElement.setAttribute('role', 'img');
   renderer.domElement.setAttribute(
     'aria-label',
-    'Your island. Tap a tile to select it, or use the arrow keys and Enter. Q and E turn the view.',
+    'Your planet. Walk with W, A, S and D or the arrow keys, drag to turn, and press E for what is near. Tap the ground to select it.',
   );
   renderer.domElement.tabIndex = 0;
 
   const scene = new Scene();
+  // Far land fades into haze, measured from the character (render/bend.ts).
+  scene.fog = new Fog('#DDE7EE', FOG_NEAR, FOG_FAR);
   const view = createCamera();
   const { camera } = view;
+  const globe = createGlobe(seed);
+  let globeOpen = false;
+  // The character, drawn in the helpers' style and a little larger (docs/PLANET.md section 5).
+  const meTarget = { x: 0, y: 0, facing: 0 };
+  const meDrawn = { x: 0, y: 0, facing: 0 };
+  let meLast = 0;
 
   const hemi = new HemisphereLight();
   const sun = new DirectionalLight();
@@ -320,6 +344,7 @@ export function createScene(
   let land: Land | null = null;
   let tilesNow: Tile[] = [];
   let frontierNow: [number, number][] = [];
+  let knownNow = new Set<string>();
   let seasonNow: Season = 'summer';
   let frontierSet = new Set<string>();
   let terrainOf = new Map<string, Terrain>();
@@ -332,7 +357,7 @@ export function createScene(
   let findsNow: Find[] = [];
   let chosen: { x: number; y: number } | null = null;
   let hoverTile: { x: number; y: number } | null = null;
-  let center = new Vector3();
+  const center = new Vector3();
   // Trees sway a little, more at the top, each to its own beat (REWORK R4).
   const swaying = solid(new MeshLambertMaterial({ vertexColors: true }));
   swaying.onBeforeCompile = (shader) => {
@@ -375,7 +400,7 @@ export function createScene(
         gl_FragColor.rgb *= 1.0 - uClouds * 0.16 * smoothstep(0.25, 0.7, cloud);`,
       );
   };
-  let islandRadius = 4;
+  const islandRadius = NEAR_RADIUS;
   const meadows = () =>
     findsNow
       .filter((f) => f.kind === 'meadow' && !f.faint)
@@ -385,7 +410,7 @@ export function createScene(
   /** Height of the ground or water a ring or marker sits on; the mist lies at 0. */
   const groundAt = (x: number, z: number) =>
     land && land.inside(x, z) >= 0.5 ? land.surface(x, z) : 0;
-  const screenOf = (x: number, y: number) => view.screenOf(x, y, groundAt(x, y));
+  const screenOf = (x: number, y: number, lift = 0) => view.screenOf(x, y, groundAt(x, y) + lift);
 
   /** Lays a ring on the ground around a cell's centre. */
   function shapeRing(mesh: Mesh, tile: { x: number; y: number }) {
@@ -414,6 +439,7 @@ export function createScene(
     !document.hidden && ((moving && (!reduced() || peopleWalking)) || walkersNow.length > 0);
   function frame(t: number) {
     queued = false;
+    const gliding = placeMe(t);
     if (walkersNow.length && flowing()) placeWalkers();
     if (peopleNow.length && flowing()) placePeople();
     if (flowing()) placeLife();
@@ -423,14 +449,15 @@ export function createScene(
       for (const child of scene.children)
         if (child instanceof InstancedMesh) child.visible = child.count > 0 && !child.userData.off;
       if (!reduced()) time.value = t / 1000;
-      renderer.render(scene, camera);
+      bendAll(scene);
+      renderer.render(globeOpen ? globe.scene : scene, globeOpen ? globe.camera : camera);
       // Lets end-to-end tests wait for a fresh frame.
       renderer.domElement.dataset.frames = String(++frames);
       if (dirty)
         renderer.domElement.dataset.calls = `${renderer.info.render.calls} ${renderer.info.render.triangles}`;
       dirty = false;
     }
-    if (flowing()) schedule();
+    if (flowing() || gliding) schedule();
   }
   function schedule() {
     if (queued) return;
@@ -449,6 +476,7 @@ export function createScene(
     if (!w || !h) return;
     renderer.setSize(w, h);
     view.resize(w, h);
+    globe.resize(w, h);
     requestRender();
   }
   new ResizeObserver(resize).observe(container);
@@ -459,9 +487,7 @@ export function createScene(
     if (!land) return null;
     const { from, dir } = view.rayAt(px, py);
     const hit = pick(land, from, dir);
-    const ok = hit.land
-      ? (x: number, y: number) => land!.revealed(x, y)
-      : (x: number, y: number) => frontierSet.has(key(x, y));
+    const ok = (x: number, y: number) => land!.revealed(x, y) || frontierSet.has(key(x, y));
     let best: { x: number; y: number } | null = null;
     let near = hit.land ? Infinity : MIST_REACH;
     const [rx, rz] = [Math.round(hit.x), Math.round(hit.z)];
@@ -482,160 +508,117 @@ export function createScene(
     requestRender();
   };
 
-  /** Pans the view by (across, shift) pixels, over a few frames unless motion is reduced. */
-  function glide(across: number, shift: number, instant = false) {
-    if (!shift && !across) return;
-    const still = instant || document.documentElement.classList.contains('reduce-motion');
-    const steps = still ? 1 : 12;
-    let done = 0;
-    const step = () => {
-      view.pan(-across / steps, -shift / steps);
-      requestRender();
-      if (++done < steps) requestAnimationFrame(step);
-    };
-    step();
+  // Walking: the thumb stick, the keys held, or a place double tapped, in that order.
+  let stick = { x: 0, y: 0 };
+  const held = new Set<string>();
+  let walkTo: { x: number; y: number } | null = null;
+  /** A push on screen, up the screen negative, as a direction on the ground. */
+  const onGround = (sx: number, sy: number) => {
+    const back = viewDir(view.yaw, new Vector3());
+    const [fx, fz] = [-back.x, -back.z];
+    const f = Math.hypot(fx, fz) || 1;
+    // Forward is away from the camera; right is forward turned a quarter clockwise from above.
+    return { dx: (fx / f) * -sy + (-fz / f) * sx, dy: (fz / f) * -sy + (fx / f) * sx };
+  };
+  function intent(): { dx: number; dy: number } {
+    if (stick.x || stick.y) return onGround(stick.x, stick.y);
+    const k = (keys: string[]) => (keys.some((key) => held.has(key)) ? 1 : 0);
+    const sx = k(['d', 'arrowright']) - k(['a', 'arrowleft']);
+    const sy = k(['s', 'arrowdown']) - k(['w', 'arrowup']);
+    if (sx || sy) {
+      const len = Math.hypot(sx, sy);
+      return onGround(sx / len, sy / len);
+    }
+    if (walkTo) {
+      const [dx, dy] = [walkTo.x - meTarget.x, walkTo.y - meTarget.y];
+      const len = Math.hypot(dx, dy);
+      if (len > 0.15) return { dx: dx / len, dy: dy / len };
+      walkTo = null;
+    }
+    return { dx: 0, dy: 0 };
   }
-
-  /** Glides, only as far as needed, until a tile shows inside a box of the screen. */
-  function keepInView(
-    tile: { x: number; y: number },
-    { top, bottom, left, right }: { top: number; bottom: number; left: number; right: number },
-  ) {
-    const { x, y } = screenOf(tile.x, tile.y);
-    const shift = y > bottom ? y - bottom : y < top ? y - top : 0;
-    const across = x > right ? x - right : x < left ? x - left : 0;
-    glide(across, shift);
-  }
-
-  /** Turns the view to `yaw` now; the sun turns with it, so every view is lit alike. */
-  function setYaw(yaw: number) {
-    view.setYaw(yaw);
-    placeSun();
-    faceBulbs();
+  /** Zooms the view, and past the farthest opens the globe; past the closest of it, closes it. */
+  function zoom(factor: number) {
+    if (globeOpen) {
+      if (!globe.zoom(factor)) globeOpen = false;
+    } else if (!view.zoom(factor)) {
+      globeOpen = true;
+      globe.face(home.x + meTarget.x, home.y + meTarget.y);
+      globe.setPlaces(home, { x: home.x + meTarget.x, y: home.y + meTarget.y }, hour);
+    }
+    renderer.domElement.dataset.globe = String(globeOpen);
     requestRender();
-  }
-  /** Turns the view by `by` and on to the nearest eighth, gliding unless motion is reduced. */
-  function turn(by: number) {
-    const from = view.yaw;
-    const to = Math.round((from + by) / EIGHTH) * EIGHTH;
-    const steps = document.documentElement.classList.contains('reduce-motion') ? 1 : TURN_FRAMES;
-    let done = 0;
-    const step = () => {
-      const k = ++done / steps;
-      setYaw(from + (to - from) * (1 - (1 - k) ** 2));
-      if (done < steps) requestAnimationFrame(step);
-    };
-    step();
   }
 
   attachInput(renderer.domElement, {
-    pan(dx, dy) {
-      view.pan(dx, dy);
+    stick(x, y) {
+      stick = { x, y };
+      walkTo = null;
+    },
+    turn(dx, dy) {
+      if (globeOpen) globe.turn(dx, dy);
+      else {
+        view.turn(dx, dy);
+        placeSun();
+        faceBulbs();
+      }
       requestRender();
     },
-    zoomAt(factor, px, py) {
-      view.zoomAt(factor, px, py);
-      requestRender();
+    zoom,
+    doubleTap(px, py) {
+      if (globeOpen || !land) return;
+      const { from, dir } = view.rayAt(px, py);
+      const hit = pick(land, from, dir);
+      if (hit.land) walkTo = { x: hit.x, y: hit.z };
     },
-    twist: (angle) => setYaw(view.yaw + angle),
-    twistEnd: () => turn(0),
     tap(px, py) {
+      if (globeOpen) return;
       // A person tapped on, when the tap is nearer them than the middle of the tile under it.
       const cell = cellAt(px, py);
       const middle = cell ? screenOf(cell.x, cell.y) : null;
       const toMiddle = middle ? Math.hypot(middle.x - px, middle.y - py) : Infinity;
+      // Within a person's middle by 16 pixels, or by most of their height when seen up close.
       const near = shown
-        .map((s) => ({ s, p: view.screenOf(s.x, s.z, s.y + 0.1) }))
-        .map(({ s, p }) => ({ i: s.i, d: Math.hypot(p.x - px, p.y - py) }))
-        .filter((c) => c.d <= 16 && c.d < toMiddle)
+        .map((s) => ({
+          s,
+          p: view.screenOf(s.x, s.z, s.y + 0.07),
+          tall: Math.abs(view.screenOf(s.x, s.z, s.y + 0.14).y - view.screenOf(s.x, s.z, s.y).y),
+        }))
+        .map(({ s, p, tall }) => ({
+          i: s.i,
+          d: Math.hypot(p.x - px, p.y - py),
+          r: Math.max(16, tall * 0.6),
+        }))
+        .filter((c) => c.d <= c.r && c.d < toMiddle)
         .sort((a, b) => a.d - b.d)[0];
       if (near) onPerson(near.i);
       else onTap(cell);
     },
     hover(px, py) {
-      keyed = false;
-      hoverAt(cellAt(px, py));
+      if (!globeOpen) hoverAt(cellAt(px, py));
     },
     leave: () => hoverAt(null),
   });
-  // Arrow keys or WASD look around and + or - zoom, while nothing else has the focus.
-  const KEY_PAN: Record<string, [number, number]> = {
-    ArrowLeft: [-1, 0],
-    a: [-1, 0],
-    ArrowRight: [1, 0],
-    d: [1, 0],
-    ArrowUp: [0, -1],
-    w: [0, -1],
-    ArrowDown: [0, 1],
-    s: [0, 1],
-  };
-  // With the map focused, the arrows move the hover ring a tile at a time and Enter opens
-  // it. The step is the neighbour that shows most nearly in the arrow's direction.
+  // W, A, S, D or the arrows walk, E or Enter does the nearest thing, + and - zoom, while
+  // nothing else has the focus.
   const canvas = renderer.domElement;
-  let cursor = { x: 0, y: 0 };
-  const ARROWS: Record<string, [number, number]> = {
-    ArrowLeft: [-1, 0],
-    ArrowRight: [1, 0],
-    ArrowUp: [0, -1],
-    ArrowDown: [0, 1],
-  };
-  const NEIGHBOURS = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [dx, dy] as const));
-  const onLand = (t: { x: number; y: number }) =>
-    !!land?.revealed(t.x, t.y) || frontierSet.has(key(t.x, t.y));
-  // The ring shows for keyboard focus only: a tap or click also focuses the canvas.
-  let keyed = false;
-  const showCursor = () => {
-    const middle = cellAt(container.clientWidth / 2, container.clientHeight / 2);
-    cursor = chosen ?? middle ?? { x: 0, y: 0 };
-    keyed = true;
-    hoverAt(cursor);
-  };
-  canvas.addEventListener('focus', () => canvas.matches(':focus-visible') && showCursor());
-  canvas.addEventListener('blur', () => {
-    keyed = false;
-    hoverAt(null);
-  });
-  canvas.addEventListener('keydown', (e) => {
-    const arrow = ARROWS[e.key];
-    if (!keyed && (arrow || e.key === 'Enter' || e.key === ' ')) showCursor();
-    else if (e.key === 'Enter' || e.key === ' ') onTap(cursor);
-    else if (arrow) {
-      const at = screenOf(cursor.x, cursor.y);
-      const score = ([dx, dy]: readonly [number, number]) => {
-        const p = screenOf(cursor.x + dx, cursor.y + dy);
-        const [sx, sy] = [p.x - at.x, p.y - at.y];
-        return (sx * arrow[0] + sy * arrow[1]) / (Math.hypot(sx, sy) || 1);
-      };
-      const [dx, dy] = NEIGHBOURS.filter(([dx, dy]) =>
-        onLand({ x: cursor.x + dx, y: cursor.y + dy }),
-      ).reduce((a, b) => (score(b) > score(a) ? b : a), [0, 0] as const);
-      cursor = { x: cursor.x + dx, y: cursor.y + dy };
-      hoverAt(cursor);
-      keepInView(cursor, {
-        top: 120,
-        bottom: container.clientHeight - 120,
-        left: 120,
-        right: container.clientWidth - 120,
-      });
-    } else return;
-    e.preventDefault();
-  });
+  const mine = (e: KeyboardEvent) =>
+    !e.metaKey && !e.ctrlKey && !e.altKey && (e.target === document.body || e.target === canvas);
+  const WALK_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target !== document.body && e.target !== canvas) return;
-    if (e.key === 'q' || e.key === 'e') turn(e.key === 'e' ? EIGHTH : -EIGHTH);
-    else if (e.target !== document.body) return;
-    else if (KEY_PAN[e.key]) glide(KEY_PAN[e.key]![0] * 120, KEY_PAN[e.key]![1] * 120);
-    else if (e.key === '+' || e.key === '=' || e.key === '-') {
-      view.zoomAt(
-        e.key === '-' ? 0.8 : 1.25,
-        container.clientWidth / 2,
-        container.clientHeight / 2,
-      );
-      requestRender();
-    } else return;
+    if (!mine(e)) return;
+    const k = e.key.toLowerCase();
+    if (WALK_KEYS.includes(k)) {
+      held.add(k);
+      walkTo = null;
+      schedule();
+    } else if (k === 'e' || (k === 'enter' && e.target === canvas)) onAction();
+    else if (k === '+' || k === '=' || k === '-') zoom(k === '-' ? 0.8 : 1.25);
+    else return;
     e.preventDefault();
   });
+  addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => held.clear());
 
   /** The turn that points a +z-facing model at a neighbouring water tile, sides first. */
   const towardWater = (x: number, y: number) => {
@@ -954,9 +937,44 @@ export function createScene(
   }
   const dummy = new Object3D();
   const up = new Vector3(0, 1, 0);
+  // The explorer, with legs and arms that swing as it walks (docs/PLANET.md section 5).
+  const character = new Group();
+  const parts = models.explorer();
+  const body = new Mesh(parts.body, buildingMaterial);
+  body.castShadow = true;
+  character.add(body);
+  const limbs = new InstancedMesh(parts.limb, buildingMaterial, 4);
+  limbs.castShadow = true;
+  limbs.frustumCulled = false;
+  character.add(limbs);
+  // Left leg, right leg, left arm, right arm: joint, width and length, colour, outward tilt.
+  const LIMBS = [
+    { x: -0.016, y: 0.078, w: 0.024, len: 0.074, color: parts.legColor, tilt: 0 },
+    { x: 0.016, y: 0.078, w: 0.024, len: 0.074, color: parts.legColor, tilt: 0 },
+    { x: -0.045, y: 0.142, w: 0.017, len: 0.062, color: parts.armColor, tilt: -0.12 },
+    { x: 0.045, y: 0.142, w: 0.017, len: 0.062, color: parts.armColor, tilt: 0.12 },
+  ];
+  LIMBS.forEach((l, i) => limbs.setColorAt(i, new Color(l.color)));
+  /** Poses the limbs: `swing` swings the legs one way and the arms the other. */
+  function poseLimbs(swing: number) {
+    LIMBS.forEach((l, i) => {
+      const leg = i < 2;
+      const sign = i % 2 ? -1 : 1;
+      dummy.position.set(l.x, l.y, 0);
+      dummy.rotation.set(swing * sign * (leg ? 1 : -0.8), 0, l.tilt);
+      dummy.scale.set(l.w, l.len, l.w);
+      dummy.updateMatrix();
+      limbs.setMatrixAt(i, dummy.matrix);
+    });
+    dummy.scale.setScalar(1);
+    limbs.instanceMatrix.needsUpdate = true;
+  }
+  poseLimbs(0);
+  let stride = 0;
+  scene.add(character);
 
   function placeSun() {
-    lightDirection(hour, sun.position)
+    lightDirection(hourAt(), sun.position)
       .applyAxisAngle(up, view.yaw - START_YAW)
       .multiplyScalar(40)
       .add(center);
@@ -974,6 +992,46 @@ export function createScene(
     bulbs.instanceMatrix.needsUpdate = true;
   }
 
+  /** The hour drawn where the character stands: the sun follows longitude (docs/PLANET.md 4). */
+  const hourAt = () => (((hour + (meTarget.x / W) * 24) % 24) + 24) % 24;
+  let home = { x: 0, y: 0 };
+  /** Glides the drawn character toward its place; true while it is still on the way. */
+  function placeMe(t: number): boolean {
+    const dt = Math.min(0.1, (t - (meLast || t)) / 1000);
+    meLast = t;
+    let [dx, dy] = [meTarget.x - meDrawn.x, meTarget.y - meDrawn.y];
+    // Across the seam the place jumps a whole world; the drawing jumps with it.
+    if (Math.hypot(dx, dy) > 6) [meDrawn.x, meDrawn.y, dx, dy] = [meTarget.x, meTarget.y, 0, 0];
+    const k = Math.min(1, dt * 12);
+    meDrawn.x += dx * k;
+    meDrawn.y += dy * k;
+    const turnBy = Math.atan2(
+      Math.sin(meTarget.facing - meDrawn.facing),
+      Math.cos(meTarget.facing - meDrawn.facing),
+    );
+    meDrawn.facing += turnBy * k;
+    const h = land ? groundAt(meDrawn.x, meDrawn.y) : 0;
+    const moving = Math.hypot(dx, dy) > 0.002;
+    // Legs and arms swing while walking and settle when standing; a little bob with each step.
+    const walking = moving && !reduced();
+    stride = walking ? stride + dt * 11 : stride * (1 - k);
+    const swing = walking ? Math.sin(stride) * 0.7 : 0;
+    poseLimbs(swing);
+    const bob = walking ? Math.abs(Math.cos(stride)) * 0.008 : 0;
+    character.position.set(meDrawn.x, h + bob, meDrawn.y);
+    character.rotation.set(0, meDrawn.facing, 0);
+    view.follow(meDrawn.x, h, meDrawn.y);
+    bendAt.value.set(meDrawn.x, meDrawn.y);
+    // Shadows and weather follow the character, refreshed each cell walked.
+    if (Math.hypot(center.x - meDrawn.x, center.z - meDrawn.y) > 1) {
+      center.set(meDrawn.x, 0, meDrawn.y);
+      placeSun();
+      renderer.shadowMap.needsUpdate = true;
+    }
+    if (moving) dirty = true;
+    return moving || Math.abs(turnBy) > 0.01;
+  }
+
   function buildLand() {
     for (const mesh of landMeshes) {
       scene.remove(mesh);
@@ -989,25 +1047,33 @@ export function createScene(
       .map((b) => key(b.x, b.y))
       .sort()
       .join(' ');
-    land = createLand({ seed, origin, tiles: tilesNow, pads, season: seasonNow, worn: wornNow });
+    land = createLand({
+      seed,
+      origin,
+      tiles: tilesNow,
+      pads,
+      season: seasonNow,
+      worn: wornNow,
+      known: knownNow,
+    });
     const meshes = buildTerrain(land, seasonNow, terrainCache);
     const ground = new Mesh(meshes.ground, groundMaterial);
     ground.receiveShadow = true;
     const walls = new Mesh(meshes.walls, solid(new MeshLambertMaterial({ vertexColors: true })));
     const water = new Mesh(meshes.water, waterMaterial(time));
     water.receiveShadow = true;
-    const props = layout(seed, land, tilesNow, frontierNow, seasonNow, swaying);
+    // Trees and rocks stand only inside the haze: past it they would cost triangles unseen.
+    const [mx, my] = [meTarget.x, meTarget.y];
+    const near = tilesNow.filter((t) => Math.hypot(t.x - mx, t.y - my) <= PROPS_RADIUS);
+    const props = layout(seed, land, near, frontierNow, seasonNow, swaying);
     landMeshes = [ground, walls, water, ...props.batches.map(instanced)];
     scene.add(...landMeshes);
 
-    center = props.center;
-    islandRadius = props.radius;
     habitat = habitats(seed, tilesNow, meadows());
-    shadowCam.left = shadowCam.bottom = -props.radius;
-    shadowCam.right = shadowCam.top = props.radius;
+    shadowCam.left = shadowCam.bottom = -NEAR_RADIUS;
+    shadowCam.right = shadowCam.top = NEAR_RADIUS;
     shadowCam.updateProjectionMatrix();
     placeSun();
-    view.setBounds(land.bounds);
     placeBuildings();
     placeFinds();
     if (chosen) shapeRing(highlight, chosen);
@@ -1255,15 +1321,26 @@ export function createScene(
 
   return {
     screenOf,
-    keepInView,
-    centerOn(tile, instant) {
-      const { x, y } = screenOf(tile.x, tile.y);
-      glide(x - container.clientWidth / 2, y - container.clientHeight / 2, instant);
+    intent,
+    zoom,
+    setMe(me) {
+      Object.assign(meTarget, me);
+      if (!meLast) Object.assign(meDrawn, me);
+      schedule();
     },
-    setLand(tiles, frontier, season) {
+    setMap(mapped, at) {
+      home = at;
+      globe.setMapped(mapped);
+      if (globeOpen) {
+        globe.setPlaces(home, { x: home.x + meTarget.x, y: home.y + meTarget.y }, hour);
+        requestRender();
+      }
+    },
+    setLand(tiles, frontier, season, known) {
       tilesNow = tiles;
       frontierNow = frontier;
       seasonNow = season;
+      knownNow = known;
       buildLand();
       requestRender();
     },
@@ -1329,20 +1406,23 @@ export function createScene(
     },
     setHour(h) {
       hour = h;
+      const local = hourAt();
       // Cloud shadows drift over the land by day; none with reduced motion.
-      clouds.value = !reduced() && h >= 7 && h < 18.5 ? 1 : 0;
-      const l = lightingAt(hour);
+      clouds.value = !reduced() && local >= 7 && local < 18.5 ? 1 : 0;
+      const l = lightingAt(local);
       sun.color.copy(l.sun);
       sun.intensity = l.sunIntensity;
       placeSun();
       hemi.color.copy(l.hemiSky);
       hemi.groundColor.copy(l.hemiGround);
       hemi.intensity = l.hemiIntensity;
-      const g = glowAt(hour);
+      (scene.fog as Fog).color.copy(l.skyBottom);
+      const g = glowAt(local);
       (pools.material as MeshBasicMaterial).opacity = 0.45 * g;
       (bulbs.material as MeshBasicMaterial).opacity = 0.95 * g;
       pools.userData.off = bulbs.userData.off = !(g > 0);
       container.style.background = `linear-gradient(#${l.skyTop.getHexString()}, #${l.skyBottom.getHexString()})`;
+      if (globeOpen) globe.setPlaces(home, { x: home.x + meTarget.x, y: home.y + meTarget.y }, h);
       requestRender();
     },
     select(tile) {

@@ -15,7 +15,7 @@ import {
 import { noResources, newWorld, type State } from '../../src/sim/state';
 import { disc, revealed, terrain } from '../../src/sim/world';
 import { effectText, num, placeReasons } from '../../src/ui/text';
-import { must, near, place, rich, spot } from './helpers';
+import { must, near, place, rich, spot, openSeed } from './helpers';
 
 const DAY = 480;
 const fired = (s: State, id: string) => s.insights.filter((i) => i === id).length;
@@ -131,7 +131,7 @@ describe('insights', () => {
 
   it('map making: fires after 6 explorations, and exploring then reveals radius 3', () => {
     let s: State = {
-      ...newWorld(1),
+      ...newWorld(openSeed()),
       resources: { ...noResources(), wood: 0, stone: 0, food: 0, supplies: 150 },
     };
     expect(exploreRadius(s)).toBe(2);
@@ -276,7 +276,7 @@ describe('insights', () => {
   it('star paths: searching far standing stones makes exploring reveal radius 5', () => {
     const s = bare();
     const at = (kind: string) => {
-      const t = spot(s, (x, y) => findAt(s, x, y) === kind);
+      const t = spot(s, (x, y) => findAt(s, x, y) === kind, true);
       return `${t.x},${t.y}`;
     };
     const stones = at('stones');

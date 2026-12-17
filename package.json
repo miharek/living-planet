@@ -9,7 +9,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "e2e": "playwright test smoke",
+    "e2e": "playwright test smoke walk.spec",
     "shots": "playwright test shots",
     "build": "vite build",
     "preview": "vite preview"

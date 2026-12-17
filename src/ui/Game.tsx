@@ -1,4 +1,4 @@
-import { signal, type Signal } from '@preact/signals';
+import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { Settings } from '../save/settings';
 import type { importText } from '../save/transfer';
 import type { Action } from '../sim/actions';
@@ -28,6 +28,9 @@ interface Props {
   exportSave: () => string;
   replace: (next: ReturnType<typeof importText> | 'new') => void;
   act: (action: Action) => void;
+  /** The nearest thing to look closer at, or null. */
+  nearest: ReadonlySignal<{ x: number; y: number } | null>;
+  lookCloser: () => void;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -97,6 +100,12 @@ export function Game(props: Props) {
         }}
       />
       <PersonCard state={state} who={props.who} />
+      {/* The one button: never over a sheet, a card or a dialog (docs/PLANET.md section 16). */}
+      {props.nearest.value && !selected.value && props.who.value === null && !modal && (
+        <button class="do card" onClick={props.lookCloser}>
+          Look closer
+        </button>
+      )}
       {modal}
     </>
   );

@@ -1,104 +1,92 @@
-import { OrthographicCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { W } from '../sim/planet';
 
-/** The view's first turn: the classic isometric angle (SPEC section 18). */
+/** The view's first turn, as before the planet: from the south-east. */
 export const START_YAW = Math.PI / 4;
-const PITCH = (35 * Math.PI) / 180;
-/** From the look-at point towards the camera, for a turn of `yaw` about the vertical. */
-export function viewDir(yaw: number, out = new Vector3()): Vector3 {
-  return out.set(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
-}
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 2.5;
-/** At zoom 1 the shorter side of the screen spans this many world units. */
-const UNITS_ON_SHORT_SIDE = 10;
+/** How much the ground bends down with distance: 1 / 2R, for a planet of radius width / 2π. */
+export const BEND = Math.PI / W;
+const FOV = 40;
+/** How high the view looks down, and the most and least it may. */
+const PITCH = (32 * Math.PI) / 180;
+const MIN_PITCH = (12 * Math.PI) / 180;
+const MAX_PITCH = (75 * Math.PI) / 180;
 /**
- * But never fewer pixels than this to a world unit, so a tile is at least 44 px tall, the
- * touch target rule: 78 by 45 px on a 390 px phone, where the start island still fits but
- * for its outermost tips.
+ * Distance from the character to the camera. The first view has the character about a twelfth
+ * of the screen high (docs/PLANET.md section 5); zooming out past the farthest opens the globe.
  */
-const MIN_UNIT_PX = 55;
-/** How far past the revealed land the view centre may be dragged, in tiles. */
-const PAN_MARGIN = 2;
-const GROUND = new Plane(new Vector3(0, 1, 0), 0);
+export const CHARACTER_HEIGHT = 0.21;
+const START_DISTANCE = (CHARACTER_HEIGHT * 12) / (2 * Math.tan((FOV * Math.PI) / 360));
+const MIN_DISTANCE = 1.2;
+export const MAX_DISTANCE = 30;
+/** The point looked at is this far above the character's feet. */
+const LOOK_HEIGHT = 0.12;
 
-export interface Bounds {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
+/** From the look-at point towards the camera, for a turn of `yaw` and a tilt of `pitch`. */
+export function viewDir(yaw: number, out = new Vector3(), pitch = PITCH): Vector3 {
+  return out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 }
 
-/** The orthographic camera with pan, zoom about a point, turning, and rays for picking. */
+/** A perspective camera behind the character, with turning, tilting, zoom and rays for picking. */
 export function createCamera() {
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  const camera = new PerspectiveCamera(FOV, 1, 0.05, 400);
   const target = new Vector3();
   const back = new Vector3();
   let yaw = START_YAW;
+  let pitch = PITCH;
+  let distance = START_DISTANCE;
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   let width = 1;
   let height = 1;
-  let bounds: Bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
 
   function place() {
-    target.x = Math.min(Math.max(target.x, bounds.minX - PAN_MARGIN), bounds.maxX + PAN_MARGIN);
-    target.z = Math.min(Math.max(target.z, bounds.minY - PAN_MARGIN), bounds.maxY + PAN_MARGIN);
-    camera.position.copy(target).addScaledVector(viewDir(yaw, back), 60);
+    camera.position.copy(target).addScaledVector(viewDir(yaw, back, pitch), distance);
     camera.lookAt(target);
     camera.updateMatrixWorld();
   }
-
-  /** The point on the ground plane under a pixel of the canvas. */
-  function groundAt(px: number, py: number, out = new Vector3()): Vector3 {
-    raycaster.setFromCamera(ndc.set((px / width) * 2 - 1, 1 - (py / height) * 2), camera);
-    return raycaster.ray.intersectPlane(GROUND, out) ?? out.copy(target);
-  }
-
-  const a = new Vector3();
-  const b = new Vector3();
   place();
+  const a = new Vector3();
 
   return {
     camera,
-    setBounds(next: Bounds) {
-      bounds = next;
-      place();
-    },
     resize(w: number, h: number) {
       width = w;
       height = h;
-      const unit = Math.max(Math.min(w, h) / UNITS_ON_SHORT_SIDE, MIN_UNIT_PX);
-      camera.left = -w / 2 / unit;
-      camera.right = w / 2 / unit;
-      camera.top = h / 2 / unit;
-      camera.bottom = -h / 2 / unit;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
     },
-    /** Moves the view so the ground follows a drag of (dx, dy) pixels. */
-    pan(dx: number, dy: number) {
-      groundAt(width / 2, height / 2, a);
-      groundAt(width / 2 - dx, height / 2 - dy, b);
-      target.add(b.sub(a));
+    /** Looks at the character standing at (x, h, z). */
+    follow(x: number, h: number, z: number) {
+      target.set(x, h + LOOK_HEIGHT, z);
       place();
     },
-    /** Zooms by `factor`, keeping the ground under the pixel (px, py) in place. */
-    zoomAt(factor: number, px: number, py: number) {
-      groundAt(px, py, a);
-      camera.zoom = Math.min(Math.max(camera.zoom * factor, MIN_ZOOM), MAX_ZOOM);
-      camera.updateProjectionMatrix();
-      groundAt(px, py, b);
-      target.add(a.sub(b));
+    /** The point looked at. */
+    get target() {
+      return target;
+    },
+    /** Turns and tilts the view for a drag of (dx, dy) pixels. */
+    turn(dx: number, dy: number) {
+      yaw -= (dx / width) * Math.PI * 1.2;
+      pitch = Math.min(MAX_PITCH, Math.max(MIN_PITCH, pitch + (dy / height) * Math.PI * 0.6));
       place();
+    },
+    /** Zooms by `factor`, more than 1 closer. False once it would pass the farthest view. */
+    zoom(factor: number): boolean {
+      const next = distance / factor;
+      if (next > MAX_DISTANCE && distance >= MAX_DISTANCE - 1e-6) return false;
+      distance = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, next));
+      place();
+      return true;
+    },
+    get distance() {
+      return distance;
     },
     /** The view's turn about the vertical, in radians. */
     get yaw() {
       return yaw;
     },
-    /** Turns the view about the point at the middle of the screen. */
     setYaw(next: number) {
-      groundAt(width / 2, height / 2, a);
       yaw = next;
-      target.copy(a);
       place();
     },
     /** The ray through a pixel of the canvas: where it starts and which way it points. */
@@ -106,9 +94,10 @@ export function createCamera() {
       raycaster.setFromCamera(ndc.set((px / width) * 2 - 1, 1 - (py / height) * 2), camera);
       return { from: raycaster.ray.origin.clone(), dir: raycaster.ray.direction.clone() };
     },
-    /** The pixel of the canvas where a point of the world shows. */
+    /** The pixel of the canvas where a point of the world shows, bent with the ground. */
     screenOf(x: number, y: number, h = 0): { x: number; y: number } {
-      const p = a.set(x, h, y).project(camera);
+      const drop = ((x - target.x) ** 2 + (y - target.z) ** 2) * BEND;
+      const p = a.set(x, h - drop, y).project(camera);
       return { x: ((p.x + 1) / 2) * width, y: ((1 - p.y) / 2) * height };
     },
   };

@@ -48,11 +48,19 @@ export function near(state: State, x: number, y: number, kind: Terrain | 'land')
   });
 }
 
-/** The first empty revealed tile, scanning outward from the start, that passes `test`. */
-export function spot(state: State, test: (x: number, y: number, t: Terrain) => boolean) {
+/**
+ * The first empty tile, scanning outward from the start, that passes `test`. Tiles with a find
+ * still to search are skipped, as nothing can be built there, unless `finds` is set.
+ */
+export function spot(
+  state: State,
+  test: (x: number, y: number, t: Terrain) => boolean,
+  finds = false,
+) {
   const taken = new Set(state.buildings.map((b) => `${b.x},${b.y}`));
   for (const [x, y] of disc(0, 0, 24)) {
-    if (!taken.has(`${x},${y}`) && test(x, y, terrain(state, x, y))) return { x, y };
+    if (taken.has(`${x},${y}`) || (!finds && findHere(state, x, y))) continue;
+    if (test(x, y, terrain(state, x, y))) return { x, y };
   }
   throw new Error('No tile in reach passes the test');
 }
@@ -94,4 +102,22 @@ export function place(state: State, building: BuildingId): State {
     at = spot(state, fits);
   }
   return must(state, { type: 'build', building, ...at });
+}
+
+let open: number | undefined;
+/**
+ * The first seed whose start has land along both axes out to 13 cells, so scouts sent there
+ * walk straight out and back. Scenario tests that send scouts to fixed places use it.
+ */
+export function openSeed(): number {
+  for (let seed = 1; open === undefined; seed++) {
+    const s = newWorld(seed);
+    const line = Array.from({ length: 27 }, (_, i) => i - 13);
+    if (
+      line.every((i) => !['water', 'ice'].includes(terrain(s, i, 0))) &&
+      line.every((i) => !['water', 'ice'].includes(terrain(s, 0, i)))
+    )
+      open = seed;
+  }
+  return open;
 }

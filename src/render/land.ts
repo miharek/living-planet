@@ -1,8 +1,9 @@
 import { Color } from 'three';
 import { TERRAIN } from '../balance';
-import { layered, valueNoise } from '../sim/noise';
+import { valueNoise } from '../sim/noise';
+import { heightNoise, moistureAt, wrapX } from '../sim/planet';
 import type { Season } from '../sim/time';
-import { MOISTURE_SALT, terrainAt, type Terrain, type Tile } from '../sim/world';
+import { terrainAt, type Terrain, type Tile } from '../sim/world';
 import { PALETTE as P, SEASON_COLORS } from './palette';
 
 /**
@@ -39,7 +40,11 @@ const MOTTLE = 0.05;
 const MOTTLE_GRAIN = 2.2;
 /** Cells looked up around the box of revealed land, so its edge has neighbours to blend with. */
 const MARGIN = 4;
-const KINDS: readonly Terrain[] = ['water', 'sand', 'grass', 'forest', 'rock'];
+const KINDS: readonly Terrain[] = ['water', 'sand', 'grass', 'forest', 'rock', 'ice'];
+/** Land the town has not explored yet is drawn this much toward the haze, so where it can build shows. */
+const UNKNOWN_HAZE = 0.22;
+const HAZE = new Color('#D6E2EA');
+const ICE = new Color('#EEF4F8');
 const ROCK = KINDS.indexOf('rock');
 
 export interface LandInput {
@@ -53,6 +58,8 @@ export interface LandInput {
   season: Season;
   /** Steps people walk between cells, as `x,y,h` and `x,y,v` (render/life.ts): worn paths. */
   worn?: Set<string>;
+  /** Cells the town has explored and may build on; the rest are drawn but hazed. All, if absent. */
+  known?: Set<string>;
 }
 
 /** A worn path's colour, and how far either side of its line it shows. */
@@ -119,6 +126,8 @@ function cellHeight(kind: Terrain, e: number): number {
       return 0.04 + 0.16 * t(e, TERRAIN.sandBelow, TERRAIN.rockAbove);
     case 'rock':
       return 0.26 + 0.34 * t(e, TERRAIN.rockAbove, TERRAIN.rockAbove + 0.15);
+    case 'ice':
+      return 0.14;
   }
 }
 
@@ -129,6 +138,7 @@ export function createLand({
   pads = [],
   season,
   worn = new Set(),
+  known,
 }: LandInput): Land {
   /** How worn the ground is at a point: 1 on a path's line, fading to 0 at PATH_WIDTH. */
   const wear = (x: number, z: number) => {
@@ -155,6 +165,7 @@ export function createLand({
   const h = bounds.maxY - bounds.minY + 1 + 2 * MARGIN;
   const kind = new Uint8Array(w * h);
   const open = new Uint8Array(w * h);
+  const explored = new Uint8Array(w * h);
   const height = new Float32Array(w * h);
   const rgb = new Float32Array(w * h * 3);
   const padAt = new Float32Array(w * h).fill(NaN);
@@ -167,20 +178,24 @@ export function createLand({
   for (let y = y0; y < y0 + h; y++) {
     for (let x = x0; x < x0 + w; x++) {
       const i = at(x, y);
-      const known = revealedKind.get(`${x},${y}`);
-      const k = known ?? terrainAt(seed, x + origin.x, y + origin.y);
-      const e = layered(seed, x + origin.x, y + origin.y);
+      const here = revealedKind.get(`${x},${y}`);
+      const k = here ?? terrainAt(seed, x + origin.x, y + origin.y);
+      const [px, py] = [wrapX(x + origin.x), y + origin.y];
+      const e = heightNoise(seed, px, py);
       kind[i] = KINDS.indexOf(k);
-      open[i] = known ? 1 : 0;
+      open[i] = here ? 1 : 0;
+      explored[i] = here && (!known || known.has(`${x},${y}`)) ? 1 : 0;
       height[i] = cellHeight(k, e);
-      const wet = layered(seed + MOISTURE_SALT, x + origin.x, y + origin.y);
+      const wet = moistureAt(seed, px, py);
       if (k === 'grass')
         c.set(C.grass[0]).lerp(c.clone().set(C.grass[2]), clamp01((0.55 - wet) * 4));
       else if (k === 'forest') c.copy(floor);
       else if (k === 'sand') c.set(C.sand);
       else if (k === 'rock')
         c.set(P.stone[1]).lerp(new Color(P.stone[0]), clamp01((e - TERRAIN.rockAbove) / 0.1));
+      else if (k === 'ice') c.copy(ICE);
       else c.set(C.sand).lerp(new Color(C.water), 0.5);
+      if (here && !explored[i]) c.lerp(HAZE, UNKNOWN_HAZE);
       c.toArray(rgb, i * 3);
     }
   }
@@ -320,7 +335,7 @@ export function createLand({
     },
     revealed(x, y) {
       const i = at(x, y);
-      return i >= 0 && open[i] === 1;
+      return i >= 0 && explored[i] === 1;
     },
     code(x, y) {
       const i = at(x, y);
@@ -328,7 +343,12 @@ export function createLand({
       const path = [`${x},${y},h`, `${x - 1},${y},h`, `${x},${y},v`, `${x},${y - 1},v`].some((s) =>
         worn.has(s),
       );
-      return 'wsgfr'[kind[i]!]! + (Number.isNaN(padAt[i]!) ? '' : '*') + (path ? '~' : '');
+      return (
+        'wsgfri'[kind[i]!]! +
+        (explored[i] ? '' : '?') +
+        (Number.isNaN(padAt[i]!) ? '' : '*') +
+        (path ? '~' : '')
+      );
     },
     top,
     bounds,

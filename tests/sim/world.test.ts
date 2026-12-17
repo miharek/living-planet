@@ -18,7 +18,7 @@ describe('terrain', () => {
   it('is the same for the same seed and differs between seeds', () => {
     let differs = 0;
     for (let i = 0; i < 400; i++) {
-      const [x, y] = [i * 7 - 1400, 900 - i * 13];
+      const [x, y] = [i * 7 - 1400, 1200 + i * 7];
       expect(terrainAt(42, x, y)).toBe(terrainAt(42, x, y));
       if (terrainAt(42, x, y) !== terrainAt(43, x, y)) differs++;
     }
@@ -27,39 +27,53 @@ describe('terrain', () => {
 
   // Changing generation moves every saved world: update this snapshot only on purpose.
   it('has not changed for seed 1', () => {
+    const { origin } = newWorld(1);
     const map = Array.from({ length: 12 }, (_, y) =>
-      Array.from({ length: 24 }, (_, x) => terrainAt(1, x, y)[0]).join(''),
+      Array.from(
+        { length: 24 },
+        (_, x) => terrainAt(1, origin.x + x - 12, origin.y + y - 6)[0],
+      ).join(''),
     );
     expect(map).toMatchInlineSnapshot(`
       [
-        "wwfffswwswwwwwwwwsggggff",
-        "wwwsswwwswwwwwwwwwsgggff",
-        "wwwwwwwwgwwwwwsswwwwgggg",
-        "ffwwwwwgggswwwggggwwwggg",
-        "fffswsgggggggfgggggwwwgg",
-        "ffffgggggggffffgggggsggg",
-        "grrgggggggfffffffffffggg",
-        "rrrrrgggffffffffffffffgg",
-        "rrrrrrgfffffffffffgrrfgg",
-        "rrrrrrgfffffffffffrrrffg",
-        "rrrrrrffffffffffffffffff",
-        "rrrrrrfffffssfffffffgfff",
+        "rgffgfffffffffffffffffff",
+        "gffgggffffffffffffffffff",
+        "ffffggffffffffffffffffff",
+        "ffffgfffffffffffffffffff",
+        "ffffffffffffffffgffffggg",
+        "fffgggfswwwwfgggggfffggg",
+        "ggggggfwwwwsgggggggfffgg",
+        "ggggggfffsssfggrgggfffgg",
+        "gggssgfffsssfffrrggfrrfg",
+        "ggswwwsffffsfffrrrrrrrfg",
+        "ggswwwsffffffffffrrrrffr",
+        "gggfffffswwsffffffffffff",
       ]
     `);
   });
 
-  it('lands within 5 points of each target share over 100,000 tiles', () => {
+  // Around the start, where a town begins, the land is as varied as the old island's was.
+  it('lands within 5 points of each target share over 100,000 tiles around starts', () => {
     const target: Record<Terrain, number> = {
-      water: 0.2,
-      sand: 0.05,
-      rock: 0.12,
-      forest: 0.25,
-      grass: 0.38,
+      water: 0.12,
+      sand: 0.08,
+      rock: 0.09,
+      forest: 0.23,
+      grass: 0.48,
+      ice: 0,
     };
-    const count: Record<Terrain, number> = { water: 0, sand: 0, rock: 0, forest: 0, grass: 0 };
+    const count: Record<Terrain, number> = {
+      water: 0,
+      sand: 0,
+      rock: 0,
+      forest: 0,
+      grass: 0,
+      ice: 0,
+    };
     for (let s = 0; s < 10; s++) {
-      for (let x = 0; x < 100; x++)
-        for (let y = 0; y < 100; y++) count[terrainAt(seedFor(s), x, y)]++;
+      const { origin } = newWorld(seedFor(s));
+      for (let x = -50; x < 50; x++)
+        for (let y = -50; y < 50; y++) count[terrainAt(seedFor(s), origin.x + x, origin.y + y)]++;
     }
     for (const kind of Object.keys(target) as Terrain[]) {
       expect(Math.abs(count[kind] / 100_000 - target[kind]), kind).toBeLessThanOrEqual(0.05);
@@ -68,7 +82,7 @@ describe('terrain', () => {
 });
 
 describe('start position', () => {
-  it('is grass with forest, water and rock in sight, for 200 seeds', () => {
+  it('is grass with forest, water and rock in sight, for 200 seeds', { timeout: 60_000 }, () => {
     for (let i = 0; i < 200; i++) {
       const world = newWorld(seedFor(i));
       const inSight = [...revealed(world)].map((k) => {

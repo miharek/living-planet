@@ -1,38 +1,86 @@
 /** A pointer that moved further than this, in pixels, is a drag and not a tap (SPEC section 17). */
 const TAP_SLOP = 6;
+/** Two taps this close in time and place are a double tap. */
+const DOUBLE_MS = 320;
+const DOUBLE_PX = 30;
+/** The thumb stick's reach, in pixels: pushed this far, it walks at full speed. */
+const STICK_REACH = 44;
+/** A touch that lands on this share of the screen from the left starts the thumb stick. */
+const STICK_SIDE = 0.45;
 
 export interface InputHandlers {
-  pan(dx: number, dy: number): void;
-  zoomAt(factor: number, px: number, py: number): void;
-  /** Two fingers turning by `angle` radians, clockwise on screen. */
-  twist(angle: number): void;
-  /** The fingers lifted after a twist. */
-  twistEnd(): void;
+  /** The thumb stick pushed to (x, y), each from -1 to 1, up the screen negative; 0, 0 when let go. */
+  stick(x: number, y: number): void;
+  /** A drag of (dx, dy) pixels: turns and tilts the view. */
+  turn(dx: number, dy: number): void;
+  /** Pinch or wheel: more than 1 is closer. */
+  zoom(factor: number): void;
   tap(px: number, py: number): void;
+  /** Two quick taps in one place. */
+  doubleTap(px: number, py: number): void;
   /** A mouse moving with no button down, or leaving (null): for a hover highlight. */
   hover(px: number, py: number): void;
   leave(): void;
 }
 
 /**
- * Drag to pan, pinch or wheel to zoom, twist two fingers to turn, tap to select. Positions are
- * relative to `el`.
+ * Phone: a thumb stick where the left thumb lands, a drag elsewhere turns the view, two fingers
+ * pinch to zoom. Desktop: drag to turn, wheel to zoom. A tap selects, a double tap walks there
+ * (docs/PLANET.md section 5). Positions are relative to `el`.
  */
 export function attachInput(el: HTMLElement, on: InputHandlers): void {
   const pointers = new Map<number, { x: number; y: number }>();
   let start = { x: 0, y: 0 };
   let travel = 0;
   let pinched = false;
+  let lastTap = { t: -Infinity, x: 0, y: 0 };
+  // The thumb stick: which touch holds it, where it began, and its drawing.
+  let stickId: number | null = null;
+  let stickAt = { x: 0, y: 0 };
+  const base = document.createElement('div');
+  base.className = 'stick';
+  const knob = document.createElement('div');
+  knob.className = 'stick-knob';
+  base.append(knob);
+  base.hidden = true;
+  el.parentElement?.append(base);
+
   const local = (e: PointerEvent | WheelEvent) => {
     const r = el.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  const drawStick = (dx: number, dy: number) => {
+    base.style.left = `${stickAt.x}px`;
+    base.style.top = `${stickAt.y}px`;
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+
+  // A press anywhere else between two taps (a button, a sheet) makes them two single taps.
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target !== el) lastTap = { t: -Infinity, x: 0, y: 0 };
+    },
+    true,
+  );
 
   el.addEventListener('pointerdown', (e) => {
     // Only the main button: a right click opens the browser's menu, not a tile.
     if (e.button !== 0) return;
-    el.setPointerCapture(e.pointerId);
+    // A pointer the browser no longer tracks cannot be captured; the drag still works.
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      // Nothing to capture.
+    }
     const p = local(e);
+    if (e.pointerType === 'touch' && stickId === null && p.x < el.clientWidth * STICK_SIDE) {
+      stickId = e.pointerId;
+      stickAt = p;
+      base.hidden = false;
+      drawStick(0, 0);
+      return;
+    }
     pointers.set(e.pointerId, p);
     if (pointers.size === 1) {
       start = { ...p };
@@ -42,37 +90,53 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
   });
 
   el.addEventListener('pointermove', (e) => {
-    const p = pointers.get(e.pointerId);
-    if (!p) {
-      if (!pointers.size && e.pointerType === 'mouse') on.hover(local(e).x, local(e).y);
+    const next = local(e);
+    if (e.pointerId === stickId) {
+      let [dx, dy] = [next.x - stickAt.x, next.y - stickAt.y];
+      const len = Math.hypot(dx, dy);
+      if (len > STICK_REACH) [dx, dy] = [(dx / len) * STICK_REACH, (dy / len) * STICK_REACH];
+      drawStick(dx, dy);
+      on.stick(dx / STICK_REACH, dy / STICK_REACH);
       return;
     }
-    const next = local(e);
+    const p = pointers.get(e.pointerId);
+    if (!p) {
+      if (!pointers.size && e.pointerType === 'mouse') on.hover(next.x, next.y);
+      return;
+    }
     if (pointers.size === 1) {
-      on.pan(next.x - p.x, next.y - p.y);
       travel = Math.max(travel, Math.hypot(next.x - start.x, next.y - start.y));
-      if (travel > TAP_SLOP) el.style.cursor = 'grabbing';
+      if (travel > TAP_SLOP) {
+        on.turn(next.x - p.x, next.y - p.y);
+        el.style.cursor = 'grabbing';
+      }
     } else if (pointers.size === 2) {
       const other = [...pointers.values()].find((q) => q !== p)!;
       const before = Math.hypot(p.x - other.x, p.y - other.y);
       const after = Math.hypot(next.x - other.x, next.y - other.y);
-      on.pan((next.x - p.x) / 2, (next.y - p.y) / 2);
-      if (before > 0) on.zoomAt(after / before, (next.x + other.x) / 2, (next.y + other.y) / 2);
-      const turn =
-        Math.atan2(next.y - other.y, next.x - other.x) - Math.atan2(p.y - other.y, p.x - other.x);
-      // Wrapped into a half turn either way, so crossing the ±π seam is not a full turn.
-      on.twist(Math.atan2(Math.sin(turn), Math.cos(turn)));
+      if (before > 0) on.zoom(after / before);
     }
     p.x = next.x;
     p.y = next.y;
   });
 
   const end = (e: PointerEvent) => {
+    if (e.pointerId === stickId) {
+      stickId = null;
+      base.hidden = true;
+      on.stick(0, 0);
+      return;
+    }
     if (!pointers.delete(e.pointerId)) return;
     el.style.cursor = '';
-    if (pointers.size === 1) on.twistEnd();
-    if (e.type === 'pointerup' && pointers.size === 0 && !pinched && travel <= TAP_SLOP) {
-      const p = local(e);
+    if (e.type !== 'pointerup' || pointers.size || pinched || travel > TAP_SLOP) return;
+    const p = local(e);
+    const now = performance.now();
+    if (now - lastTap.t < DOUBLE_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < DOUBLE_PX) {
+      lastTap = { t: -Infinity, x: 0, y: 0 };
+      on.doubleTap(p.x, p.y);
+    } else {
+      lastTap = { t: now, ...p };
       on.tap(p.x, p.y);
     }
   };
@@ -84,8 +148,7 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
     'wheel',
     (e) => {
       e.preventDefault();
-      const p = local(e);
-      on.zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+      on.zoom(Math.exp(-e.deltaY * 0.0015));
     },
     { passive: false },
   );

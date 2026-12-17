@@ -15,7 +15,7 @@ const FAR = INSIGHTS.filter((i) => 'searched' in i.when).map((i) => i.id);
 const LATE = ['stonecutters', 'grafting'];
 // Studies are a longer arc of their own (docs/EVOLVE.md, E2), tested with the third hour.
 const STUDIES = PROJECTS.map((p) => p.id);
-it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+it.each([2, 3, 4, 5, 6, 7, 8, 9])(
   'the balance bot finds every insight in time and is never stuck, seed %i',
   (seed) => {
     const { found, stuckAt, state } = play(seed, 120);

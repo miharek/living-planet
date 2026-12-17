@@ -12,9 +12,18 @@ Play it at https://miharek.github.io/living-planet/
 
 ## What works so far
 
-Step P0: the starting copy, a town builder on a floating island, renamed so it keeps its own
-saves and cache. The planet, the character, recipes and vehicles come next, in steps P1 to P3
-of `docs/PLANET.md`. What the copy does today:
+- A planet of 8,192 by 4,096 cells that wraps east to west: continents and seas, mountains,
+  lakes, rivers, dry belts and forests from noise sampled on a sphere, ice at the poles.
+- A character in a third-person view. Phone: put the left thumb down anywhere to walk, drag
+  to look, pinch to zoom, double tap to walk there. Desktop: W A S D or the arrows, drag,
+  the wheel. The ground bends away like a planet's and fades into haze; the sun's hour
+  follows how far east you are.
+- Zoom out past the farthest view for the globe: the whole planet, what you have explored
+  bright, home lit at night.
+- "Look closer" (or E) opens what is within reach.
+
+Next, chosen by the owner: parts found out in the world, recipes, and a bike. The town below
+is the one this game was copied from, and it shrinks to a home base as that lands:
 
 - A world generated from a seed: grass, sand, water, forest and rock, with a start area
   that always has room for a woodcutter, a quarry and a fishing dock. The first visit makes a new

@@ -1,8 +1,9 @@
-import { START, TERRAIN } from '../balance';
+import { START } from '../balance';
 import { hash2 } from './hash';
-import { layered } from './noise';
+import { planetTerrain, startRegion, wrapX } from './planet';
 
-export type Terrain = 'water' | 'sand' | 'grass' | 'forest' | 'rock';
+/** What a cell is. Ice lies at the poles and cannot be crossed (docs/PLANET.md section 4). */
+export type Terrain = 'water' | 'sand' | 'grass' | 'forest' | 'rock' | 'ice';
 
 export interface Tile {
   x: number;
@@ -23,18 +24,17 @@ export interface Land {
   cleared?: string[];
 }
 
-export const MOISTURE_SALT = 0x5bd1e995;
 /** How far from the noise origin the start search looks before giving up. */
 const SEARCH_LIMIT = 300;
 
-/** Terrain at noise coordinates, a pure function of the seed (SPEC section 8). */
+/** Terrain at planet cell coordinates, wrapped east to west, a pure function of the seed. */
 export function terrainAt(seed: number, x: number, y: number): Terrain {
   const k = `${seed},${x},${y}`;
   let t = memo.get(k);
   if (!t) {
     // shortcut: cleared whole when large; an LRU would keep hot tiles if this ever shows in profiles.
     if (memo.size > MEMO_LIMIT) memo.clear();
-    memo.set(k, (t = noiseTerrain(seed, x, y)));
+    memo.set(k, (t = planetTerrain(seed, wrapX(x), y)));
   }
   return t;
 }
@@ -42,14 +42,6 @@ export function terrainAt(seed: number, x: number, y: number): Terrain {
 /** Terrain is a pure function of seed and place, so it is remembered: noise is the costly part. */
 const memo = new Map<string, Terrain>();
 const MEMO_LIMIT = 200_000;
-
-function noiseTerrain(seed: number, x: number, y: number): Terrain {
-  const e = layered(seed, x, y);
-  if (e < TERRAIN.waterBelow) return 'water';
-  if (e < TERRAIN.sandBelow) return 'sand';
-  if (e > TERRAIN.rockAbove) return 'rock';
-  return layered(seed + MOISTURE_SALT, x, y) > TERRAIN.forestMoistureAbove ? 'forest' : 'grass';
-}
 
 /** Terrain at game coordinates, after any clearing. */
 export function terrain(state: Land, x: number, y: number): Terrain {
@@ -87,16 +79,20 @@ export const AROUND = [
   [1, 1],
 ] as const;
 
-/** The start area has a grass or sand tile next to each of these: room for a woodcutter, a dock and a quarry. */
+/** The start area has two grass or sand tiles next to each of these: room for a woodcutter, a dock and a quarry, and a hut. */
 const ROOM_BESIDE: Terrain[] = ['forest', 'water', 'rock'];
 
-/** Nearest grass tile to the noise origin with forest, water and rock close by (SPEC section 8). */
+/**
+ * Nearest grass cell to the seed's start region with forest, water and rock close by, in
+ * planet cells (SPEC section 8, docs/PLANET.md section 4).
+ */
 export function findStart(seed: number): { x: number; y: number } {
+  const from = startRegion(seed);
   const cache = new Map<string, Terrain>();
   const at = (x: number, y: number) => {
     const k = key(x, y);
     let t = cache.get(k);
-    if (!t) cache.set(k, (t = terrainAt(seed, x, y)));
+    if (!t) cache.set(k, (t = terrainAt(seed, from.x + x, from.y + y)));
     return t;
   };
   const count = (x: number, y: number, r: number, kind: Terrain) =>
@@ -104,12 +100,14 @@ export function findStart(seed: number): { x: number; y: number } {
   const roomBeside = (x: number, y: number, kind: Terrain) => {
     const area = disc(x, y, START.nearRadius);
     const inArea = new Set(area.map(([tx, ty]) => key(tx, ty)));
-    return area.some(
-      ([tx, ty]) =>
-        (at(tx, ty) === 'grass' || at(tx, ty) === 'sand') &&
-        AROUND.some(
-          ([dx, dy]) => inArea.has(key(tx + dx, ty + dy)) && at(tx + dx, ty + dy) === kind,
-        ),
+    return (
+      area.filter(
+        ([tx, ty]) =>
+          (at(tx, ty) === 'grass' || at(tx, ty) === 'sand') &&
+          AROUND.some(
+            ([dx, dy]) => inArea.has(key(tx + dx, ty + dy)) && at(tx + dx, ty + dy) === kind,
+          ),
+      ).length >= 2
     );
   };
 
@@ -124,9 +122,13 @@ export function findStart(seed: number): { x: number; y: number } {
         count(x, y, START.nearRadius, 'forest') >= START.minForest &&
         count(x, y, START.nearRadius, 'water') >= START.minWater &&
         count(x, y, START.nearRadius, 'rock') >= START.minRock &&
+        count(x, y, START.nearRadius, 'grass') + count(x, y, START.nearRadius, 'sand') >=
+          START.minOpen &&
+        disc(x, y, START.wideRadius).filter(([tx, ty]) => at(tx, ty) !== 'water').length >=
+          START.minLandShare * disc(0, 0, START.wideRadius).length &&
         ROOM_BESIDE.every((kind) => roomBeside(x, y, kind))
       ) {
-        return { x, y };
+        return { x: wrapX(from.x + x), y: from.y + y };
       }
     }
   }

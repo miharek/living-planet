@@ -7,6 +7,7 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
+  IcosahedronGeometry,
   OctahedronGeometry,
   SphereGeometry,
 } from 'three';
@@ -32,6 +33,22 @@ function merge(...parts: BufferGeometry[]): BufferGeometry {
 }
 
 /**
+ * Pushes each corner of `g` in or out by up to `amount` of its distance from the centre, the
+ * same for corners that share a place, so low-poly rocks and crowns stop looking machined.
+ */
+function rough(g: BufferGeometry, amount: number, salt: number): BufferGeometry {
+  const pos = g.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + salt) * 43758.5453;
+    const k = 1 + (n - Math.floor(n) - 0.5) * 2 * amount;
+    pos.setXYZ(i, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
  * A tapering stone root that hangs below the island's edge, one unit tall, top at y = 0. Open
  * at the top: where the curving edge runs close, its rim tucks under the wall unseen.
  */
@@ -41,20 +58,34 @@ export function root(): BufferGeometry {
 
 /** A tree trunk, shared by round trees and pines. Open: its ends hide in the crown and ground. */
 export function trunk(): BufferGeometry {
-  return paint(new CylinderGeometry(0.045, 0.06, 0.24, 6, 1, true).translate(0, 0.12, 0), P.trunk);
+  // Flared at the foot, so it stands in the ground rather than on it.
+  return paint(new CylinderGeometry(0.04, 0.07, 0.26, 6, 1, true).translate(0, 0.13, 0), P.trunk);
 }
 
-/** A round tree's crown: white on top, shaded below, coloured per instance by the season. */
+/**
+ * A round tree's crown: a cluster of lumpy blobs, light on top and shaded below, white so
+ * each instance takes its season's colour.
+ */
 export function crown(): BufferGeometry {
-  return paint(new SphereGeometry(0.21, 8, 6).translate(0, 0.42, 0), '#ffffff', '#B4B4B4');
+  const blob = (r: number, x: number, y: number, z: number, salt: number) =>
+    paint(rough(new IcosahedronGeometry(r, 0), 0.1, salt).translate(x, y, z), '#ffffff', '#A9A9A9');
+  return merge(
+    blob(0.17, 0, 0.42, 0, 1),
+    blob(0.13, 0.12, 0.36, 0.05, 2),
+    blob(0.12, -0.11, 0.38, -0.04, 3),
+    blob(0.11, 0.02, 0.53, -0.06, 4),
+  );
 }
 
-/** A pine's two cones, white, coloured per instance by the season. */
+/** A pine's three tiers, each a little turned and drooping, white for the season's colour. */
 export function pineCrown(): BufferGeometry {
-  return merge(
-    paint(new ConeGeometry(0.22, 0.38, 8).translate(0, 0.32, 0), '#ffffff'),
-    paint(new ConeGeometry(0.16, 0.32, 8).translate(0, 0.55, 0), '#ffffff'),
-  );
+  const tier = (r: number, h: number, y: number, turn: number) =>
+    paint(
+      rough(new ConeGeometry(r, h, 6, 1).rotateY(turn), 0.06, turn * 10).translate(0, y, 0),
+      '#ffffff',
+      '#B8B8B8',
+    );
+  return merge(tier(0.24, 0.3, 0.3, 0), tier(0.19, 0.27, 0.46, 0.35), tier(0.13, 0.24, 0.6, 0.7));
 }
 
 /** Two rock peaks, the tall one with a snow cap. */
@@ -70,12 +101,20 @@ export function peak(): BufferGeometry {
 }
 
 export function rocks(): BufferGeometry {
-  const rock = (r: number, x: number, z: number, color: string) =>
-    paint(new DodecahedronGeometry(r).scale(1, 0.75, 1).translate(x, r * 0.5, z), color);
+  const rock = (r: number, x: number, z: number, color: string, salt: number) =>
+    paint(
+      rough(new IcosahedronGeometry(r, 0), 0.18, salt)
+        .scale(1, 0.7, 1)
+        .rotateY(salt)
+        .translate(x, r * 0.45, z),
+      P.rock,
+      color,
+    );
   return merge(
-    rock(0.2, -0.12, 0.04, P.rock),
-    rock(0.14, 0.18, -0.12, P.rockShade),
-    rock(0.1, 0.13, 0.22, P.rock),
+    rock(0.2, -0.12, 0.04, P.rock, 1),
+    rock(0.14, 0.18, -0.12, P.rockShade, 2),
+    rock(0.1, 0.13, 0.22, P.rock, 3),
+    rock(0.05, -0.02, 0.24, P.rockShade, 4),
   );
 }
 
@@ -430,12 +469,61 @@ export const animals = {
   fish: () => box(0.025, 0.03, 0.08, 0, -0.015, 0, '#A8BCC8'),
 };
 
-/** A helper at work: a tiny figure, 0.14 tall. */
+const TROUSERS = '#4B4538';
+const BOOTS = '#3A2A1F';
+const HAIR = '#5A3B26';
+
+/** A helper at work: a tiny figure 0.14 tall, with legs, arms, a head and hair, facing +z. */
 export const helper = () =>
   merge(
-    paint(new CylinderGeometry(0.03, 0.04, 0.09, 8).translate(0, 0.045, 0), P.shirt),
-    paint(new SphereGeometry(0.03, 8, 6).translate(0, 0.12, 0), P.skin),
+    paint(new BoxGeometry(0.018, 0.05, 0.022).translate(-0.013, 0.025, 0), TROUSERS),
+    paint(new BoxGeometry(0.018, 0.05, 0.022).translate(0.013, 0.025, 0), TROUSERS),
+    paint(new CylinderGeometry(0.024, 0.03, 0.05, 8).translate(0, 0.075, 0), P.shirt),
+    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(-0.034, 0.075, 0), P.shirt),
+    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(0.034, 0.075, 0), P.shirt),
+    paint(new SphereGeometry(0.025, 10, 8).translate(0, 0.118, 0), P.skin),
+    paint(
+      new SphereGeometry(0.027, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(
+        0,
+        0.121,
+        -0.003,
+      ),
+      HAIR,
+    ),
   );
+
+/**
+ * The player's explorer, 0.21 tall and facing +z, in parts so it can walk: `body` holds the
+ * torso, head, hat and pack; each limb hangs from its joint at the origin, to be swung.
+ */
+export function explorer() {
+  const body = merge(
+    // Torso, a belt, the head, and a wide-brimmed hat.
+    paint(new CylinderGeometry(0.034, 0.04, 0.072, 10).translate(0, 0.111, 0), P.shirt),
+    paint(new CylinderGeometry(0.041, 0.041, 0.01, 10).translate(0, 0.079, 0), BOOTS),
+    paint(new CylinderGeometry(0.012, 0.014, 0.012, 6).translate(0, 0.152, 0), P.skin),
+    paint(new SphereGeometry(0.033, 12, 10).translate(0, 0.178, 0), P.skin),
+    paint(new BoxGeometry(0.006, 0.006, 0.004).translate(-0.012, 0.182, 0.032), BOOTS),
+    paint(new BoxGeometry(0.006, 0.006, 0.004).translate(0.012, 0.182, 0.032), BOOTS),
+    paint(new CylinderGeometry(0.058, 0.058, 0.006, 16).translate(0, 0.199, 0), '#B98A4E'),
+    paint(new CylinderGeometry(0.03, 0.034, 0.03, 12).translate(0, 0.215, 0), '#B98A4E'),
+    paint(new CylinderGeometry(0.0345, 0.0345, 0.008, 12).translate(0, 0.205, 0), '#6E4A2A'),
+    // The pack on the back, with a rolled blanket on top.
+    paint(new BoxGeometry(0.056, 0.064, 0.03).translate(0, 0.114, -0.05), '#8C5E36'),
+    paint(new BoxGeometry(0.044, 0.026, 0.006).translate(0, 0.104, -0.067), '#6E4A2A'),
+    paint(
+      new CylinderGeometry(0.013, 0.013, 0.066, 8).rotateZ(Math.PI / 2).translate(0, 0.152, -0.05),
+      '#A8453A',
+    ),
+  );
+  // One limb, one unit long and white with a grey end, hanging from its joint: each arm and leg
+  // is this, scaled and tinted per instance, so all four cost one draw.
+  const limb = merge(
+    paint(new BoxGeometry(1, 1, 1.15).translate(0, -0.5, 0), '#ffffff'),
+    paint(new BoxGeometry(1.15, 0.2, 1.7).translate(0, -0.95, 0.2), '#5A5A5A'),
+  );
+  return { body, limb, legColor: TROUSERS, armColor: P.shirt };
+}
 
 // Finds (SPEC section 14a): small props on a tile, each with a gold marker floating above.
 

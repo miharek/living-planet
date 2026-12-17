@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { fromSave, SAVE_VERSION, toSave } from '../../src/save/format';
 import { exportText, importText } from '../../src/save/transfer';
 import { advance } from '../../src/sim/economy';
+import { chunkOf } from '../../src/sim/planet';
+import { findStart } from '../../src/sim/world';
 import { grow } from './player';
 
 const sample = (version: number) =>
@@ -35,6 +37,24 @@ describe('save', () => {
     expect(state.journal).toEqual([{ x: 5, y: -2, day: 2, by: 'Mira' }]);
     expect([state.knowledge, state.studying]).toEqual([12.5, 'carpentry']);
     expect([state.resources.bricks, state.produced.bricks]).toEqual([7, 9]);
+  });
+
+  it('moves a version 1 world onto the planet, its town around a new start', () => {
+    const { state } = fromSave(sample(1));
+    expect(state.origin).toEqual(findStart(1));
+    expect(state.buildings).toEqual(sample(1).buildings);
+    expect(state.me).toEqual({ x: 0, y: 0, facing: 0 });
+    expect(state.mapped).toContain(chunkOf(state.origin.x, state.origin.y));
+    expect(fromSave(sample(2)).state.me).toEqual({ x: 1.5, y: -0.25, facing: 1 });
+  });
+
+  it('refuses a character with no place, or a map that is not chunks', () => {
+    const save = sample(2);
+    delete save.me.x;
+    expect(() => fromSave(save)).toThrow('This save could not be read');
+    const odd = sample(2);
+    odd.mapped = [1.5];
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
   it("refuses a save whose version is past this game's, as the old game's are", () => {

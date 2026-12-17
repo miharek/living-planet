@@ -184,6 +184,7 @@ const AROUND_WORD: Record<Terrain, string> = {
   sand: 'shore',
   water: 'water',
   rock: 'hills',
+  ice: 'ice',
 };
 
 const WHERE: Record<Terrain, string> = {
@@ -192,6 +193,7 @@ const WHERE: Record<Terrain, string> = {
   sand: 'on the shore',
   water: 'out on the water',
   rock: 'in the hills',
+  ice: 'out on the ice',
 };
 
 const PERSON_SALT = 0x4f1bbcdc;

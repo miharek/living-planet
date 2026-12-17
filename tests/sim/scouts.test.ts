@@ -126,22 +126,36 @@ describe('scouts (REWORK R3)', () => {
   });
 
   it('are stopped by water, and cross it near a harbour', () => {
+    const reachable = (s: State, x: number, y: number) => {
+      const shore = disc(x, y, 3)
+        .filter(([cx, cy]) => terrain(s, cx, cy) !== 'water')
+        .sort(([ax, ay], [bx, by]) => Math.hypot(ax - x, ay - y) - Math.hypot(bx - x, by - y))[0]!;
+      const end = route(s, [0, 0], shore).at(-1)!;
+      return end[0] === shore[0] && end[1] === shore[1];
+    };
     // A water cell two or three cells off the shore, with water all around it.
     const s = { ...stocked(), buildings: [] };
-    const target = disc(0, 0, 14).find(
+    const target = disc(0, 0, 40).find(
       ([x, y]) =>
         Math.hypot(x, y) > 5 &&
         terrain(s, x, y) === 'water' &&
         disc(x, y, 1).every(([cx, cy]) => terrain(s, cx, cy) === 'water') &&
-        disc(x, y, 3).some(([cx, cy]) => terrain(s, cx, cy) !== 'water'),
+        disc(x, y, 3).some(([cx, cy]) => terrain(s, cx, cy) !== 'water') &&
+        // Its nearest shore can be walked to, not an island in the lake.
+        reachable(s, x, y),
     )!;
     expect(target).toBeDefined();
     const dry = route(s, [0, 0], target);
     expect(dry.at(-1)).not.toEqual(target);
     expect(dry.every(([x, y]) => terrain(s, x, y) !== 'water')).toBe(true);
-    // As near as it gets on foot.
+    // As near as it gets on foot: within a cell of the nearest land to it.
+    const shore = Math.min(
+      ...disc(target[0], target[1], 3)
+        .filter(([cx, cy]) => terrain(s, cx, cy) !== 'water')
+        .map(([cx, cy]) => Math.hypot(cx - target[0], cy - target[1])),
+    );
     expect(Math.hypot(dry.at(-1)![0] - target[0], dry.at(-1)![1] - target[1])).toBeLessThanOrEqual(
-      3.2,
+      shore + 1,
     );
     const harbour: State = {
       ...s,
@@ -190,8 +204,10 @@ describe('scouts (REWORK R3)', () => {
   it('see farther from a lookout rock', () => {
     let lookout: [number, number] | undefined;
     let seed = 1;
-    for (; !lookout && seed < 40; seed++)
-      lookout = disc(0, 0, 30).find(([x, y]) => sightAt(newWorld(seed), x, y) === 'lookout');
+    for (; !lookout && seed < 40; seed++) {
+      const world = newWorld(seed);
+      lookout = disc(0, 0, 30).find(([x, y]) => sightAt(world, x, y) === 'lookout');
+    }
     expect(lookout).toBeDefined();
     const s = newWorld(seed - 1);
     const [x, y] = lookout!;

@@ -9,6 +9,9 @@ export async function open(page: Page, hour = 12, still = true): Promise<void> {
   await page.waitForSelector('#scene canvas[data-frames]');
   // A first visit opens with the intro; time standing still skips it.
   if (!still) await page.getByRole('button', { name: 'Begin' }).click();
+  // Pulled back from the character, so the cells around home are all on screen to tap.
+  await page.evaluate(() => (window as unknown as { zoom: (f: number) => void }).zoom(0.3));
+  await page.waitForTimeout(100);
 }
 
 /** The middle of the screen, where the start tile sits when the game opens. */

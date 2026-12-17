@@ -5,10 +5,26 @@ import { crowding, placeReasons } from '../../src/ui/text';
 import { findHere } from '../../src/sim/finds';
 import type { State } from '../../src/sim/state';
 import { AROUND, key, revealed, terrain } from '../../src/sim/world';
-import { around, must, place, rich, spot } from './helpers';
+import { around, must, place, rich, spot as anySpot } from './helpers';
+
+/** An empty tile with no find on it, where a building can go. */
+const spot = (s: State, test: Parameters<typeof anySpot>[1]) =>
+  anySpot(s, (x, y, t) => !findHere(s, x, y) && test(x, y, t));
+
+/** The first seed with grass beside each number of forests the test needs, near the start. */
+const SEED = Array.from({ length: 40 }, (_, i) => i + 1).find((seed) =>
+  [1, 2, 3, 4, 6].every((n) => {
+    try {
+      const s = rich(seed);
+      return !!spot(s, (x, y, t) => t === 'grass' && around(s, x, y, 'forest') === n);
+    } catch {
+      return false;
+    }
+  }),
+);
 
 /** A world with one hut, so one building gets a helper. */
-const base = (): State => place(rich(), 'hut');
+const base = (): State => place(rich(SEED), 'hut');
 
 describe('surroundings (SPEC section 12)', () => {
   it('make a woodcutter 25% faster for each forest beyond the first, up to 75%', () => {
@@ -115,7 +131,10 @@ describe('surroundings (SPEC section 12)', () => {
       const mine = new Set(forests(s, a.x, a.y));
       const b = spot(
         s,
-        (x, y, t) => (t === 'grass' || t === 'sand') && forests(s, x, y).some((k) => mine.has(k)),
+        (x, y, t) =>
+          (x !== a.x || y !== a.y) &&
+          (t === 'grass' || t === 'sand') &&
+          forests(s, x, y).some((k) => mine.has(k)),
       );
       expect(surroundings(add(s, 'quarry', b), 'woodcutter', a.x, a.y, land(s))).toBe(alone);
       const sawmill = add(s, 'sawmill', b);

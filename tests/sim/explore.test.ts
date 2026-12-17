@@ -6,7 +6,7 @@ import { advance, caps } from '../../src/sim/economy';
 import { noResources, newWorld, type State } from '../../src/sim/state';
 import { nights } from '../../src/sim/time';
 import { disc, frontier, key, revealed } from '../../src/sim/world';
-import { must, place, rich, spot } from './helpers';
+import { must, openSeed, place, rich, spot } from './helpers';
 
 describe('explore', () => {
   it('costs 4 supplies plus 2 for every 4 tiles from the start (SPEC section 14)', () => {
@@ -17,7 +17,7 @@ describe('explore', () => {
   });
 
   it('sends a scout who reveals radius 2 around the place, for supplies', () => {
-    const state = newWorld(1);
+    const state = newWorld(openSeed());
     const sent = must(state, { type: 'explore', x: 4, y: 0 });
     expect(sent.resources.supplies).toBe(state.resources.supplies - 6);
     // Four cells there and four back, a cell a second.

@@ -1,13 +1,29 @@
+import { PLANET } from '../balance';
 import { BUILDINGS } from '../sim/buildings';
+import { chunksAround } from '../sim/planet';
+import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type Save = State & { version: number; savedAt: number };
 
 /** Turns `old` of version n into version n + 1. Never edit one once it has shipped. */
-const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // Version 2 puts the world on the planet (docs/PLANET.md, P1): the town keeps its cells
+  // around a new start, and the character stands at home having seen what is around it.
+  1: (old) => {
+    const origin = findStart(old.seed as number);
+    return {
+      ...old,
+      version: 2,
+      origin,
+      me: { x: 0, y: 0, facing: 0 },
+      mapped: chunksAround(origin.x, origin.y, PLANET.sight),
+    };
+  },
+};
 
 export function toSave(state: State, savedAt: number): Save {
   return { version: SAVE_VERSION, ...structuredClone(state), savedAt };
@@ -99,6 +115,12 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     (s.studying === null || typeof s.studying === 'string') &&
     isObj(s.progress) &&
     Object.values(s.progress).every((n) => isNum(n) && n >= 0) &&
+    isObj(s.me) &&
+    isNum(s.me.x) &&
+    isNum(s.me.y) &&
+    isNum(s.me.facing) &&
+    Array.isArray(s.mapped) &&
+    s.mapped.every((c) => isInt(c) && (c as number) >= 0) &&
     isNum(s.savedAt);
   if (!ok) throw new Error(UNREADABLE);
   const state = structuredClone(s) as unknown as Partial<Save>;

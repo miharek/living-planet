@@ -18,8 +18,8 @@ export default defineConfig({
       },
     },
     // Safari's engine, for the smoke test only: screenshots are taken once, in Chrome.
-    { name: 'webkit', use: { browserName: 'webkit' }, testMatch: 'smoke.spec.ts' },
-    { name: 'firefox', use: { browserName: 'firefox' }, testMatch: 'smoke.spec.ts' },
+    { name: 'webkit', use: { browserName: 'webkit' }, testMatch: /(smoke|walk)\.spec\.ts/ },
+    { name: 'firefox', use: { browserName: 'firefox' }, testMatch: /(smoke|walk)\.spec\.ts/ },
   ],
   webServer: {
     // The test build, with the ?hour= and ?still switches the deployed game does not have.

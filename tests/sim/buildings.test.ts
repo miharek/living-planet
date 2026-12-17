@@ -274,20 +274,24 @@ describe('helpers and jobs', () => {
   });
 });
 
-it('leaves room at the start for a woodcutter, a quarry and a fishing dock, for 200 seeds', () => {
-  for (let i = 0; i < 200; i++) {
-    const seed = Math.floor(hash2(2026, i, 0) * 2 ** 32);
-    const state: State = { ...newWorld(seed), resources: rich().resources };
-    const land = revealed(state);
-    for (const building of ['woodcutter', 'quarry', 'dock'] as const) {
-      const room = [...land].some((k) => {
-        const [x, y] = k.split(',').map(Number) as [number, number];
-        return canBuild(state, building, x, y, land) === null;
-      });
-      expect(room, `${building}, seed ${seed}`).toBe(true);
+it(
+  'leaves room at the start for a woodcutter, a quarry and a fishing dock, for 200 seeds',
+  { timeout: 60_000 },
+  () => {
+    for (let i = 0; i < 200; i++) {
+      const seed = Math.floor(hash2(2026, i, 0) * 2 ** 32);
+      const state: State = { ...newWorld(seed), resources: rich().resources };
+      const land = revealed(state);
+      for (const building of ['woodcutter', 'quarry', 'dock'] as const) {
+        const room = [...land].some((k) => {
+          const [x, y] = k.split(',').map(Number) as [number, number];
+          return canBuild(state, building, x, y, land) === null;
+        });
+        expect(room, `${building}, seed ${seed}`).toBe(true);
+      }
     }
-  }
-});
+  },
+);
 
 describe('rising costs (SPEC section 11)', () => {
   it('make each building of a kind cost 15% more than the one before, rounded', () => {

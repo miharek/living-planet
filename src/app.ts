@@ -9,6 +9,7 @@ import {
   START_HOUR,
   LOW_FOOD_MINUTES,
   SIGHT_GLIMPSE,
+  VIEW,
 } from './balance';
 import { createScene, type Find } from './render/scene';
 import { fromSave, toSave } from './save/format';
@@ -18,7 +19,7 @@ import { advance, effectiveRates, wellFed } from './sim/economy';
 import { awayReport, type AwayReport } from './sim/explore';
 import { newWorld, type State } from './sim/state';
 import { clock, season } from './sim/time';
-import { disc, frontier, key, revealed, revealedTiles, worldName } from './sim/world';
+import { disc, frontier, key, revealed, revealedTiles, terrain, worldName } from './sim/world';
 import { BUILDINGS, caps, idle } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
@@ -107,14 +108,8 @@ function act(action: Action) {
     if (document.activeElement === document.body)
       document.querySelector<HTMLElement>('#scene canvas')?.focus({ preventScroll: true });
   });
-  // New land is the reward for exploring: close the sheet and bring the land into view,
-  // moving only if it is not already well inside the screen.
-  if (result.ok && action.type === 'explore') {
-    selected.value = null;
-    const { innerWidth: w, innerHeight: h } = window;
-    const side = Math.min(w * 0.3, 220);
-    view.keepInView(action, { top: h * 0.25, bottom: h * 0.7, left: side, right: w - side });
-  }
+  // New land is the reward for exploring: close the sheet so it shows.
+  if (result.ok && action.type === 'explore') selected.value = null;
   if (
     result.ok &&
     (action.type === 'gather' || action.type === 'search' || action.type === 'clear')
@@ -167,6 +162,7 @@ const view = createScene(
     who.value = i;
     selected.value = null;
   },
+  () => lookCloser(),
 );
 // Escape closes the tile sheet; an open dialog handles its own Escape.
 addEventListener('keydown', (e) => {
@@ -174,7 +170,13 @@ addEventListener('keydown', (e) => {
 });
 // Screenshots and tests make moves through the same door as the UI, find tiles on screen,
 // and read the world, which the main screen no longer counts out.
-if (hooks) Object.assign(window, { act, screenOf: view.screenOf, peek: () => state.peek() });
+if (hooks)
+  Object.assign(window, {
+    act,
+    screenOf: view.screenOf,
+    zoom: view.zoom,
+    peek: () => state.peek(),
+  });
 
 // A landmark is a moment: said when it stands, whether its plan finished now or while away.
 const buildings = computed(() => state.value.buildings);
@@ -339,12 +341,54 @@ effect(() => {
     Object.fromEntries(RESOURCES.map((res, i) => [res, sizes[i]!])) as Record<Resource, number>,
   );
 });
+// The land is drawn in a disc around the character, moved on in steps as they walk; the town
+// can build on what it has explored (docs/PLANET.md, P1a).
+const windowAt = computed(() => {
+  const { x, y } = state.value.me;
+  return `${Math.round(x / VIEW.step) * VIEW.step},${Math.round(y / VIEW.step) * VIEW.step}`;
+});
 effect(() => {
   const { seed, origin } = state.peek();
   const land = { seed, origin, reveals: reveals.value, cleared: cleared.value };
-  const tiles = revealed(land);
-  view.setLand(revealedTiles(land, tiles), frontier(land, tiles), now.value);
+  const known = revealed(land);
+  const [cx, cy] = windowAt.value.split(',').map(Number) as [number, number];
+  const tiles = disc(cx, cy, VIEW.radius).map(([x, y]) => ({ x, y, terrain: terrain(land, x, y) }));
+  view.setLand(tiles, frontier(land, known), now.value, known);
 });
+effect(() => view.setMe(state.value.me));
+const mapped = computed(() => state.value.mapped);
+effect(() => view.setMap(mapped.value, state.peek().origin));
+
+/** The nearest thing to the character to look closer at: a building, a plan or a find. */
+const nearest = computed(() => {
+  const s = state.value;
+  const { x, y } = s.me;
+  const land = revealed(s);
+  const things = [...s.buildings, ...s.plans].map((b) => ({ x: b.x, y: b.y }));
+  for (const [fx, fy] of disc(Math.round(x), Math.round(y), 2))
+    if (land.has(key(fx, fy)) && findHere(s, fx, fy)) things.push({ x: fx, y: fy });
+  return (
+    things
+      .map((t) => ({ ...t, d: Math.hypot(t.x - x, t.y - y) }))
+      .filter((t) => t.d <= VIEW.reach)
+      .sort((a, b) => a.d - b.d)[0] ?? null
+  );
+});
+function lookCloser() {
+  const t = nearest.peek();
+  if (!t) return;
+  selected.value = { x: t.x, y: t.y };
+  who.value = null;
+}
+
+// Walking: while the player asks to walk, a walk action every tick. Not saved each time, as
+// it comes many times a second; the autosave keeps it.
+setInterval(() => {
+  const { dx, dy } = view.intent();
+  if (!dx && !dy) return;
+  const result = apply(state.peek(), { type: 'walk', dx, dy, seconds: VIEW.tick });
+  if (result.ok) state.value = result.state;
+}, VIEW.tick * 1000);
 effect(() => view.setHour(clock(state.value).hour));
 // Finds still to search on explored land, and searched springs not yet built on; changes only
 // when land is explored, a find searched or something built.
@@ -377,37 +421,8 @@ effect(() => {
     }
   view.setFinds(list);
 });
-// A returning player sees their town, not the empty start tile. After the land is drawn,
-// which places the camera.
-{
-  const list = state.peek().buildings;
-  const mid = (pick: (b: (typeof list)[number]) => number) =>
-    Math.round(list.reduce((sum, b) => sum + pick(b), 0) / list.length);
-  if (list.length) view.centerOn({ x: mid((b) => b.x), y: mid((b) => b.y) }, true);
-}
 effect(() => view.setShadows(settings.value.shadows));
-effect(() => {
-  const tile = selected.value;
-  view.select(tile);
-  // Keep the tapped tile in sight above the sheet that opens for it.
-  if (tile)
-    requestAnimationFrame(() => {
-      const sheet = document.querySelector('.tile-sheet')?.getBoundingClientRect();
-      const bar = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0;
-      if (!sheet) return;
-      // A margin wide enough to show the whole tile. On a wide screen the sheet is a panel
-      // at the side, so the tile stays left of it; otherwise above it.
-      const { innerWidth: w, innerHeight: h } = window;
-      const side = Math.min(80, w / 4);
-      const beside = sheet.left > w / 2;
-      view.keepInView(tile, {
-        top: bar + 24,
-        bottom: beside ? h - 48 : sheet.top - 48,
-        left: side,
-        right: beside ? sheet.left - side : w - side,
-      });
-    });
-});
+effect(() => view.select(selected.value));
 
 // The loop: production and the clock about twice a second, a save every few seconds. While
 // the tab is hidden nothing runs; on return the gap is advanced at once, as on a reload.
@@ -446,6 +461,8 @@ render(
     exportSave: () => exportText(state.value, Date.now()),
     replace,
     act,
+    nearest,
+    lookCloser,
   }),
   document.getElementById('ui')!,
 );

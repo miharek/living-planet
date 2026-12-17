@@ -48,7 +48,11 @@ describe('clearing land', () => {
     expect(reason(newWorld(1), 20, 20)).toBe('Explore this land first');
     const grass = spot(s, (_x, _y, t) => t === 'grass');
     expect(reason(s, grass.x, grass.y)).toBe('Only forest and rock can be cleared');
-    const find = spot(s, (x, y, t) => (t === 'forest' || t === 'rock') && !!findHere(s, x, y));
+    const find = spot(
+      s,
+      (x, y, t) => (t === 'forest' || t === 'rock') && !!findHere(s, x, y),
+      true,
+    );
     expect(reason(s, find.x, find.y)).toBe('Search here first');
   });
 

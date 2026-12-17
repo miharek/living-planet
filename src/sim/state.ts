@@ -1,5 +1,7 @@
 import { BUILDING_NUMBERS, START, START_RESOURCES } from '../balance';
 import type { BuildingId } from './buildings';
+import { PLANET } from '../balance';
+import { chunksAround } from './planet';
 import { findStart, type Land } from './world';
 
 /**
@@ -65,6 +67,17 @@ export interface Entry {
   by: string;
 }
 
+/**
+ * The player's character (docs/PLANET.md section 5): where they stand in game cells, which
+ * may lie between cells, and which way they face, in radians from +y toward +x. It changes
+ * only through actions; the drawing smooths between them.
+ */
+export interface Me {
+  x: number;
+  y: number;
+  facing: number;
+}
+
 /** The whole game state: one plain, serializable object. */
 export interface State extends Land {
   /** Real seconds the world has run since it began. */
@@ -100,6 +113,10 @@ export interface State extends Land {
   studying: string | null;
   /** Knowledge put into each study so far; kept when another is chosen. */
   progress: Record<string, number>;
+  /** The character. */
+  me: Me;
+  /** Chunks of the planet the player has seen, in the order seen (planet.ts, chunkOf). */
+  mapped: number[];
 }
 
 export const noResources = (): Resources =>
@@ -119,9 +136,10 @@ export function known(state: State, res: Resource): boolean {
 
 /** A new world: start tile found, start area revealed, starting resources. */
 export function newWorld(seed: number): State {
+  const origin = findStart(seed);
   return {
     seed,
-    origin: findStart(seed),
+    origin,
     reveals: [[0, 0, START.revealRadius]],
     time: 0,
     resources: { ...START_RESOURCES },
@@ -139,5 +157,7 @@ export function newWorld(seed: number): State {
     knowledge: 0,
     studying: null,
     progress: {},
+    me: { x: 0, y: 0, facing: 0 },
+    mapped: chunksAround(origin.x, origin.y, PLANET.sight),
   };
 }
