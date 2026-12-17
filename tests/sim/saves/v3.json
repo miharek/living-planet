@@ -1,0 +1,106 @@
+{
+  "version": 3,
+  "seed": 1,
+  "origin": {
+    "x": 5572,
+    "y": 1218
+  },
+  "reveals": [
+    [0, 0, 3],
+    [4, 0, 2],
+    [5, 0, 2]
+  ],
+  "time": 960,
+  "resources": {
+    "wood": 0,
+    "stone": 12,
+    "food": 33.5,
+    "supplies": 6,
+    "bricks": 7
+  },
+  "produced": {
+    "wood": 64,
+    "stone": 2,
+    "food": 3.5,
+    "supplies": 0,
+    "bricks": 9
+  },
+  "buildings": [
+    {
+      "type": "hut",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "type": "woodcutter",
+      "x": -1,
+      "y": -1
+    },
+    {
+      "type": "farm",
+      "x": 0,
+      "y": 1
+    }
+  ],
+  "insights": ["cartography"],
+  "age": "first",
+  "found": ["5,-2"],
+  "cleared": ["2,1"],
+  "plans": [
+    {
+      "type": "quarry",
+      "x": 2,
+      "y": 0,
+      "delivered": {
+        "wood": 6
+      }
+    }
+  ],
+  "trips": [
+    {
+      "x": 6,
+      "y": 0,
+      "home": [0, 0],
+      "left": 950,
+      "path": [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [5, 0],
+        [6, 0]
+      ],
+      "sees": 2,
+      "walked": 6
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "home": [0, 0]
+    }
+  ],
+  "explored": 1,
+  "journal": [
+    {
+      "x": 5,
+      "y": -2,
+      "day": 2,
+      "by": "Mira"
+    }
+  ],
+  "knowledge": 12.5,
+  "studying": "carpentry",
+  "progress": {
+    "carpentry": 20,
+    "cartography": 45
+  },
+  "me": {
+    "x": 1.5,
+    "y": -0.25,
+    "facing": 1
+  },
+  "mapped": [38235, 38236, 38747, 38748],
+  "savedAt": 1800000000000,
+  "spent": [["0,1", 900]]
+}

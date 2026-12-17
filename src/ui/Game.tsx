@@ -28,9 +28,9 @@ interface Props {
   exportSave: () => string;
   replace: (next: ReturnType<typeof importText> | 'new') => void;
   act: (action: Action) => void;
-  /** The nearest thing to look closer at, or null. */
-  nearest: ReadonlySignal<{ x: number; y: number } | null>;
-  lookCloser: () => void;
+  /** The nearest thing and the button's word for it, or null. */
+  nearest: ReadonlySignal<{ x: number; y: number; verb: string } | null>;
+  doNearest: () => void;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -102,8 +102,8 @@ export function Game(props: Props) {
       <PersonCard state={state} who={props.who} />
       {/* The one button: never over a sheet, a card or a dialog (docs/PLANET.md section 16). */}
       {props.nearest.value && !selected.value && props.who.value === null && !modal && (
-        <button class="do card" onClick={props.lookCloser}>
-          Look closer
+        <button class="do card" onClick={props.doNearest}>
+          {props.nearest.value.verb}
         </button>
       )}
       {modal}

@@ -231,9 +231,16 @@ function pilesOf(type: Placed['type']): [Resource, [number, number, number]][] {
 export interface WorldView {
   /**
    * Redraws the land: `tiles` are the cells drawn around the character, `known` the ones the
-   * town has explored and may build on, `frontier` the cells scouts may be sent to.
+   * town has explored and may build on, `frontier` the cells scouts may be sent to, `spent`
+   * the cells gathered by hand that have not grown back, drawn as stumps and small rocks.
    */
-  setLand(tiles: Tile[], frontier: [number, number][], season: Season, known: Set<string>): void;
+  setLand(
+    tiles: Tile[],
+    frontier: [number, number][],
+    season: Season,
+    known: Set<string>,
+    spent?: Set<string>,
+  ): void;
   /** Where the character stands and faces; the drawing glides there. */
   setMe(me: { x: number; y: number; facing: number }): void;
   /** Which way the player is asking the character to walk, in game cells, at most 1 long. */
@@ -345,6 +352,7 @@ export function createScene(
   let tilesNow: Tile[] = [];
   let frontierNow: [number, number][] = [];
   let knownNow = new Set<string>();
+  let spentNow = new Set<string>();
   let seasonNow: Season = 'summer';
   let frontierSet = new Set<string>();
   let terrainOf = new Map<string, Terrain>();
@@ -1065,7 +1073,7 @@ export function createScene(
     // Trees and rocks stand only inside the haze: past it they would cost triangles unseen.
     const [mx, my] = [meTarget.x, meTarget.y];
     const near = tilesNow.filter((t) => Math.hypot(t.x - mx, t.y - my) <= PROPS_RADIUS);
-    const props = layout(seed, land, near, frontierNow, seasonNow, swaying);
+    const props = layout(seed, land, near, frontierNow, seasonNow, swaying, spentNow);
     landMeshes = [ground, walls, water, ...props.batches.map(instanced)];
     scene.add(...landMeshes);
 
@@ -1336,7 +1344,8 @@ export function createScene(
         requestRender();
       }
     },
-    setLand(tiles, frontier, season, known) {
+    setLand(tiles, frontier, season, known, spent = new Set()) {
+      spentNow = spent;
       tilesNow = tiles;
       frontierNow = frontier;
       seasonNow = season;
@@ -1451,6 +1460,7 @@ function layout(
   frontier: [number, number][],
   season: Season,
   swaying: MeshLambertMaterial,
+  spent: Set<string>,
 ) {
   const C = SEASON_COLORS[season];
   const smooth = solid(new MeshLambertMaterial({ vertexColors: true }));
@@ -1462,7 +1472,12 @@ function layout(
     colors: [],
     castShadow,
   });
-  const trunks = batch(models.trunk(), smooth, true);
+  // Both sides, so a stump's open top shows its inside rather than the ground through it.
+  const trunks = batch(
+    models.trunk(),
+    solid(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })),
+    true,
+  );
   const round = batch(models.crown(), swaying, true);
   const pines = batch(models.pineCrown(), swaying, true);
   const peaks = batch(models.peak(), faceted, true);
@@ -1537,6 +1552,9 @@ function layout(
     center.x += x / tiles.length;
     center.z += y / tiles.length;
     const h = land.ground(x, y);
+    const used = spent.has(`${x},${y}`);
+    // A broken rock sits low until it grows back.
+    const size = used ? 0.45 : 1;
 
     const edge = [
       [0, 1],
@@ -1564,6 +1582,8 @@ function layout(
         const pine = r(16 + i) < 0.45;
         const lean = r(20 + i) < 0.25 ? 0.14 : 0.03;
         const way = r(24 + i) * 6.28;
+        // A chopped tree is a stump until it grows back: a short trunk, no crown.
+        if (used) return put(trunks, tx, gy - 0.02, tz, r(28 + i) * 6.28, s * 1.2, s * 0.35);
         put(trunks, tx, gy - 0.02, tz, 0, s * (pine ? 0.8 : 1), s * (pine ? 0.8 : 1), lean, way);
         put(pine ? pines : round, tx, gy - 0.02, tz, r(28 + i) * 6.28, s, s, lean, way);
         const hue = pine ? C.pine : C.crowns[Math.floor(r(32 + i) * C.crowns.length)]!;
@@ -1581,7 +1601,7 @@ function layout(
         ([dx, dy]) =>
           !open.has(`${x + dx!},${y + dy!}`) || land.ground(x + dx!, y + dy!) <= h + 0.01,
       );
-      if (summit) put(peaks, x, h - 0.04, y, r(3) * 6.28, 0.62 + 0.15 * r(4));
+      if (summit) put(peaks, x, h - 0.04, y, r(3) * 6.28, (0.62 + 0.15 * r(4)) * size);
       else if (r(2) < 0.5)
         put(
           stones,
@@ -1589,7 +1609,7 @@ function layout(
           land.ground(x, y) - 0.02,
           y + (r(6) - 0.5) * 0.3,
           r(3) * 6.28,
-          0.8 + 0.3 * r(4),
+          (0.8 + 0.3 * r(4)) * size,
         );
     } else if (kind === 'water' && r(2) < 0.7) {
       const [gx, gz] = [x + (r(3) - 0.5) * 0.5, y + (r(4) - 0.5) * 0.5];

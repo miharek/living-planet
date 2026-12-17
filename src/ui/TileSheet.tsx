@@ -1,9 +1,8 @@
 import type { Signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { CLEAR, FINDS, GATHER, WELL_FED } from '../balance';
+import { CLEAR, FINDS, WELL_FED } from '../balance';
 import {
   cannotClear,
-  cannotGather,
   cannotRaise,
   cannotSearch,
   leftBehind,
@@ -265,16 +264,6 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     // A sight, or a find already looked at, keeps its name and its story.
     const place = placeAt(s, t.x, t.y);
     title = place ? placeName(s, place, t.x, t.y) : capital(kind);
-    const gives: Partial<Record<Resource, number>> | undefined =
-      GATHER[kind as keyof typeof GATHER];
-    // A rested tile or a full store disables the button, with the reason under it.
-    const gatherWhy = cannotGather(s, t.x, t.y);
-    const rested =
-      gatherWhy === 'Already gathered today'
-        ? 'Gathered today. It grows back tomorrow.'
-        : gatherWhy?.endsWith('storage is full')
-          ? gatherWhy
-          : null;
     // What has been discovered, and no landmark that already stands.
     const fits = (Object.keys(BUILDINGS) as BuildingId[]).filter(
       (id) =>
@@ -294,19 +283,6 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
             {placeLine(s, place, t.x, t.y)}
             {site && ` ${siteText(site)}`}
           </p>
-        )}
-        {gives && (
-          <>
-            {/* A small, steady extra, not the main thing to do: buildings are. */}
-            <button
-              class="secondary"
-              disabled={rested !== null}
-              onClick={() => act({ type: 'gather', ...t })}
-            >
-              Gather {amounts(gives)}
-            </button>
-            {rested && <p class="why">{rested}</p>}
-          </>
         )}
         {(kind === 'forest' || kind === 'rock') && (
           <ClearButton

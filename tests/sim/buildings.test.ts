@@ -180,7 +180,9 @@ describe('canBuild', () => {
   it('refuses land that is not explored, and tiles that are taken', () => {
     const state = newWorld(1);
     expect(canBuild(state, 'hut', 10, 10)).toBe('Explore this land first');
-    const built = must(state, { type: 'build', building: 'hut', x: 0, y: 0 });
+    // With the wood in, so the hut stands at once rather than waiting as a plan.
+    const stocked = { ...state, resources: { ...state.resources, wood: 60 } };
+    const built = must(stocked, { type: 'build', building: 'hut', x: 0, y: 0 });
     expect(canBuild(built, 'hut', 0, 0)).toBe('Something is already built here');
   });
 

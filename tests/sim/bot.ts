@@ -1,4 +1,6 @@
 import { DAY_SECONDS, GATHER } from '../../src/balance';
+import { isSpent } from '../../src/sim/gather';
+import { beside } from './player';
 import { apply, cannotRaise, type Action } from '../../src/sim/actions';
 import { BUILDINGS, canBuild, costOf, type BuildingId } from '../../src/sim/buildings';
 import { advance, caps, helpers } from '../../src/sim/economy';
@@ -8,7 +10,6 @@ import { unlocked } from '../../src/sim/insights';
 import { PROJECTS, studyable } from '../../src/sim/research';
 import { cannotSend } from '../../src/sim/scouts';
 import { newWorld, type Resource, type State } from '../../src/sim/state';
-import { clock } from '../../src/sim/time';
 import { AROUND, frontier, key, revealed, terrain } from '../../src/sim/world';
 
 /** Seconds of play between two moves. */
@@ -75,7 +76,6 @@ export function usefulMoves(state: State, wants: BuildingId[]): Action[] {
   const cap = caps(state);
   const moves: Action[] = [];
   const taken = new Set(state.buildings.map((b) => key(b.x, b.y)));
-  const rested = new Set(state.gathered.day === clock(state).day ? state.gathered.tiles : []);
   for (const building of wants) {
     if (!unlocked(state, building)) continue;
     const plain = BUILDINGS[building].needsNearby ? 0 : 1;
@@ -111,7 +111,7 @@ export function usefulMoves(state: State, wants: BuildingId[]): Action[] {
   for (const [x, y] of tiles) {
     const gives = GATHER[terrain(state, x, y) as keyof typeof GATHER] as
       Partial<Record<Resource, number>> | undefined;
-    if (!gives || taken.has(key(x, y)) || rested.has(key(x, y))) continue;
+    if (!gives || taken.has(key(x, y)) || isSpent(state, x, y)) continue;
     if (Object.keys(gives).some((res) => state.resources[res as Resource] < cap[res as Resource]))
       moves.push({ type: 'gather', x, y });
   }
@@ -185,12 +185,16 @@ export function play(seed: number, minutes: number, watch?: (state: State) => St
           short in (GATHER[terrain(state, m.x, m.y) as keyof typeof GATHER] ?? {}),
       ) ?? moves.find((m) => m.type === 'gather');
     const raise = moves.find((m) => m.type === 'raise');
-    const move = build ?? explore ?? raise ?? gather ?? moves[0]!;
-    const result = apply(state, move);
+    // A find before a gather: cells now grow back within minutes, so a gather is nearly always
+    // there, and finds left last were never searched.
+    const search = moves.find((m) => m.type === 'search');
+    const move = build ?? explore ?? raise ?? search ?? gather ?? moves[0]!;
+    const result = apply(move.type === 'gather' ? beside(state, move.x, move.y) : state, move);
     if (result.ok) state = result.state;
     state = advance(state, MOVE_SECONDS);
     state = watch?.(state) ?? state;
     for (const id of state.insights) found[id] ??= (step + 1) * MOVE_SECONDS;
   }
-  return { state, found, stuckAt };
+  // Home again at the end, so the town is in view of a test that opens this world.
+  return { state: { ...state, me: { x: 0, y: 0, facing: 0 } }, found, stuckAt };
 }

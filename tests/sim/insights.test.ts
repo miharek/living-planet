@@ -16,6 +16,7 @@ import { noResources, newWorld, type State } from '../../src/sim/state';
 import { disc, revealed, terrain } from '../../src/sim/world';
 import { effectText, num, placeReasons } from '../../src/ui/text';
 import { must, near, place, rich, spot, openSeed } from './helpers';
+import { beside } from './player';
 
 const DAY = 480;
 const fired = (s: State, id: string) => s.insights.filter((i) => i === id).length;
@@ -91,7 +92,8 @@ describe('insights', () => {
       produced: { ...base.produced, stone: 119 },
     };
     expect(fired(s, 'masonry')).toBe(0);
-    s = must(s, { type: 'gather', ...spot(s, (_x, _y, t) => t === 'rock') });
+    const rock = spot(s, (_x, _y, t) => t === 'rock');
+    s = must(beside(s, rock.x, rock.y), { type: 'gather', ...rock });
     expect(fired(s, 'masonry')).toBe(1);
   });
 

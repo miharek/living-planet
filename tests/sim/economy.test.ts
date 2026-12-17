@@ -17,7 +17,7 @@ function cutting(wood: number): State {
 describe('a new world', () => {
   it('starts with the resources of SPEC section 10, at 08:00 on day 1', () => {
     const state = newWorld(3);
-    expect(state.resources).toEqual({ wood: 60, stone: 10, food: 30, supplies: 12, bricks: 0 });
+    expect(state.resources).toEqual({ wood: 0, stone: 0, food: 30, supplies: 12, bricks: 0 });
     expect(state.produced).toEqual({ wood: 0, stone: 0, food: 0, supplies: 0, bricks: 0 });
     expect(state.buildings).toEqual([]);
     expect(clock(state)).toEqual({ day: 1, hour: 8 });
@@ -142,61 +142,6 @@ describe('advance', () => {
     const state = newWorld(3);
     expect(clock(advance(state, 8 * 60))).toEqual({ day: 2, hour: 8 });
     expect(clock(advance(state, 60)).hour).toBe(11);
-  });
-});
-
-describe('gather', () => {
-  const tileOf = (state: State, kind: string) => spot(state, (_x, _y, t) => t === kind);
-
-  it.each([
-    ['forest', 'wood', 2],
-    ['rock', 'stone', 1],
-    ['water', 'food', 2],
-    ['grass', 'food', 1],
-  ] as const)('a tap on %s gives %s %i', (kind, res, amount) => {
-    const state = rich(1, 100);
-    const after = must(state, { type: 'gather', ...tileOf(state, kind) });
-    expect(after.resources[res] - state.resources[res]).toBe(amount);
-    expect(after.produced[res]).toBe(amount);
-  });
-
-  it('gives nothing on sand', () => {
-    const state = rich(1, 100);
-    expect(apply(state, { type: 'gather', ...tileOf(state, 'sand') })).toEqual({
-      ok: false,
-      reason: 'Nothing to gather here',
-    });
-  });
-
-  it('stops at the cap', () => {
-    const state = rich(1, 150);
-    expect(apply(state, { type: 'gather', ...tileOf(state, 'forest') })).toEqual({
-      ok: false,
-      reason: 'Wood storage is full',
-    });
-  });
-
-  it('rests a tile until the next day once it is gathered', () => {
-    const state = rich(1, 100);
-    const at = tileOf(state, 'forest');
-    const once = must(state, { type: 'gather', ...at });
-    expect(apply(once, { type: 'gather', ...at })).toEqual({
-      ok: false,
-      reason: 'Already gathered today',
-    });
-    // Another tile is still fine, and the first grows back the next day.
-    const other = spot(once, (x, y, t) => t === 'forest' && (x !== at.x || y !== at.y));
-    expect(apply(once, { type: 'gather', ...other }).ok).toBe(true);
-    const midnight = ((24 - 8) / 24) * 480;
-    expect(apply(advance(once, midnight - 5), { type: 'gather', ...at }).ok).toBe(false);
-    expect(apply(advance(once, midnight + 5), { type: 'gather', ...at }).ok).toBe(true);
-  });
-
-  it('needs explored land', () => {
-    expect(apply(newWorld(1), { type: 'gather', x: 40, y: 40 })).toEqual({
-      ok: false,
-      reason: 'Explore this land first',
-    });
   });
 });
 

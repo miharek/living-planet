@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { State } from '../../src/sim/state';
+import { GATHER, VIEW } from '../../src/balance';
+import { newWorld, type State } from '../../src/sim/state';
+import { disc, terrain } from '../../src/sim/world';
 
 /** The world as the game holds it, through the test build's hook. */
 const world = (page: Page) =>
@@ -54,6 +56,30 @@ test('a building close by brings the one button, which opens its sheet', async (
   await page.getByRole('button', { name: 'Look closer' }).click();
   await expect(page.locator('[data-tile]')).toHaveAttribute('data-tile', '1,0');
   await expect(page.getByRole('button', { name: 'Look closer' })).toHaveCount(0);
+});
+
+test('beside a tree the one button says Chop, and a chop brings wood home', async ({ page }) => {
+  await begin(page);
+  const land = newWorld(1);
+  // The nearest tree with open ground before it, walked to through the same door as a thumb.
+  const [tx, ty] = disc(0, 0, 4)
+    .filter(([x, y]) => terrain(land, x, y) === 'forest')
+    .sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0]!;
+  const act = (a: object) =>
+    page.evaluate((x) => (window as unknown as { act: (a: object) => void }).act(x), a);
+  for (let i = 0; i < 40; i++) {
+    const { me } = await world(page);
+    if (Math.hypot(tx - me.x, ty - me.y) <= VIEW.reach - 0.3) break;
+    await act({ type: 'walk', dx: tx - me.x, dy: ty - me.y, seconds: 0.2 });
+  }
+  const button = page.getByRole('button', { name: 'Chop' });
+  await expect(button).toBeVisible();
+  const before = (await world(page)).resources.wood;
+  await button.click();
+  await expect(page.locator('.pop')).toContainText(`+${GATHER.forest.wood} wood`);
+  const after = await world(page);
+  expect(after.resources.wood).toBe(before + GATHER.forest.wood);
+  expect(after.spent.length).toBe(1);
 });
 
 test.describe('on a phone', () => {

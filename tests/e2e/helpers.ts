@@ -5,7 +5,8 @@ import type { Page } from '@playwright/test';
  * unless `still` is false, so screenshots of the scene can be compared.
  */
 export async function open(page: Page, hour = 12, still = true): Promise<void> {
-  await page.goto(`/?seed=1&hour=${hour}${still ? '&still' : ''}`);
+  // With the old start's stock in: these tests are about later play, not the first chops.
+  await page.goto(`/?seed=1&hour=${hour}&wood=60&stone=10${still ? '&still' : ''}`);
   await page.waitForSelector('#scene canvas[data-frames]');
   // A first visit opens with the intro; time standing still skips it.
   if (!still) await page.getByRole('button', { name: 'Begin' }).click();

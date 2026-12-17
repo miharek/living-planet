@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DAY_SECONDS, DAYS_PER_SEASON } from '../../src/balance';
+import { DAY_SECONDS, DAYS_PER_SEASON, GATHER } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
 import { canBuild, costOf, staffed } from '../../src/sim/buildings';
 import { advance, effectiveRates, helpers } from '../../src/sim/economy';
@@ -8,6 +8,7 @@ import { needOf, readyIn, planReady } from '../../src/sim/plans';
 import { noResources, newWorld, type State } from '../../src/sim/state';
 import { season } from '../../src/sim/time';
 import { must, near, place, rich, spot } from './helpers';
+import { beside } from './player';
 
 const empty = noResources();
 const grass = (s: State) =>
@@ -87,8 +88,9 @@ describe('plans', () => {
     expect(s.plans[0]!.delivered).toEqual({ wood: 10 });
     // The farm waits behind the hut for wood, but nothing ahead of it wants stone.
     s = must(s, { type: 'build', building: 'farm', ...grass(s) });
-    s = must(s, { type: 'gather', ...spot(s, (_x, _y, t) => t === 'rock') });
-    expect(s.plans[1]!.delivered).toEqual({ stone: 1 });
+    const rock = spot(s, (_x, _y, t) => t === 'rock');
+    s = must(beside(s, rock.x, rock.y), { type: 'gather', ...rock });
+    expect(s.plans[1]!.delivered).toEqual(GATHER.rock);
   });
 
   it('move to the front when asked, and finish first', () => {

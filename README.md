@@ -20,7 +20,11 @@ Play it at https://miharek.github.io/living-planet/
   follows how far east you are.
 - Zoom out past the farthest view for the globe: the whole planet, what you have explored
   bright, home lit at night.
-- "Look closer" (or E) opens what is within reach.
+- Gather by hand: the one button (or E) names the nearest thing. Chop a tree for wood, break
+  a rock for stone, fish at water or pick on grass for food; it goes to the town's stores.
+  A chopped tree stands as a stump and a broken rock sits low until they grow back. "Look
+  closer" opens a building, plan or find within reach. A new world starts with no wood or
+  stone: the first hut is a few minutes of chopping.
 
 Next, chosen by the owner: parts found out in the world, recipes, and a bike. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:
@@ -28,7 +32,7 @@ is the one this game was copied from, and it shrinks to a home base as that land
 - A world generated from a seed: grass, sand, water, forest and rock, with a start area
   that always has room for a woodcutter, a quarry and a fishing dock. The first visit makes a new
   random world, and it is saved on this device.
-- Tap a tile to open its sheet: gather from it, or build one of seven buildings (hut,
+- Tap a tile to open its sheet: build one of seven buildings (hut,
   woodcutter, quarry, fishing dock, farm, explorer camp, storehouse), and four more once
   discovered (stilt house, sawmill, stone house, lantern). A building that cannot go on a
   tile says why, calmly. Each card shows its cost as small icons, what the building is for,

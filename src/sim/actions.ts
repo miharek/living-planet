@@ -1,4 +1,4 @@
-import { CLEAR, GATHER, PLANET, RAISE_GROWTH, UPGRADE } from '../balance';
+import { CLEAR, PLANET, RAISE_GROWTH, UPGRADE } from '../balance';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
   article,
@@ -15,7 +15,7 @@ import { addCapped, caps } from './economy';
 import { callOff, cannotSend, scout, send, tripTo } from './scouts';
 import { findAt, findGifts, findHere } from './finds';
 import { settle } from './progress';
-import { clock } from './time';
+import { cannotGather, gather } from './gather';
 import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { AROUND, key, revealed, terrain } from './world';
 import { studyable } from './research';
@@ -40,7 +40,6 @@ export type Action =
 export type Result = { ok: true; state: State } | { ok: false; reason: string };
 
 const fail = (reason: string): Result => ({ ok: false, reason });
-const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /**
  * Applies a player move, returning the new state or one clear reason it cannot be done.
@@ -59,8 +58,10 @@ function move(state: State, action: Action): Result {
       return build(state, action.building, action.x, action.y);
     case 'remove':
       return remove(state, action.x, action.y);
-    case 'gather':
-      return gather(state, action.x, action.y);
+    case 'gather': {
+      const why = cannotGather(state, action.x, action.y);
+      return why ? fail(why) : { ok: true, state: gather(state, action.x, action.y) };
+    }
     case 'search':
       return search(state, action.x, action.y);
     case 'clear':
@@ -245,36 +246,6 @@ export function cannotClear(state: State, x: number, y: number): string | null {
     ([res, n]) => state.resources[res] < n,
   );
   return short ? `Waiting for ${short[0]}` : null;
-}
-
-function gather(state: State, x: number, y: number): Result {
-  const reason = cannotGather(state, x, y);
-  if (reason) return fail(reason);
-  const { day } = clock(state);
-  const today = state.gathered.day === day ? state.gathered.tiles : [];
-  const gives = GATHER[terrain(state, x, y) as keyof typeof GATHER];
-  return {
-    ok: true,
-    state: { ...addCapped(state, gives), gathered: { day, tiles: [...today, key(x, y)] } },
-  };
-}
-
-/** Null if (x, y) can be gathered now, otherwise the one reason it cannot. */
-export function cannotGather(state: State, x: number, y: number): string | null {
-  if (!revealed(state).has(key(x, y))) return 'Explore this land first';
-  if (state.buildings.some((b) => b.x === x && b.y === y)) return 'Something is built here';
-  if (planAt(state, x, y) >= 0) return 'Something is planned here';
-  const gives: Partial<Record<Resource, number>> | undefined =
-    GATHER[terrain(state, x, y) as keyof typeof GATHER];
-  if (!gives) return 'Nothing to gather here';
-  const full = (Object.keys(gives) as Resource[]).find(
-    (res) => state.resources[res] >= caps(state)[res],
-  );
-  if (full) return `${capital(full)} storage is full`;
-  // Each tile can be gathered once a day, so buildings, not tapping, carry the economy.
-  const { tiles, day } = state.gathered;
-  if (day === clock(state).day && tiles.includes(key(x, y))) return 'Already gathered today';
-  return null;
 }
 
 /** A walker's steps are this long at most, so they cannot step over a cell of water. */

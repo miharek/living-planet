@@ -116,8 +116,11 @@ export const PLAN_STEP_SECONDS = 30;
 /** Real seconds in one game day (SPEC section 9). */
 export const DAY_SECONDS = 8 * 60;
 
-/** Resources a new world starts with (SPEC section 10). */
-export const START_RESOURCES = { wood: 60, stone: 10, food: 30, supplies: 12, bricks: 0 };
+/**
+ * Resources a new world starts with (SPEC section 10). No wood and no stone: the first hut is
+ * chopped for by hand (step 1, gather by hand).
+ */
+export const START_RESOURCES = { wood: 0, stone: 0, food: 30, supplies: 12, bricks: 0 };
 
 /** Each raise of a landmark costs this many times the one before, from its building cost. */
 export const RAISE_GROWTH = 2;
@@ -254,13 +257,19 @@ export const LEAN = {
   stone: { quarry: 1, sawmill: 2, mason: 2, tower: 3 },
 };
 
-/** What one tap gathers on each terrain (SPEC section 13). */
+/** What the explorer gathers by hand from a cell in reach, by its terrain (SPEC section 13). */
 export const GATHER = {
-  forest: { wood: 2 },
-  rock: { stone: 1 },
+  forest: { wood: 3 },
+  rock: { stone: 2 },
   water: { food: 2 },
   grass: { food: 1 },
 };
+
+/** Game seconds a gathered cell stays spent before it grows back, by its terrain. */
+export const REGROW = { forest: 180, rock: 300, water: 60, grass: 90 };
+
+/** The most spent cells kept; past this the oldest grows back early. */
+export const SPENT_MOST = 64;
 
 /** Exploring (SPEC section 14): supplies cost `base + step * floor(distance / every)`. */
 export const EXPLORE = { base: 4, step: 2, every: 4, radius: 2 };

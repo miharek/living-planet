@@ -8,7 +8,6 @@ import { apply } from '../../src/sim/actions';
 import { canBuild, idle } from '../../src/sim/buildings';
 import { helpers } from '../../src/sim/economy';
 import { noResources, newWorld, type State } from '../../src/sim/state';
-import { START_RESOURCES } from '../../src/balance';
 import { toSave } from '../../src/save/format';
 import { LIFE, people, pose } from '../../src/render/life';
 import { DAY_SECONDS, START_HOUR } from '../../src/balance';
@@ -91,9 +90,7 @@ test('tapping the centre opens the tile sheet, and a hut adds two helpers', asyn
   const panel = page.getByRole('dialog', { name: 'Mossford' });
   await panel.getByRole('button', { name: 'Ledger' }).click();
   await expect(panel.getByTestId('helpers')).toHaveText('0/2');
-  await expect(panel.locator('.ledger tbody tr').first()).toContainText(
-    `Wood${START_RESOURCES.wood - 15}150`,
-  );
+  await expect(panel.locator('.ledger tbody tr').first()).toContainText(`Wood45150`);
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toBeHidden();
 

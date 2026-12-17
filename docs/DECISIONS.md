@@ -112,3 +112,49 @@ as they are improved, drawn at the explorer's scale, with a door. Walking throug
 fades the roof and the near walls away, so the inside shows from the same camera: rooms,
 the helpers at work, machines running. The first to get an inside is the home; the workshop
 and the long hall follow. Small first buildings (a hut, a woodcutter) stay one cell.
+
+## Step 1, gather by hand: the plan, 17 December 2026
+
+1. A `gather` action reaches only what stands within `VIEW.reach` of the explorer. Walking
+   out is how more is reached: the old rule that land must be explored by scouts first goes,
+   as the explorer is standing beside it.
+2. Chop a tree (wood), break a rock (stone), fish at water (food), pick on grass (food). What
+   it gives goes to the town's stores, up to their room, as before.
+3. A gathered cell is spent until it grows back, `REGROW` game seconds later by its terrain.
+   The state keeps `spent`, a list of cells and the time each was spent, pruned of what has
+   grown back on every gather and never longer than `SPENT_MOST` (the oldest grows back
+   first). It replaces the once-a-day `gathered` list. Save version 3 drops that list and
+   starts with nothing spent: a tile resting from yesterday's tap is ready again, nothing lost.
+4. The one button names the verb of the nearest thing: Look closer for a building, plan or
+   find, then Chop, Break or Fish for the nearest cell in reach, and Pick for grass only when
+   nothing else is in reach (otherwise the grass underfoot would always win). E does the same.
+   A pop says what was gained. The tile sheet loses its Gather button: gathering is done on
+   foot.
+5. Spent trees are drawn as stumps and spent rocks smaller, from the same instance batches, so
+   the drawing budget does not grow.
+6. Balance: a new world starts with no wood and no stone, so the first hut (15 wood) is
+   chopped by hand, a few minutes' work. A chop gives 3 wood, a rock 2 stone. A sawmill makes
+   more wood a minute than every tree within reach can give, so buildings take over.
+7. Test bots step the explorer beside the cell they gather: they measure the economy, not the
+   walking.
+
+Tests that prove it:
+
+- A chop, a break, a fish and a pick each give their amount, only within reach.
+- A spent cell cannot be gathered until its regrow time has passed, then it can.
+- `spent` is pruned of what has grown back and never holds more than `SPENT_MOST`.
+- A full store is not offered as the nearest thing to gather; the verb table names each kind.
+- The first hut stands within three minutes of honest walking and chopping, on seeds 1 to 10.
+- A sawmill outmakes every tree in reach.
+- A version 2 save loads into version 3 with nothing spent.
+- E2E: standing by a tree the button says Chop, pressing it adds wood and the tree is spent.
+
+Along the way:
+
+- The test build takes `?wood=` and the like for a fresh world's stock. The e2e helper opens
+  worlds with the old start's 60 wood and 10 stone, as those tests are about later play.
+- The balance bot now searches a find before it gathers: with cells growing back in minutes
+  a gather was nearly always open, and finds left last were never searched.
+- Trunks are drawn from both sides, so a stump's open top shows its inside. A closed trunk
+  cost too many triangles for the drawing budget.
+- `npm run shots` phone plan already timed out before this step; it is left as it was.

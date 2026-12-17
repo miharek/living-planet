@@ -31,7 +31,8 @@ describe('save', () => {
     const { state } = fromSave(sample(1));
     expect(state.found).toEqual(['5,-2']);
     expect(state.cleared).toEqual(['2,1']);
-    expect(state.gathered).toEqual({ day: 1, tiles: ['0,1'] });
+    // Version 3 gathers by hand: yesterday's resting tile is ready again.
+    expect(state.spent).toEqual([]);
     expect(state.plans).toEqual([{ type: 'quarry', x: 2, y: 0, delivered: { wood: 6 } }]);
     expect(state.trips[1]).toEqual({ x: -4, y: 0, home: [0, 0] });
     expect(state.journal).toEqual([{ x: 5, y: -2, day: 2, by: 'Mira' }]);
@@ -46,6 +47,13 @@ describe('save', () => {
     expect(state.me).toEqual({ x: 0, y: 0, facing: 0 });
     expect(state.mapped).toContain(chunkOf(state.origin.x, state.origin.y));
     expect(fromSave(sample(2)).state.me).toEqual({ x: 1.5, y: -0.25, facing: 1 });
+  });
+
+  it('keeps the cells a version 3 world has spent, and refuses a spent cell with no time', () => {
+    expect(fromSave(sample(3)).state.spent).toEqual([['0,1', 900]]);
+    const odd = sample(3);
+    odd.spent = [['0,1']];
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
   it('refuses a character with no place, or a map that is not chunks', () => {

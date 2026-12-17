@@ -229,8 +229,9 @@ Built from the seed out of two word lists, for example "Riverbend",
 
 Four resources: wood, stone, food, supplies.
 
-- Starting amounts: wood 60, stone 10, food 30, supplies 12. (Wood was 40 in
-  0.1; see the gathering rest in section 13.)
+- Starting amounts: wood 0, stone 0, food 30, supplies 12. The first hut is
+  chopped for by hand (section 13). (Wood was 40 in 0.1 and 60 until step 1,
+  gather by hand.)
 - Each resource has its own storage cap: 150 to start, plus what its storage
   buildings hold (section 11). Food keeps apart: only granaries and smokehouses
   raise it, so a winter stockpile is built on purpose. Storehouses and the tower
@@ -438,19 +439,27 @@ for example to grow a town into the woods or level a rock outcrop.
 
 ## 13. Gathering, production and time away
 
-Gathering by tap, so the player can never get stuck:
+Gathering by hand (step 1, docs/DECISIONS.md): the explorer gathers what is
+within reach (`VIEW.reach`), into the town's stores, so the player can never get
+stuck:
 
-| Tile | Gives |
-| --- | --- |
-| forest | 2 wood |
-| rock | 1 stone |
-| water | 2 food |
-| grass | 1 food |
+| Cell | Verb | Gives | Grows back after |
+| --- | --- | --- | --- |
+| forest | Chop | 3 wood | 180 s |
+| rock | Break | 2 stone | 300 s |
+| water | Fish | 2 food | 60 s |
+| grass | Pick | 1 food | 90 s |
 
-- Each tile can be gathered once a day; it grows back the next day. The sheet
-  says "Gathered today. It grows back tomorrow." Tapping helps a new world
-  start, but buildings carry the economy.
-- A full store refuses: "Wood storage is full".
+- The one button at the lower right (and E) names the nearest thing: Look
+  closer for a building, plan or find, else the verb for the nearest cell in
+  reach. Grass is offered only when nothing else is in reach. A pop says what
+  came in.
+- A gathered cell is spent until it grows back: a stump for a tree, a low stone
+  for a rock. The state keeps at most 64 spent cells, forgetting what has grown
+  back.
+- A full store is not offered; asked anyway, it says "Wood storage is full".
+- Hand gathering starts the town; a sawmill makes more wood a minute than every
+  tree in reach can give, so buildings carry the economy later.
 
 Production:
 
@@ -773,8 +782,8 @@ Components:
     and when, with Call off; or that the scout is on the way.
   - A plan: what it will be, when it would be ready, what it has so far, and
     Do this first and Cancel.
-  - Empty tile: terrain name, a gather button styled as secondary (gathering
-    is a small extra; buildings are the game), and a horizontal row of
+  - Empty tile: terrain name (gathering is done on foot with the one button,
+    section 13), and a horizontal row of
     buildings that fit this terrain, each with cost and, if blocked, the reason.
   - A find: its name and a search button that says what it gives as gains,
     "Search · +30 stone, +4 supplies", so it does not read like a price.

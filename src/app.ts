@@ -23,6 +23,7 @@ import { disc, frontier, key, revealed, revealedTiles, terrain, worldName } from
 import { BUILDINGS, caps, idle } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
+import { HAND, nearestGather, spentNow } from './sim/gather';
 import { foundLine } from './sim/names';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
@@ -45,10 +46,11 @@ const fresh = hooks && params.has('seed');
 function freshWorld(): State {
   const seed = fresh ? Number(params.get('seed')) : crypto.getRandomValues(new Uint32Array(1))[0]!;
   const startHour = hooks && params.has('hour') ? Number(params.get('hour')) : START_HOUR;
-  return advance(
-    newWorld(seed),
-    ((((startHour - START_HOUR) % 24) + 24) % 24) * (DAY_SECONDS / 24),
-  );
+  const world = newWorld(seed);
+  // Tests about later play may open a world with stock in, as ?wood=60&stone=10.
+  for (const res of RESOURCES)
+    if (hooks && params.has(res)) world.resources[res] = Number(params.get(res));
+  return advance(world, ((((startHour - START_HOUR) % 24) + 24) % 24) * (DAY_SECONDS / 24));
 }
 
 /** The saved world advanced by the time away, or a fresh one, and what to tell the player. */
@@ -118,7 +120,9 @@ function act(action: Action) {
     const text = RESOURCES.filter((r) => result.state.produced[r] > before.produced[r])
       .map((r) => `+${Math.round(result.state.produced[r] - before.produced[r])} ${r}`)
       .join(' ');
-    const pop = { id: ++popId, text, x: at.x, y: at.y };
+    // Kept on screen, as a cell in reach may lie just past its edge.
+    const x = Math.min(Math.max(at.x, 60), innerWidth - 60);
+    const pop = { id: ++popId, text, x, y: Math.max(at.y, 140) };
     pops.value = [...pops.value, pop];
     setTimeout(() => (pops.value = pops.value.filter((p) => p !== pop)), 1400);
   }
@@ -162,7 +166,7 @@ const view = createScene(
     who.value = i;
     selected.value = null;
   },
-  () => lookCloser(),
+  () => doNearest(),
 );
 // Escape closes the tile sheet; an open dialog handles its own Escape.
 addEventListener('keydown', (e) => {
@@ -300,6 +304,8 @@ effect(() => {
 });
 
 const reveals = computed(() => state.value.reveals);
+// Spent cells change when one is gathered or grows back, not on every tick.
+const spent = computed(() => spentNow(state.value).join(' '));
 const cleared = computed(() => state.value.cleared);
 // Plans rise as materials come in, in fifths, so they are drawn again a few times, not on
 // every tick.
@@ -353,30 +359,36 @@ effect(() => {
   const known = revealed(land);
   const [cx, cy] = windowAt.value.split(',').map(Number) as [number, number];
   const tiles = disc(cx, cy, VIEW.radius).map(([x, y]) => ({ x, y, terrain: terrain(land, x, y) }));
-  view.setLand(tiles, frontier(land, known), now.value, known);
+  view.setLand(tiles, frontier(land, known), now.value, known, new Set(spent.value.split(' ')));
 });
 effect(() => view.setMe(state.value.me));
 const mapped = computed(() => state.value.mapped);
 effect(() => view.setMap(mapped.value, state.peek().origin));
 
-/** The nearest thing to the character to look closer at: a building, a plan or a find. */
-const nearest = computed(() => {
+/**
+ * The nearest thing to the character and the button's word for it: Look closer at a building,
+ * a plan or a find, or else gather the nearest cell in reach by hand.
+ */
+const nearest = computed((): { x: number; y: number; verb: string } | null => {
   const s = state.value;
   const { x, y } = s.me;
   const land = revealed(s);
   const things = [...s.buildings, ...s.plans].map((b) => ({ x: b.x, y: b.y }));
   for (const [fx, fy] of disc(Math.round(x), Math.round(y), 2))
     if (land.has(key(fx, fy)) && findHere(s, fx, fy)) things.push({ x: fx, y: fy });
-  return (
-    things
-      .map((t) => ({ ...t, d: Math.hypot(t.x - x, t.y - y) }))
-      .filter((t) => t.d <= VIEW.reach)
-      .sort((a, b) => a.d - b.d)[0] ?? null
-  );
+  const look = things
+    .map((t) => ({ ...t, d: Math.hypot(t.x - x, t.y - y) }))
+    .filter((t) => t.d <= VIEW.reach)
+    .sort((a, b) => a.d - b.d)[0];
+  if (look) return { x: look.x, y: look.y, verb: 'Look closer' };
+  const cell = nearestGather(s);
+  return cell && { x: cell.x, y: cell.y, verb: HAND[cell.kind] };
 });
-function lookCloser() {
+/** The one button, or E: does the nearest thing. */
+function doNearest() {
   const t = nearest.peek();
   if (!t) return;
+  if (t.verb !== 'Look closer') return act({ type: 'gather', x: t.x, y: t.y });
   selected.value = { x: t.x, y: t.y };
   who.value = null;
 }
@@ -462,7 +474,7 @@ render(
     replace,
     act,
     nearest,
-    lookCloser,
+    doNearest,
   }),
   document.getElementById('ui')!,
 );

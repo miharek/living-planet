@@ -5,7 +5,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -22,6 +22,13 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       me: { x: 0, y: 0, facing: 0 },
       mapped: chunksAround(origin.x, origin.y, PLANET.sight),
     };
+  },
+  // Version 3 gathers by hand (step 1): cells stay spent for a while, not until the next day.
+  // Yesterday's resting tiles are simply ready again.
+  2: (old) => {
+    const rest: Record<string, unknown> = { ...old, version: 3, spent: [] };
+    delete rest.gathered;
+    return rest;
   },
 };
 
@@ -105,10 +112,10 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     s.found.every((k) => typeof k === 'string') &&
     Array.isArray(s.cleared) &&
     s.cleared.every((k) => typeof k === 'string') &&
-    isObj(s.gathered) &&
-    isNum(s.gathered.day) &&
-    Array.isArray(s.gathered.tiles) &&
-    s.gathered.tiles.every((k) => typeof k === 'string') &&
+    Array.isArray(s.spent) &&
+    s.spent.every(
+      (e) => Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && isNum(e[1]),
+    ) &&
     (s.hungryWinter === undefined || (isInt(s.hungryWinter) && (s.hungryWinter as number) >= 0)) &&
     isNum(s.knowledge) &&
     (s.knowledge as number) >= 0 &&

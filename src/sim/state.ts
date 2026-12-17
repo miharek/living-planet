@@ -103,8 +103,8 @@ export interface State extends Land {
   found: string[];
   /** Forest and rock tiles cleared to grass, as "x,y" (SPEC section 11a). */
   cleared: string[];
-  /** Tiles gathered on `day`; each grows back the next day (SPEC section 13). */
-  gathered: { day: number; tiles: string[] };
+  /** Cells gathered by hand, as "x,y", and the game time each was spent, oldest first. */
+  spent: [cell: string, at: number][];
   /** The year (0 is the first) of the latest winter the food ran out in; absent if never. */
   hungryWinter?: number;
   /** Knowledge taught and not yet put into a study (docs/EVOLVE.md, E2). */
@@ -153,7 +153,7 @@ export function newWorld(seed: number): State {
     age: 'first',
     found: [],
     cleared: [],
-    gathered: { day: 0, tiles: [] },
+    spent: [],
     knowledge: 0,
     studying: null,
     progress: {},
