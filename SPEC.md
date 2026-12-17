@@ -496,7 +496,7 @@ section 6):
 | Van | ridden: 3x walking, carries 120 | 30 wood, 25 metal, a gearbox, a cargo bed | garage | found |
 | Shipyard | building, beside water | 40 wood, 12 stone | by hand | start |
 | Boat | rowed: 2x walking, shallow water only | 24 wood, hull planks, a pair of oars, a rudder | shipyard | start |
-| Ship | not yet sailed | 80 wood, 20 metal, a ship's keel, a sail, a compass | shipyard | start |
+| Ship | sailed: 4x walking, any water | 80 wood, 20 metal, a ship's keel, a sail, a compass | shipyard on the open sea | start |
 
 - The explorer carries a pack of tools and parts (`state.pack`) and knows the
   recipes found (`state.recipes`). Materials stay in the stores.
@@ -569,6 +569,23 @@ section 6):
   neighbouring town never sells level 3. Searching a find says, in a toast, the
   place's name and what it held. Wrecks and reefs share the sights' mesh, so they
   cost no draw call.
+- The ship and the lands across the sea (run 1, the seas): the ship sails any
+  water at four times walking pace, with the boat's shore rules, and is made at
+  a shipyard beside the open sea: sea joined, by water within `SEA.near` (32)
+  cells, to a sea whose shores reach a land besides home's. `sim/sea.ts` reads
+  the planet by chunks (continent noise at each chunk's middle, as the globe),
+  labels the landmasses and the seas, and caches them by seed. `nearestUnseen`
+  searches the sea chunk by chunk from the explorer to the nearest landmass not
+  home's and not landed on, and points along that route as far as open water
+  shows, rounding capes cell by cell. While afloat the title card says "Land
+  lies to the east" and the sign, by the hour where the explorer is: clouds
+  standing over land by day, terns flying home at dusk and out at dawn, the
+  swell rolling back from land at night. The ship's recipe has a How it works
+  card on these Polynesian ways of finding land. The first step ashore on a
+  landmass not home's is a landfall (`state.landfalls`, save version 13): a
+  toast with the land's name and sentence, an entry in the journal with the
+  day, and a white dot on the globe. Islands smaller than a chunk are no
+  landmass and make no landfall.
 - A plan farther than `DELIVERY.far` (30) cells from home and every store
   building is far: the stores do not fill it, and its sheet says it fills by van,
   or, with no van made yet, that it waits for one. A build card on far land says

@@ -517,7 +517,7 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
   // SPEC section 20. Frame time can't be measured here (the test browser draws in software),
   // so this guards what decides it on a phone: draw calls and triangles.
   // With the bike standing beside the explorer (P3a), and a car, a van, a garage and a road
-  // across the town (P3b), and a shipyard with a boat (run 1, the seas).
+  // across the town (P3b), and a shipyard with a boat and a ship (run 1, the seas).
   const big = bigWorld();
   const world: State = {
     ...big,
@@ -527,12 +527,13 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
       { type: 'shipyard', x: 2, y: -2 },
       ...Array.from({ length: 21 }, (_, i): Placed => ({ type: 'road', x: i - 10, y: 1 })),
     ],
-    pack: ['bike', 'car', 'van', 'boat'],
+    pack: ['bike', 'car', 'van', 'boat', 'ship'],
     vehicles: {
       bike: { x: 0.5, y: 0 },
       car: { x: -0.6, y: 0.4 },
       van: { x: 0.4, y: -0.7 },
       boat: { x: -0.5, y: -0.6 },
+      ship: { x: 1.5, y: -1.2 },
     },
   };
   const [calls, triangles] = await budget(context, world);

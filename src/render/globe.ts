@@ -82,6 +82,8 @@ export function createGlobe(seed: number) {
   const glow = dot('#FFB54A', 0.035);
   (glow.material as MeshBasicMaterial).opacity = 0.35;
   const me = dot('#FF5A4F', 0.014);
+  /** A flag-white dot on each land landed on across the sea (run 1, the seas). */
+  const falls: Mesh[] = [];
   (me.material as MeshBasicMaterial).blending = 1;
 
   let lon = 0;
@@ -116,6 +118,18 @@ export function createGlobe(seed: number) {
       }
       ctx.putImageData(image, 0, 0);
       texture.needsUpdate = true;
+    },
+    /** Marks each landfall, in planet cells. */
+    setLandfalls(points: { x: number; y: number }[]) {
+      while (falls.length < points.length) {
+        const m = dot('#FFFFFF', 0.011);
+        (m.material as MeshBasicMaterial).blending = 1;
+        falls.push(m);
+      }
+      falls.forEach((m, i) => {
+        m.visible = i < points.length;
+        if (m.visible) globePoint(points[i]!.x, points[i]!.y, m.position).multiplyScalar(1.005);
+      });
     },
     /** Where home and the character are, in planet cells, and the hour at home. */
     setPlaces(home: { x: number; y: number }, at: { x: number; y: number }, hour: number) {

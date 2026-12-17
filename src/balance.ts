@@ -227,15 +227,23 @@ export const TOOLS = {
 /**
  * What the explorer rides (P3a, docs/PLANET.md section 7). `pace` is times walking; `barred`
  * is land it cannot cross besides water and ice; it is got on within `reach` cells; it holds
- * up to `carries` of goods (P3b). One `on` the shallows goes only over shallow water, and
- * a step onto land sets the rider ashore (run 1, the seas).
+ * up to `carries` of goods (P3b). One `on` the shallows goes only over shallow water, one
+ * `on` water over any water, and a step onto land sets the rider ashore (run 1, the seas).
  */
 export const VEHICLES = {
   bike: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 0, on: null },
   car: { pace: 4, barred: ['rock'] as const, reach: 1.5, carries: 0, on: null },
   van: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 120, on: null },
   boat: { pace: 2, barred: [] as const, reach: 1.5, carries: 0, on: 'shallow' as const },
+  ship: { pace: 4, barred: [] as const, reach: 1.5, carries: 0, on: 'water' as const },
 };
+
+/**
+ * Sailing for land (run 1, the seas): the sign points at the chunk this many chunks along the
+ * route over the sea, and the search gives up after this many chunks. Round a cape, and to
+ * tell the open sea from a lagoon, the water within `near` cells is searched cell by cell.
+ */
+export const SEA = { ahead: 3, most: 60_000, near: 32 };
 
 /** On a road every vehicle goes this many times faster (P3b). */
 export const ROADS = { pace: 1.5 };

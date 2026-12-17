@@ -38,6 +38,7 @@ import { cannotLearn, cannotTrade, intoTown, learn, meet, trade } from './neighb
 import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
+import { landfallHere } from './sea';
 
 export { raiseCost };
 
@@ -357,12 +358,20 @@ function ride(state: State): State {
   const { x, y } = state.me;
   if (state.riding) {
     const vehicles = { ...state.vehicles, [state.riding]: { x, y } };
-    const shore = VEHICLES[state.riding].on ? shoreNear(state)! : { x, y };
-    return { ...state, riding: null, vehicles, me: { ...state.me, ...shore } };
+    if (!VEHICLES[state.riding].on) return { ...state, riding: null, vehicles };
+    const me = { ...state.me, ...shoreNear(state)! };
+    return { ...state, riding: null, vehicles, me, landfalls: landfall({ ...state, me }) };
   }
   const id = vehicleNear(state)!;
   const me = VEHICLES[id].on ? { ...state.me, ...state.vehicles[id]! } : state.me;
   return { ...state, riding: id, me };
+}
+
+/** The landfalls, with one more if the explorer now stands on a land across the sea. */
+function landfall(state: State): State['landfalls'] {
+  if (landfallHere(state) === null) return state.landfalls;
+  const at = { x: Math.round(state.me.x), y: Math.round(state.me.y), day: clock(state).day };
+  return [...state.landfalls, at];
 }
 
 /** A walker's steps are this long at most, so they cannot step over a cell of water. */
@@ -388,13 +397,16 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
     (r) => r && Math.hypot(r.x - state.me.x, r.y - state.me.y) < far + 2,
   );
   let { x, y } = state.me;
-  // A boat floats only on the shallows; land it touches sets its rider ashore (run 1, the seas).
-  const afloat = vehicle?.on === 'shallow';
+  // A boat floats only on the shallows, a ship on any water; land either touches sets its
+  // rider ashore (run 1, the seas).
+  const afloat = vehicle?.on ?? null;
+  const floats = (cx: number, cy: number) =>
+    afloat === 'shallow' ? shallowAt(state, cx, cy) : natural(state, cx, cy) === 'water';
   const free = (nx: number, ny: number) =>
     !walls(near, x, y, nx, ny) && !intoTown(state, x, y, nx, ny);
   const open = (nx: number, ny: number) =>
     (afloat
-      ? shallowAt(state, Math.round(nx), Math.round(ny))
+      ? floats(Math.round(nx), Math.round(ny))
       : !barred.includes(terrain(state, Math.round(nx), Math.round(ny)))) && free(nx, ny);
   const landing = (nx: number, ny: number) =>
     afloat && !BARRIER.includes(terrain(state, Math.round(nx), Math.round(ny))) && free(nx, ny);
@@ -424,6 +436,8 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
     state: {
       ...state,
       ...seeOnFoot(state, place.x, place.y),
+      // Stepping ashore on a land across the sea for the first time is a landfall (run 1).
+      landfalls: moored ? landfall({ ...state, me }) : state.landfalls,
       me,
       // The first time they come to the neighbouring town, it is met (P3c).
       neighbour: meet({ ...state, me }),

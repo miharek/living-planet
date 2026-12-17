@@ -29,7 +29,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NIGHT, SCOUT, SIGHTS, type VehicleId } from '../balance';
+import { NIGHT, SCOUT, SIGHTS, VEHICLES, type VehicleId } from '../balance';
 import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
 import { cellsOf, quarterOf, roomAt, roomOf, rooms, walled, type Room } from '../sim/rooms';
@@ -265,8 +265,15 @@ export interface WorldView {
   ): void;
   /** Which way the player is asking the character to walk, in game cells, at most 1 long. */
   intent(): { dx: number; dy: number };
-  /** Where the map's explored chunks are, for the globe, and where home is on the planet. */
-  setMap(mapped: number[], home: { x: number; y: number }): void;
+  /**
+   * Where the map's explored chunks are, for the globe, where home is on the planet, and each
+   * landfall across the sea, in planet cells.
+   */
+  setMap(
+    mapped: number[],
+    home: { x: number; y: number },
+    landfalls?: { x: number; y: number }[],
+  ): void;
   /** Zooms by `factor`, more than 1 closer, as a pinch would. */
   zoom(factor: number): void;
   setHour(hour: number): void;
@@ -827,6 +834,7 @@ export function createScene(
     car: models.car,
     van: models.van,
     boat: models.boat,
+    ship: models.ship,
   };
   const shapes = Object.fromEntries(
     Object.entries(kinds).map(([kind, model]) => {
@@ -1107,7 +1115,7 @@ export function createScene(
   const SADDLE = 0.03;
   /** Each vehicle's shapes as the animals' mesh draws them: the bike a frame and two wheels. */
   type Shape = {
-    kind: 'bike' | 'wheel' | 'car' | 'van' | 'boat';
+    kind: 'bike' | 'wheel' | 'car' | 'van' | 'boat' | 'ship';
     x: number;
     y: number;
     z: number;
@@ -1165,7 +1173,8 @@ export function createScene(
     meLast = t;
     let [dx, dy] = [meTarget.x - meDrawn.x, meTarget.y - meDrawn.y];
     // Across the seam the place jumps a whole world; the drawing jumps with it.
-    if (Math.hypot(dx, dy) > 6) [meDrawn.x, meDrawn.y, dx, dy] = [meTarget.x, meTarget.y, 0, 0];
+    const jumped = Math.hypot(dx, dy) > 6;
+    if (jumped) [meDrawn.x, meDrawn.y, dx, dy] = [meTarget.x, meTarget.y, 0, 0];
     const k = Math.min(1, dt * 12);
     meDrawn.x += dx * k;
     meDrawn.y += dy * k;
@@ -1185,10 +1194,11 @@ export function createScene(
     poseLimbs(swing);
     const bob = walking && !wheels.riding ? Math.abs(Math.cos(stride)) * 0.008 : 0;
     character.position.set(meDrawn.x, h + bob + (cycling ? SADDLE : 0), meDrawn.y);
-    // In a car or a van the explorer sits inside, out of sight; in a boat they show, rowing.
-    character.visible = !wheels.riding || cycling || wheels.riding === 'boat';
+    // In a car or a van the explorer sits inside, out of sight; in a boat or a ship they show.
+    character.visible = !wheels.riding || cycling || !!VEHICLES[wheels.riding].on;
     character.rotation.set(0, meDrawn.facing, 0);
-    if (wheels.riding && moving) {
+    // A jump carries the ridden vehicle along too.
+    if (wheels.riding && (moving || jumped)) {
       if (walking) wheels.turn += (Math.hypot(dx, dy) * k) / models.BIKE.radius;
       if (!flowing()) placeLife();
     }
@@ -1635,9 +1645,10 @@ export function createScene(
       placeLife();
       requestRender();
     },
-    setMap(mapped, at) {
+    setMap(mapped, at, landfalls = []) {
       home = at;
       globe.setMapped(mapped);
+      globe.setLandfalls(landfalls);
       if (globeOpen) {
         globe.setPlaces(home, { x: home.x + meTarget.x, y: home.y + meTarget.y }, hour);
         requestRender();

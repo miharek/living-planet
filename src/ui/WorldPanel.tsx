@@ -9,7 +9,8 @@ import { caps, effectiveRates, helpers } from '../sim/economy';
 import { blocked, needOf, planReady } from '../sim/plans';
 import { Icon } from './Cost';
 import { findBonus, placeAt } from '../sim/finds';
-import { placeLine, placeName } from '../sim/names';
+import { landName, placeLine, placeName } from '../sim/names';
+import { landmassOf } from '../sim/sea';
 import type { Action } from '../sim/actions';
 import { hunger, warmth } from '../sim/economy';
 import { INSIGHTS, learnedWhen, nextHint, unlocked } from '../sim/insights';
@@ -168,13 +169,28 @@ function Journal({ state: s, show }: Props) {
       </button>
     </li>
   );
-  if (!list.length && !town)
+  // Each land across the sea, landed on, follows (run 1, the seas).
+  const lands = [...s.landfalls].reverse().map((l) => {
+    const { name, line } = landName(s.seed, landmassOf(s, l.x, l.y) ?? 0);
+    return (
+      <li key={`land ${l.x},${l.y}`}>
+        <strong>{name}</strong>
+        <span>{line}</span>
+        <span class="note">Landfall on day {l.day}.</span>
+        <button class="secondary" onClick={() => show(l)}>
+          Show
+        </button>
+      </li>
+    );
+  });
+  if (!list.length && !town && !lands.length)
     return (
       <p>Nothing yet. Walk out or send a scout into the mist, and what is found is written here.</p>
     );
   return (
     <ul class="journal">
       {town}
+      {lands}
       {list.map((e) => {
         const kind = placeAt(s, e.x, e.y)!;
         return (

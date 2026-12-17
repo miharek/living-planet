@@ -814,7 +814,8 @@ const fourWheels = (long: number, wide: number) =>
   [-1, 1].flatMap((sz) =>
     [-1, 1].map((sx) =>
       paint(
-        new CylinderGeometry(0.03, 0.03, 0.02, 8)
+        // Six sides: as round as a wheel this small looks, and room in the drawing budget.
+        new CylinderGeometry(0.03, 0.03, 0.02, 6)
           .rotateZ(Math.PI / 2)
           .translate((sx * wide) / 2, 0.03, (sz * long) / 2 - sz * 0.05),
         '#2B2B2B',
@@ -860,6 +861,22 @@ export const boat = () =>
         '#D9B98A',
       ),
     ),
+  );
+
+/** The ship: a long dark hull with a pointed bow at +z, a mast and a square sail (run 1). */
+export const ship = () =>
+  merge(
+    box(0.2, 0.08, 0.4, 0, -0.04, -0.03, P.plank, P.trunk),
+    paint(
+      new ConeGeometry(0.141, 0.16, 4)
+        .rotateY(Math.PI / 4)
+        .rotateX(Math.PI / 2)
+        .scale(1, 0.57, 1)
+        .translate(0, 0, 0.25),
+      P.trunk,
+    ),
+    box(0.016, 0.42, 0.016, 0, 0.04, 0.02, P.trunk),
+    box(0.26, 0.2, 0.01, 0, 0.17, 0.03, '#F2EBDD'),
   );
 
 /** One wheel with its spokes, centred on its axle, to be turned about x. */

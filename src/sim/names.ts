@@ -264,3 +264,21 @@ export function namesAt(seed: number, x: number, y: number, n: number): string[]
   // A step of 1 to 4 over 24 names gives at least 6 before one comes round again.
   return Array.from({ length: n }, (_, i) => PEOPLE[(first + i * step) % PEOPLE.length]!);
 }
+
+const LAND_WORDS = ['Heron', 'Amber', 'Linden', 'Otter', 'Sorrel', 'Juniper', 'Raven', 'Aspen'];
+const LAND_NOUNS = ['Coast', 'Shore', 'Reach', 'Land'];
+const LAND_LINES = [
+  'A shore nobody from home has walked. The birds here are not the ones you know.',
+  'Long beaches and strange trees: the first step on land across the sea.',
+  'Green cliffs and rivers running down to a sea you had never seen.',
+];
+const LAND_SALT = 0x3c6ef372;
+
+/** A land across the sea, its name and sentence fixed by the seed and the landmass (run 1). */
+export function landName(seed: number, mass: number): { name: string; line: string } {
+  const at = (salt: number) => hash2(seed ^ LAND_SALT, mass, salt);
+  return {
+    name: `The ${pick(LAND_WORDS, at(1))} ${pick(LAND_NOUNS, at(2))}`,
+    line: pick(LAND_LINES, at(3)),
+  };
+}

@@ -156,6 +156,8 @@ export interface State extends Land {
   reached: number[];
   /** The first neighbouring town and how it stands with the player (P3c). */
   neighbour: Neighbour;
+  /** The first step on each land across the sea, where and on which day (run 1, the seas). */
+  landfalls: { x: number; y: number; day: number }[];
 }
 
 /** How the first neighbouring town stands with the player (P3c, docs/PLANET.md section 13). */
@@ -221,5 +223,6 @@ export function newWorld(seed: number): State {
     cargo: {},
     reached: [],
     neighbour: { met: null, standing: NEIGHBOUR.standing.start, trades: 0, taught: false },
+    landfalls: [],
   };
 }

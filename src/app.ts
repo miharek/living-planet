@@ -39,7 +39,8 @@ import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gath
 import { craftSpot, lootAt, lootLine, missing, RECIPES } from './sim/recipes';
 import { haulVerb } from './sim/roads';
 import { atTown, homesOf, townLevel, townLine, townName, townsfolk } from './sim/neighbour';
-import { foundLine, personAt, placeName } from './sim/names';
+import { foundLine, landName, personAt, placeName } from './sim/names';
+import { landmassOf } from './sim/sea';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
 import { RESOURCES, type Placed, type Resource } from './sim/state';
@@ -289,6 +290,20 @@ const visit = computed(() => {
   return s.neighbour.met !== null && atTown(s) ? townName(s) : null;
 });
 
+// The first step on a land across the sea: its name and its sentence (run 1, the seas).
+const landfalls = computed(() => state.value.landfalls);
+let landed = landfalls.peek().length;
+effect(() => {
+  const now = landfalls.value;
+  const s = state.peek();
+  const lines = now.slice(landed).map((l) => {
+    const { name, line } = landName(s.seed, landmassOf(s, l.x, l.y) ?? 0);
+    return `Landfall: ${name}. ${line}`;
+  });
+  landed = now.length;
+  if (lines.length) toasts.value = [...lines, ...toasts.peek()];
+});
+
 // A toast for each place a scout comes upon, naming who found it (REWORK R3).
 const passing = new Set<string>();
 const journal = computed(() => state.value.journal);
@@ -496,7 +511,11 @@ const ride = computed(() => {
   return s.riding ? 'Get off' : `Ride the ${vehicleNear(s)}`;
 });
 const mapped = computed(() => state.value.mapped);
-effect(() => view.setMap(mapped.value, state.peek().origin));
+effect(() => {
+  const { origin } = state.peek();
+  const falls = landfalls.value.map((l) => ({ x: origin.x + l.x, y: origin.y + l.y }));
+  view.setMap(mapped.value, origin, falls);
+});
 
 /**
  * The nearest thing to the character and the button's word for it. A find in reach comes

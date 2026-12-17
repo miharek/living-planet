@@ -787,3 +787,43 @@ Decided along the way:
    and 599,997 of the 600,000 triangles: the next thing drawn needs room made first.
 6. The sheet of a find on water leaves out "Look closer before you build", as nothing is
    built on water, and says why it cannot be searched yet.
+
+## Run 1, cycle 3: the ship, the signs of land and the first landfall (17 December 2026)
+
+Plan:
+
+1. Sim: `VEHICLES.ship` (pace 4, `on: 'water'`), sailed over any water with the boat's shore
+   rules, made at a shipyard by the open sea; `sea.ts` labels landmasses on the chunk grid
+   (continent noise at each chunk's middle, cached by seed): `landmassOf`, `nearestUnseen`.
+2. `nearestUnseen` searches the sea chunk by chunk from the explorer to the nearest land of a
+   landmass not home's and not landed on, and gives its way; `signOf` says it by the hour.
+3. State `landfalls: { x, y, day }[]`, one per landmass, added on stepping ashore there; save 13.
+4. UI: the sign line in the title card while afloat, a landfall toast and journal entry, a
+   How it works card on the ship; render a ship with a mast and sail, landfalls on the globe.
+
+Tests that prove it: the ship crosses deep water and the boat cannot; on seeds 1 to 10 a ship
+following the sign's way from home's coast lands on another landmass within a bounded number
+of steps; the sign names the terns at dusk and the clouds by day; the landfall is recorded once
+with the day and survives a save and load; a version 12 save loads with no landfalls; e2e: on
+a fixed seed, sail out, see the sign line, and arrive at a landfall toast.
+
+Decided along the way:
+
+1. **A landmass is read by chunks**: land chunks joined side by side, from the continent noise
+   at each chunk's middle (as the globe draws it). Most of a planet is one great landmass with
+   islands of tens to hundreds of chunks round it; any landmass not home's counts as another
+   land. Islands smaller than a chunk are no landmass and make no landfall.
+2. **The ship is launched on the open sea**: a shipyard needs, within 32 cells by water, a sea
+   whose shores reach a land besides home's. Seed 1's nearest sea is an inland one, so its
+   ship is made at a coast farther off. The book says "A shipyard on the open sea close by".
+3. **The sign points along a route**, not straight at the land: the sea is searched chunk by
+   chunk, and the way is to the farthest of the next three chunks in sight over water a berth
+   wide, or round the cape cell by cell when none is. Following it reaches another land on
+   seeds 1 to 10 with no dead end.
+4. **One landfall a landmass**, made by stepping ashore from a boat or ship (rowing into the
+   shore or Get off). The sign then points to the next land not landed on.
+5. **The ship carries nothing yet**: a vehicle that carries is the van to the deliveries code,
+   so goods by sea wait for the harbour.
+6. **Drawing budget**: car and van wheels have six sides, not eight, to make room for the
+   ship (44 triangles): 40 draw calls and 599,977 triangles with a ship in the test world.
+7. The drawn ridden vehicle now follows a jump of more than six cells too, not only a glide.

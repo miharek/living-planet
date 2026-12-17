@@ -70,7 +70,12 @@ Play it at https://miharek.github.io/living-planet/
   on any land it touches, moored where you left it.
 - Wrecks and reefs out on the shallows: row to one and Look closer from the boat. The parts
   of a ship (a keel, a sail and a compass) lie only there; the book shows the ship and where
-  each part lies. The ship cannot be sailed yet.
+  each part lies.
+- The ship: made at a shipyard by the open sea from the keel, sail and compass. It sails
+  any water at four times walking pace. Out on the water the title card says where land lies
+  and by what sign (clouds by day, terns at dusk), and the recipe's How it works card tells
+  how Polynesian navigators read them. The first step on another land is a landfall: a toast
+  with its name, a journal entry with the day, and a dot on the globe.
 - Deliveries: a plan more than 30 cells from home and every storehouse waits for the van.
   Load the van at the stores, drive it to the plan and Unload, or lay a road from the stores
   to it and the van takes what it needs along the road on its own.

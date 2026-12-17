@@ -13,6 +13,7 @@ import { aName, BUILDINGS, canPlace, type BuildingId } from './buildings';
 import { FIND_NAMES, findAt, type FindId } from './finds';
 import { hash2 } from './hash';
 import { BARRIER, nearX } from './planet';
+import { openSea } from './sea';
 import { RESOURCES, type Resource, type State } from './state';
 import { AROUND, disc, key, natural, revealed, shallowAt, type Land } from './world';
 
@@ -126,6 +127,8 @@ interface Recipe {
   name: string;
   /** One plain sentence of what it does. */
   does: string;
+  /** How it works in the real world, for a card under the recipe (run 1, the seas). */
+  how?: string;
   /**
    * A tool carried, a building set down, or an improvement the helpers learn: each brings
    * their own building of that type up to level `to` (docs/PLANET.md section 10).
@@ -323,10 +326,10 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     known: true,
     level: 2,
   },
-  // Not ridden yet: it carries the explorer across the deep sea in the next cycle.
   ship: {
     name: 'Ship',
-    does: 'A keel, a sail and a compass: a ship to cross the deep sea, past where any boat can row.',
+    does: 'A keel, a sail and a compass: sail any water at four times walking pace, out over the deep sea to lands no boat can reach.',
+    how: 'Out of sight of land, the sea still tells where land lies. Clouds pile up and stand still over an island while the sky around them moves on. At dusk, terns and noddies fly home to land to sleep, and at dawn fly out from it. Waves bend round an island and roll back from it. Polynesian navigators crossed the Pacific by reading these signs, long before any chart.',
     makes: { tool: 'ship' },
     parts: ['keel', 'sail', 'compass'],
     at: 'shipyard',
@@ -545,17 +548,24 @@ export function toolFactor(state: State, kind: string): number {
 }
 
 /**
- * The shallow cell beside a `place` close to the explorer nearest to them, or null.
+ * The shallow cell beside a `place` close to the explorer nearest to them, or null; for a ship,
+ * one out on the open sea, not a lake or a river (run 1, the seas).
  * shortcut: none would leave a boat on land beside you; a shipyard always has water by it.
  */
-function afloatBy(state: State, place: Place): { x: number; y: number } | null {
+function afloatBy(state: State, place: Place, sea = false): { x: number; y: number } | null {
   const cells = state.buildings
     .filter((b) => b.type === place && Math.hypot(b.x - state.me.x, b.y - state.me.y) <= BENCH_NEAR)
     .flatMap((b) => AROUND.map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })))
-    .filter((c) => shallowAt(state, c.x, c.y));
+    .filter((c) => shallowAt(state, c.x, c.y) && (!sea || openSea(state, c.x, c.y)));
   const d = (c: { x: number; y: number }) => Math.hypot(c.x - state.me.x, c.y - state.me.y);
   return cells.sort((a, b) => d(a) - d(b))[0] ?? null;
 }
+
+/** Whether a recipe makes a vehicle that sails any water: it is launched on the open sea. */
+const seagoing = (id: RecipeId) => {
+  const m = RECIPES[id].makes;
+  return 'tool' in m && m.tool in VEHICLES && VEHICLES[m.tool as VehicleId].on === 'water';
+};
 
 /** Whether a workbench or workshop stands close to the explorer. */
 const near = (state: State, place: Place) =>
@@ -608,6 +618,8 @@ export function missing(state: State, id: RecipeId): string[] {
   for (const [p, n] of counts)
     if (carried(state, p) < n) out.push(`${PARTS[p].name}, ${hint(state, { part: p })}`);
   if (r.at && !near(state, r.at)) out.push(`A ${r.at} close by`);
+  else if (r.at && seagoing(id) && !afloatBy(state, r.at, true))
+    out.push(`A ${r.at} on the open sea close by`);
   if ('building' in r.makes && !craftSpot(state, r.makes.building))
     out.push(
       BUILDINGS[r.makes.building].onVein
@@ -647,7 +659,9 @@ export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
     // A vehicle stands where it is made (P3a); a boat on the water beside its shipyard.
     if (!(r.makes.tool in VEHICLES)) return made;
     const me = { x: state.me.x, y: state.me.y };
-    const at = VEHICLES[r.makes.tool as VehicleId].on ? (afloatBy(state, r.at!) ?? me) : me;
+    const at = VEHICLES[r.makes.tool as VehicleId].on
+      ? (afloatBy(state, r.at!, seagoing(id)) ?? me)
+      : me;
     return { ...made, vehicles: { ...state.vehicles, [r.makes.tool]: at } };
   }
   if ('grow' in r.makes)

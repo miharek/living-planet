@@ -67,6 +67,12 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
               <li key={id} class={has(id) ? 'is-done' : left.length ? 'is-later' : ''}>
                 <strong>{r.name}</strong>
                 <span class="does">{r.does}</span>
+                {r.how && (
+                  <details class="how">
+                    <summary>How it works</summary>
+                    <p>{r.how}</p>
+                  </details>
+                )}
                 <span>Takes {takes(id)}</span>
                 {has(id) ? (
                   <span class="note">

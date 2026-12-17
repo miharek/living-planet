@@ -7,6 +7,8 @@ import { PROJECTS, teaching } from '../sim/research';
 import { BASICS, known, RESOURCES, type Resource, type State } from '../sim/state';
 import { clock, phaseAt, season } from '../sim/time';
 import { cold, nearWarmth, worn } from '../sim/night';
+import { signOf } from '../sim/sea';
+import { VEHICLES } from '../balance';
 import { Icon } from './Cost';
 import { capital, num, short } from './text';
 
@@ -32,6 +34,7 @@ export function TopBar(props: {
   // Buildings that need a helper and have none: said here so they are never missed.
   const idle = idleOf(s).filter(Boolean).length;
   const study = PROJECTS.find((p) => p.id === s.studying);
+  const sign = s.riding && VEHICLES[s.riding].on ? signOf(s) : null;
   const cell = (res: Resource) => {
     const amount = Math.floor(s.resources[res]);
     // An empty store that plans are taking from is filling them, not idle: say so.
@@ -90,6 +93,12 @@ export function TopBar(props: {
           </span>
         )}
         {Math.min(fed, warm) < 1 && <span class="hungry">Out of {out}: work is slower</span>}
+        {sign && (
+          // Out on the water, the sea tells where land lies (run 1, the seas).
+          <span class="sign" data-testid="title-sign">
+            Land lies to the {sign.way}. {sign.line}.
+          </span>
+        )}
         <Body state={s} />
       </button>
       {/* No label, so a screen reader reads the amounts themselves. */}

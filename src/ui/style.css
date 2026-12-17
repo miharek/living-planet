@@ -1030,3 +1030,35 @@ button {
 .work button {
   margin-top: 8px;
 }
+
+/* Out on the water, the sign of land under the title (run 1, the seas). Narrow, so on a wide
+   screen the card does not grow under the resource bar. */
+.title-card .sign {
+  max-width: 26em;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1f5f86;
+}
+
+/* A recipe's How it works card: tap to open. */
+.recipes .how summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.recipes .how p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.recipes .how summary::before {
+  content: '+';
+  width: 1.2em;
+}
+
+.recipes .how[open] summary::before {
+  content: '−';
+}
