@@ -750,3 +750,8 @@ One line for each shipped step or cycle, newest last, in this form:
 - [shipped] 2026-12-17 · New core 3, the night · stay out until dusk and watch Warm turn Cold; set down a campfire and stand by it, press Eat when hungry · 95c2bf9
 - [shipped] 2026-12-17 · New core 4, machines · with a pickaxe, Mine a rust-stained boulder, set down a furnace near home and a drill on the vein, leave and read the away report · 77ac7d6
 - [shipped] 2026-12-17 · New core 5, homes you walk into, with review fixes · upgrade a hut to a cottage, walk in by the door and see the roof come off, the beds and the hearth · ee8088f, 13e6a0d
+- [shipped] 2026-12-17 · P1b · walk 10 to 15 cells from home and tap the ground: you can build there, and the journal says "Found by you" · 1f38438
+- [shipped] 2026-12-17 · P2 · open Recipes, read the bike's hints and walk the way they point to find its frame, wheels and chain · ab14c40
+- [shipped] 2026-12-17 · P3a, the bike · make the bike at a workshop, tap Ride and feel the speed, get off at a mountain and walk on · bc73a94
+- [shipped] 2026-12-17 · P3b, car, van, roads · make a garage and a car, tap Lay road while driving, then load the van and drive it to a far plan · 0d23446
+- [shipped] 2026-12-17 · P3c, the first neighbour town, with review fixes · ride the way the smoke rises until a toast names the town, tap Visit and trade twice · 9092e39, 4a05fa0
