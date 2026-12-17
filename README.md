@@ -68,7 +68,14 @@ Play it at https://miharek.github.io/living-planet/
   Load the van at the stores, drive it to the plan and Unload, or lay a road from the stores
   to it and the van takes what it needs along the road on its own.
 
-Next, chosen by the owner: the first neighbouring town, a bike ride away. The town below
+- The first neighbouring town: a bike ride from home (45 to 70 cells, placed by the seed),
+  round houses under plum cone roofs. Walk or ride into it and it is met, with its name and
+  a sentence. Visit it to meet its people, trade your stores for parts and recipes you lack,
+  and, once they think warmly of you after two fair trades, learn the one recipe they teach.
+  Its level follows yours a few days behind (or a level ahead), and it grows more homes as
+  it does. Only they build in it; its hearths keep you warm at night.
+
+Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:
 
 - A world generated from a seed: grass, sand, water, forest and rock, with a start area

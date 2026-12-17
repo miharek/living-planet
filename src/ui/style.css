@@ -1004,6 +1004,23 @@ button {
   bottom: calc(316px + env(safe-area-inset-bottom));
 }
 
+/* The neighbouring town's button, above the rest, while the explorer is in it (P3c). */
+.visit {
+  position: fixed;
+  right: 16px;
+  bottom: calc(372px + env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.folk .does {
+  font-style: italic;
+}
+
 /* The dark closes in around the explorer at night; fires and lit windows glow through it. */
 #scene::after {
   content: '';

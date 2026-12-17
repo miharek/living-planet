@@ -546,6 +546,28 @@ section 6):
   cells of the stores to within `DELIVERY.near` of it, each road cell within
   `DELIVERY.step` (1.5) of the next, fills from the stores like a near plan: the
   van is sent along the road. Nothing in the van is lost.
+- The first neighbouring town (P3c, docs/PLANET.md sections 10 and 13). The
+  seed places it on grass `NEIGHBOUR.from` to `NEIGHBOUR.to` (45 to 70) cells
+  from home, reached over land a bike crosses, with no find within
+  `NEIGHBOUR.radius` (4). Its name and sentence come from the seed. Walking or
+  riding within `NEIGHBOUR.meet` (6) cells meets it (`state.neighbour.met`), told
+  in a toast with its name and sentence; the world panel says which way it lies
+  before and after. Its hall and homes are round under plum cone roofs, drawn in
+  one merged mesh with its people by their doors and its doors lit at night.
+  Nobody but it builds within its radius, and its hearths warm a guest at night.
+- The player's level is 1, and 2 once the bike is made (`NEIGHBOUR.opens`);
+  `state.reached` keeps when. The town's level is 1, plus a lead of 0 or 1 from
+  the seed, plus each player level reached at least its lag (1 to 3 days, from
+  the seed) ago. It has `NEIGHBOUR.homes[level]` homes, and the news says when it
+  grows. `NEIGHBOUR.folk` (4) of its people have cards in its panel: a name,
+  their work and a sentence.
+- Within `NEIGHBOUR.near` (6) cells, Visit opens its panel. It offers up to
+  `NEIGHBOUR.holds` (3) parts and found recipes of its level or below that the
+  player lacks, each for `NEIGHBOUR.price[level]` from the stores:
+  `{ type: 'trade', loot }`. Each fair trade raises its standing
+  (`state.neighbour.standing`, 0 to 1, starting friendly at 0.5) by 0.1. From
+  0.7 (warm) it teaches its one found recipe, free and once:
+  `{ type: 'learn' }`. The panel says how they see the player and why.
 - `{ type: 'craft', recipe, x?, y? }` makes a tool, using up its parts, or sets
   a crafted building down on open ground within reach. A workbench is "close by"
   within 2.5 cells. The build menu never offers a crafted building and `build`

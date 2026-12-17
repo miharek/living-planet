@@ -128,11 +128,15 @@ test.describe('on a phone', () => {
     await touch('pointerdown', 100, 600);
     await expect(page.locator('.stick')).toBeVisible();
     for (let y = 600; y >= 540; y -= 10) await touch('pointermove', 100, y);
-    await page.waitForTimeout(1200);
+    // Held until the walk has gone a cell, however slowly a loaded test machine steps, as W is.
+    await expect
+      .poll(async () => {
+        const now = await world(page);
+        return Math.hypot(now.me.x - before.me.x, now.me.y - before.me.y);
+      })
+      .toBeGreaterThan(1);
     await touch('pointerup', 100, 540);
     await expect(page.locator('.stick')).toBeHidden();
-    const after = await world(page);
-    expect(Math.hypot(after.me.x - before.me.x, after.me.y - before.me.y)).toBeGreaterThan(1);
   });
 
   test('a tile sheet fits the screen, with its title and close button in view', async ({

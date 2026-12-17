@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -71,6 +71,14 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       ...RECIPES.van.parts,
       'van',
     ]),
+  // Version 11 has the first neighbouring town (P3c): not met yet, and friendly, as every
+  // people starts. A bike made before means level 2 was reached by the time it was saved.
+  10: (old) => ({
+    ...old,
+    version: 11,
+    neighbour: { met: null, standing: 0.5, trades: 0, taught: false },
+    reached: Array.isArray(old.pack) && old.pack.includes('bike') ? [old.time] : [],
+  }),
 };
 
 /**
@@ -207,6 +215,16 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     ) &&
     (s.riding === null || (typeof s.riding === 'string' && Object.hasOwn(s.vehicles, s.riding))) &&
     some(s.cargo) &&
+    Array.isArray(s.reached) &&
+    s.reached.every(isNum) &&
+    isObj(s.neighbour) &&
+    (s.neighbour.met === null || isNum(s.neighbour.met)) &&
+    isNum(s.neighbour.standing) &&
+    (s.neighbour.standing as number) >= 0 &&
+    (s.neighbour.standing as number) <= 1 &&
+    isInt(s.neighbour.trades) &&
+    (s.neighbour.trades as number) >= 0 &&
+    typeof s.neighbour.taught === 'boolean' &&
     isObj(s.body) &&
     [s.body.warmth, s.body.fullness].every((n) => isNum(n) && n >= 0 && n <= 1) &&
     isNum(s.savedAt);

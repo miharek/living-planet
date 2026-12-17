@@ -29,6 +29,7 @@ import { findAt, findHere, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { craftSpot, lootAt, lootLine, missing, RECIPES } from './sim/recipes';
 import { haulVerb } from './sim/roads';
+import { atTown, homesOf, townLevel, townLine, townName, townsfolk } from './sim/neighbour';
 import { foundLine, personAt } from './sim/names';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
@@ -238,6 +239,32 @@ effect(() => {
       ...toasts.peek(),
       ...fresh.map((i) => ('unlock' in i.effect ? `${i.toast} ${effectText(i.effect)}` : i.toast)),
     ];
+});
+
+// The neighbouring town (P3c): met once, with its name and its sentence, as every find is; and
+// news when it grows, once met.
+const met = computed(() => state.value.neighbour.met !== null);
+let metBefore = met.peek();
+effect(() => {
+  if (met.value && !metBefore) {
+    const s = state.peek();
+    toasts.value = [...toasts.peek(), `You found ${townName(s)}. ${townLine(s)}`];
+  }
+  metBefore = met.value;
+});
+const townGrown = computed(() => townLevel(state.value));
+let grownBefore = townGrown.peek();
+effect(() => {
+  const s = state.peek();
+  if (townGrown.value > grownBefore && s.neighbour.met !== null)
+    toasts.value = [...toasts.peek(), `${townName(s)} has grown: new homes stand around its hall.`];
+  grownBefore = townGrown.value;
+  view.setTown({ homes: homesOf(s), folk: townsfolk(s) });
+});
+/** The town's name while the explorer is in it, for the Visit button, or null (P3c). */
+const visit = computed(() => {
+  const s = state.value;
+  return s.neighbour.met !== null && atTown(s) ? townName(s) : null;
 });
 
 // A toast for each place a scout comes upon, naming who found it (REWORK R3).
@@ -598,6 +625,7 @@ render(
     ride,
     haul: haulWord,
     lay,
+    visit,
   }),
   document.getElementById('ui')!,
 );

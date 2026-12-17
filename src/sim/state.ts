@@ -1,4 +1,4 @@
-import { BUILDING_NUMBERS, START, START_RESOURCES, type VehicleId } from '../balance';
+import { BUILDING_NUMBERS, NEIGHBOUR, START, START_RESOURCES, type VehicleId } from '../balance';
 import type { BuildingId } from './buildings';
 import { PLANET } from '../balance';
 import { chunksAround } from './planet';
@@ -152,6 +152,22 @@ export interface State extends Land {
   cargo: Partial<Resources>;
   /** The explorer's warmth and fullness, each 0 (run out) to 1 (whole) (step 3, the night). */
   body: { warmth: number; fullness: number };
+  /** The game time the player reached each level from 2 up, in order (P3c). */
+  reached: number[];
+  /** The first neighbouring town and how it stands with the player (P3c). */
+  neighbour: Neighbour;
+}
+
+/** How the first neighbouring town stands with the player (P3c, docs/PLANET.md section 13). */
+export interface Neighbour {
+  /** The game time the explorer first came to it, or null. */
+  met: number | null;
+  /** 0 (cold) to 1 (close friends). */
+  standing: number;
+  /** Fair trades made with it. */
+  trades: number;
+  /** Whether it has taught the player its recipe. */
+  taught: boolean;
 }
 
 export const noResources = (): Resources =>
@@ -203,5 +219,7 @@ export function newWorld(seed: number): State {
     vehicles: {},
     riding: null,
     cargo: {},
+    reached: [],
+    neighbour: { met: null, standing: NEIGHBOUR.standing.start, trades: 0, taught: false },
   };
 }

@@ -689,18 +689,41 @@ export const animals = {
   fish: () => box(0.025, 0.03, 0.08, 0, -0.015, 0, '#A8BCC8'),
 };
 
+/**
+ * The first neighbouring town's look (P3c): round ochre walls under tall plum cone roofs, a look
+ * no building of the player's has, and its people in plum.
+ */
+export const TOWN = { wall: '#E6C68A', shade: '#C8A465', roof: '#7B4F8E', shirt: '#7B4F8E' };
+
+/** A round home of the neighbouring town, facing +z. */
+export const townHome = () =>
+  merge(
+    paint(new CylinderGeometry(0.2, 0.22, 0.26, 10).translate(0, 0.13, 0), TOWN.shade, TOWN.wall),
+    box(0.09, 0.17, 0.02, 0, 0, 0.21, P.trunk),
+    paint(new ConeGeometry(0.29, 0.36, 10).translate(0, 0.26 + 0.18, 0), TOWN.roof),
+  );
+
+/** The neighbouring town's hall: a wider round house with a tall roof and a finial. */
+export const townHall = () =>
+  merge(
+    paint(new CylinderGeometry(0.34, 0.37, 0.34, 14).translate(0, 0.17, 0), TOWN.shade, TOWN.wall),
+    box(0.13, 0.23, 0.02, 0, 0, 0.36, P.trunk),
+    paint(new ConeGeometry(0.47, 0.56, 14).translate(0, 0.34 + 0.28, 0), TOWN.roof),
+    paint(new SphereGeometry(0.04, 8, 6).translate(0, 0.94, 0), P.light),
+  );
+
 const TROUSERS = '#4B4538';
 const BOOTS = '#3A2A1F';
 const HAIR = '#5A3B26';
 
 /** A helper at work: a tiny figure 0.14 tall, with legs, arms, a head and hair, facing +z. */
-export const helper = () =>
+export const helper = (shirt: string = P.shirt) =>
   merge(
     paint(new BoxGeometry(0.018, 0.05, 0.022).translate(-0.013, 0.025, 0), TROUSERS),
     paint(new BoxGeometry(0.018, 0.05, 0.022).translate(0.013, 0.025, 0), TROUSERS),
-    paint(new CylinderGeometry(0.024, 0.03, 0.05, 8).translate(0, 0.075, 0), P.shirt),
-    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(-0.034, 0.075, 0), P.shirt),
-    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(0.034, 0.075, 0), P.shirt),
+    paint(new CylinderGeometry(0.024, 0.03, 0.05, 8).translate(0, 0.075, 0), shirt),
+    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(-0.034, 0.075, 0), shirt),
+    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(0.034, 0.075, 0), shirt),
     paint(new SphereGeometry(0.025, 10, 8).translate(0, 0.118, 0), P.skin),
     paint(
       new SphereGeometry(0.027, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(

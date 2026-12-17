@@ -1,3 +1,5 @@
+import { standingOf, townLevel, townLine, townName, townWay } from '../sim/neighbour';
+import { townAt } from '../sim/town';
 import type { Signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Settings } from '../save/settings';
@@ -153,12 +155,26 @@ function Journal({ state: s, show }: Props) {
     .filter((t) => !noted.has(key(t.x, t.y)) && placeAt(s, t.x, t.y))
     .map((t) => ({ x: t.x, y: t.y, day: 0, by: '' }));
   const list = [...[...s.journal].reverse(), ...older];
-  if (!list.length)
+  // The neighbouring town, once met, heads the journal (P3c).
+  const town = s.neighbour.met !== null && (
+    <li key="town">
+      <strong>{townName(s)}</strong>
+      <span>{townLine(s)}</span>
+      <span class="note">
+        Met on day {clock({ time: s.neighbour.met }).day}. They are {standingOf(s).word} with you.
+      </span>
+      <button class="secondary" onClick={() => show(townAt(s))}>
+        Show
+      </button>
+    </li>
+  );
+  if (!list.length && !town)
     return (
       <p>Nothing yet. Walk out or send a scout into the mist, and what is found is written here.</p>
     );
   return (
     <ul class="journal">
+      {town}
       {list.map((e) => {
         const kind = placeAt(s, e.x, e.y)!;
         return (
@@ -189,6 +205,12 @@ function Overview({ state: s }: Props) {
     <>
       <p>
         Day {clock(s).day}, {AGE_NAMES[s.age as Age]}. {ageText(s)}
+      </p>
+      <h3>Neighbours</h3>
+      <p data-testid="neighbours">
+        {s.neighbour.met === null
+          ? `Smoke rises far to the ${townWay(s)}: the town of another people, a bike ride away.`
+          : `${townName(s)}, to the ${townWay(s)}: a level ${townLevel(s)} town. They are ${standingOf(s).word} with you.`}
       </p>
       <h3>What your world leans to</h3>
       <ul class="leans">

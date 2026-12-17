@@ -619,3 +619,33 @@ export const NIGHT = {
     furnace: 1.5,
   } as Partial<Record<string, number>>,
 };
+
+/**
+ * The first neighbouring town (P3c, docs/PLANET.md sections 10 and 13). It stands `from` to
+ * `to` cells from home; nobody else builds within `radius` of its centre. It is met within
+ * `meet` cells and traded with within `near`. Its level is the player's, plus a lead from
+ * `leads`, after a lag from `lags` days; at each level it has `homes[level]` homes (the last
+ * entry for any higher), and `folk` of them have a named person with a card. It offers up to
+ * `holds` things at a time, priced by the thing's level. Standing runs 0 to 1: it starts at
+ * `start`, each fair trade adds `trade`, and from `teach` they teach a recipe.
+ */
+export const NEIGHBOUR = {
+  from: 45,
+  to: 70,
+  radius: 4,
+  meet: 6,
+  near: 6,
+  leads: [0, 1],
+  lags: [1, 2, 3],
+  homes: [0, 4, 7, 10],
+  folk: 4,
+  holds: 3,
+  price: {
+    1: { wood: 40, food: 20 },
+    2: { wood: 60, stone: 40, food: 30 },
+  } as Record<1 | 2, Partial<Record<'wood' | 'stone' | 'food' | 'metal', number>>>,
+  /** From `close` they are close friends, from `teach` warm, then friendly, wary, cold. */
+  standing: { start: 0.5, trade: 0.1, teach: 0.7, close: 0.85, friendly: 0.4, wary: 0.2 },
+  /** The player's level each vehicle opens, when it is made (docs/PLANET.md section 6). */
+  opens: { bike: 2 } as Partial<Record<string, number>>,
+};

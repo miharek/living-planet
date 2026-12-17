@@ -13,6 +13,7 @@ import { RecipeBook } from './RecipeBook';
 import { Pops, type Pop } from './Pops';
 import { TileSheet } from './TileSheet';
 import { Toasts } from './Toasts';
+import { Town } from './Town';
 import { TopBar } from './TopBar';
 import { WorldPanel } from './WorldPanel';
 
@@ -41,10 +42,12 @@ interface Props {
   haul: ReadonlySignal<'Load the van' | 'Unload' | null>;
   /** The cell underfoot a road can be laid on while riding, or null (P3b). */
   lay: ReadonlySignal<{ x: number; y: number } | null>;
+  /** The neighbouring town's name while the explorer is in it, or null (P3c). */
+  visit: ReadonlySignal<string | null>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
-const panel = signal<'world' | 'ledger' | 'research' | 'book' | null>(null);
+const panel = signal<'world' | 'ledger' | 'research' | 'book' | 'town' | null>(null);
 
 /** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
 export function Game(props: Props) {
@@ -66,7 +69,13 @@ export function Game(props: Props) {
         <RecipeBook state={state.value} act={act} />
       </Modal>
     );
-  else if (panel.value)
+  else if (panel.value === 'town' && props.visit.value)
+    modal = (
+      <Modal title={props.visit.value} action="Close" close={() => (panel.value = null)}>
+        <Town state={state.value} act={act} />
+      </Modal>
+    );
+  else if (panel.value && panel.value !== 'town')
     modal = (
       <WorldPanel
         key={panel.value}
@@ -148,6 +157,11 @@ export function Game(props: Props) {
           onClick={() => act({ type: 'craft', recipe: 'road', ...props.lay.value! })}
         >
           Lay road
+        </button>
+      )}
+      {props.visit.value && !selected.value && props.who.value === null && !modal && (
+        <button class="visit card" onClick={() => (panel.value = 'town')}>
+          Visit {props.visit.value}
         </button>
       )}
       {modal}

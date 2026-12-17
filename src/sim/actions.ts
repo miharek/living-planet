@@ -23,7 +23,8 @@ import { RESOURCES, type Resource, type State } from './state';
 import { AROUND, disc, key, revealed, terrain, type Reveal, type Terrain } from './world';
 import { clock } from './time';
 import { studyable } from './research';
-import { cannotCraft, craft, takeLoot, type RecipeId } from './recipes';
+import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
+import { cannotLearn, cannotTrade, learn, meet, trade } from './neighbour';
 import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
@@ -52,6 +53,10 @@ export type Action =
   | { type: 'ride' }
   /** Loads the van at the stores, or unloads it at a far plan (P3b). */
   | { type: 'haul' }
+  /** Swaps stores for a part or recipe the neighbouring town offers (P3c). */
+  | { type: 'trade'; loot: Loot }
+  /** The neighbouring town teaches its recipe (P3c). */
+  | { type: 'learn' }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -111,6 +116,14 @@ function move(state: State, action: Action): Result {
     case 'haul': {
       const why = cannotHaul(state);
       return why ? fail(why) : { ok: true, state: haul(state) };
+    }
+    case 'trade': {
+      const why = cannotTrade(state, action.loot);
+      return why ? fail(why) : { ok: true, state: trade(state, action.loot) };
+    }
+    case 'learn': {
+      const why = cannotLearn(state);
+      return why ? fail(why) : { ok: true, state: learn(state) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -356,12 +369,15 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
     state.origin.y + Math.round(place.y),
     PLANET.sight,
   ).filter((c) => !state.mapped.includes(c));
+  const me = { ...place, facing: Math.atan2(ux, uy) };
   return {
     ok: true,
     state: {
       ...state,
       ...seeOnFoot(state, place.x, place.y),
-      me: { ...place, facing: Math.atan2(ux, uy) },
+      me,
+      // The first time they come to the neighbouring town, it is met (P3c).
+      neighbour: meet({ ...state, me }),
       vehicles: state.riding ? { ...state.vehicles, [state.riding]: place } : state.vehicles,
       mapped: seen.length ? [...state.mapped, ...seen] : state.mapped,
     },

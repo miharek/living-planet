@@ -13,6 +13,7 @@ import { LIFE, people, pose } from '../../src/render/life';
 import { DAY_SECONDS, START_HOUR } from '../../src/balance';
 import { bigWorld } from '../sim/big';
 import { roomOf } from '../../src/sim/rooms';
+import { townAt } from '../../src/sim/town';
 import { grow } from '../sim/player';
 import { centre, open, sheet } from './helpers';
 
@@ -542,6 +543,18 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
   const [inCalls, inTriangles] = await budget(context, at(0));
   expect(inCalls).toBeLessThanOrEqual(doorCalls);
   expect(inTriangles - doorTriangles).toBeLessThan(2_000);
+  // Standing in the neighbouring town, grown to its most homes (P3c).
+  const town = townAt(world);
+  const [townCalls, townTriangles] = await budget(context, {
+    ...world,
+    me: { x: town.x, y: town.y + 1, facing: 0 },
+    reveals: [...world.reveals, [town.x, town.y, 10]],
+    neighbour: { ...world.neighbour, met: 0 },
+    reached: [0],
+    time: world.time + 10 * DAY_SECONDS,
+  });
+  expect(townCalls).toBeLessThanOrEqual(40);
+  expect(townTriangles).toBeLessThanOrEqual(600_000);
 });
 
 test('the title card names the season and says when the food has run out', async ({ page }) => {

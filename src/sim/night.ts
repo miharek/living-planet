@@ -1,5 +1,6 @@
 import { AWAY_REPORT_MIN_SECONDS, DAY_SECONDS, NIGHT, PHASE_ENDS, START_HOUR } from '../balance';
 import { W } from './planet';
+import { inTown } from './town';
 import type { State } from './state';
 import { phaseAt } from './time';
 
@@ -18,11 +19,14 @@ export const localHour = (state: State) => ((hoursHere(state) % 24) + 24) % 24;
 /** Whether the air where the explorer stands is cold now. */
 export const cold = (state: State) => NIGHT.cold.includes(phaseAt(localHour(state)));
 
-/** Whether the explorer stands within the warmth of a fire, a home or another lit building. */
+/**
+ * Whether the explorer stands within the warmth of a fire, a home or another lit building, or
+ * in the neighbouring town, whose hearths take a guest in (P3c).
+ */
 export const nearWarmth = (state: State) =>
   state.buildings.some(
     (b) => Math.hypot(b.x - state.me.x, b.y - state.me.y) <= (NIGHT.warmBy[b.type] ?? -1),
-  );
+  ) || inTown(state, Math.round(state.me.x), Math.round(state.me.y));
 
 /** Worn out: warmth or fullness has run out, and the explorer walks slower. */
 export const worn = (state: State) => state.body.warmth <= 0 || state.body.fullness <= 0;

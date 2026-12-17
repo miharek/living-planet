@@ -10,6 +10,7 @@ import {
 import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { findHere } from './finds';
 import { veinAt } from './ore';
+import { inTown } from './town';
 import { covered, growsWide, nextCell } from './rooms';
 import { unlocked } from './insights';
 import { AROUND, key, revealed, terrain, type Terrain } from './world';
@@ -272,6 +273,8 @@ export function canPlace(
   if (def.unique && [...state.buildings, ...state.plans].some((b) => b.type === type))
     return 'Only one can be built';
   if (!land.has(key(x, y))) return 'Explore this land first';
+  // Other peoples build their own towns (docs/PLANET.md section 10).
+  if (inTown(state, x, y)) return "Another people's town stands here: only they build in it";
   if (covered(state.seed, state.buildings, x, y)) return 'Something is already built here';
   if (state.plans.some((p) => p.x === x && p.y === y)) return 'Something is already planned here';
   if (findHere(state, x, y)) return 'Search here first';

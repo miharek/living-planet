@@ -173,6 +173,27 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 10 world unmet by its neighbour, friendly, at the level its bike gives', () => {
+    const { state } = fromSave(sample(10));
+    expect(state.neighbour).toEqual({ met: null, standing: 0.5, trades: 0, taught: false });
+    // The sample made its bike before it was saved: level 2 was reached by then.
+    expect(state.reached).toEqual([960]);
+    const none = sample(10);
+    none.pack = ['stone-axe'];
+    none.vehicles = {};
+    none.riding = null;
+    expect(fromSave(none).state.reached).toEqual([]);
+  });
+
+  it('keeps a version 11 neighbour as it was, and refuses a standing past 1', () => {
+    const { state } = fromSave(sample(11));
+    expect(state.neighbour).toEqual({ met: 700, standing: 0.7, trades: 2, taught: true });
+    expect(state.reached).toEqual([600]);
+    const odd = sample(11);
+    odd.neighbour.standing = 1.5;
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

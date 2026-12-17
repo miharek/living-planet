@@ -377,6 +377,10 @@ const WAYS = [
   'north-west',
 ];
 
+/** The way (dx, dy) points, said as a compass way: "north-east". North is toward smaller y. */
+export const wayOf = (dx: number, dy: number) =>
+  WAYS[(Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8]!;
+
 /**
  * Where a thing may be, said from where the explorer stands: the kind of place and the way,
  * never the cell. "At old ruins, a short walk to the north-east."
@@ -388,8 +392,7 @@ export function hint(state: State, loot: Loot): string {
   const [dx, dy] = [nearX(at.x - state.me.x), at.y - state.me.y];
   const d = Math.hypot(dx, dy);
   if (d < HINT_NEAR) return `at ${place} close by`;
-  // North is up the map, toward smaller y.
-  const way = WAYS[(Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8];
+  const way = wayOf(dx, dy);
   return `at ${place}, ${d <= LEVELS[1].to ? 'a short walk' : 'far'} to the ${way}`;
 }
 

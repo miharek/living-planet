@@ -1,0 +1,82 @@
+import type { Action } from '../sim/actions';
+import {
+  cannotLearn,
+  cannotTrade,
+  offers,
+  standingOf,
+  teaches,
+  townLevel,
+  townLine,
+  townsfolk,
+} from '../sim/neighbour';
+import { lootLine, RECIPES } from '../sim/recipes';
+import type { State } from '../sim/state';
+import { Cost } from './Cost';
+
+/**
+ * The neighbouring town's panel (P3c): what it is, how it sees the player and why, its people,
+ * what it trades and what it can teach.
+ */
+export function Town({ state: s, act }: { state: State; act: (a: Action) => void }) {
+  const { word, why } = standingOf(s);
+  const taught = teaches(s);
+  const learnWhy = cannotLearn(s);
+  const list = offers(s);
+  return (
+    <div data-testid="town">
+      <p>{townLine(s)}</p>
+      <p class="status">
+        A level {townLevel(s)} town. They are {word} with you. {why}
+      </p>
+      <h3>Its people</h3>
+      <ul class="projects folk">
+        {townsfolk(s).map((p) => (
+          <li key={p.name} class="person">
+            <strong>{p.name}</strong>
+            <span>{p.work}</span>
+            <span class="does">“{p.says}”</span>
+          </li>
+        ))}
+      </ul>
+      <h3>Trade</h3>
+      {list.length ? (
+        <ul class="projects">
+          {list.map(({ loot, price }) => {
+            const left = cannotTrade(s, loot);
+            return (
+              <li key={JSON.stringify(loot)}>
+                <span class="does">{lootLine(loot)}</span>
+                <span>
+                  For <Cost cost={price} /> from your stores.
+                </span>
+                {left ? (
+                  <span class="note">{left}</span>
+                ) : (
+                  <button class="primary" onClick={() => act({ type: 'trade', loot })}>
+                    Trade
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p>They hold nothing you lack just now. As they grow, they will have more.</p>
+      )}
+      {taught && (
+        <>
+          <h3>Teaching</h3>
+          <p>
+            They know how to make a {RECIPES[taught].name.toLowerCase()}.{' '}
+            {learnWhy ? `${learnWhy}.` : 'They will show you, as a friend.'}
+          </p>
+          {!learnWhy && (
+            <button class="primary" onClick={() => act({ type: 'learn' })}>
+              Learn the {RECIPES[taught].name.toLowerCase()}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

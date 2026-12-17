@@ -599,3 +599,73 @@ Along the way:
   over the budget of 40. The budget test now has a car, a van, a garage and a road.
 - The van's load is one `cargo` in the state, as there is one van. A second carrier would
   need a load each.
+
+## P3c, the first neighbouring town: the plan, 17 December 2026
+
+P3a and P3b gave the player wheels. P3c puts the first other people on the planet, a bike ride
+from home (docs/PLANET.md sections 10, 13 and 17):
+
+1. **Where.** The seed places one town: a grass cell `NEIGHBOUR.from` to `NEIGHBOUR.to` cells
+   from home (45 to 70, past the level 1 band), reached from home over land a bike crosses (not
+   water, ice or rock), with no find within its `NEIGHBOUR.radius`. The same seed always gives
+   the same place. Its name ("Hazelwick") and its one sentence come from the seed.
+2. **Found.** The first time the explorer walks or rides within `NEIGHBOUR.meet` cells of it,
+   the town is met: `neighbour.met` keeps the game time, and a toast gives its name and its
+   sentence, as every find has. Until then the world panel says smoke rises that way, a bike
+   ride off.
+3. **Its people and its look.** Its homes are round, under cone roofs, in its own colours: a
+   look no building of the player's has. Its first few homes each have a named person with a
+   card in the town's panel: name, work, and a sentence of their own. They stand by their
+   doors. Only the town places its buildings, from its level and the seed; the player cannot
+   build, plan or set anything down within its radius.
+4. **Its level moves with the player's.** The player's level is 1, and 2 once the bike is made
+   (the level 1 vehicle, `NEIGHBOUR.opens`); `reached` keeps the game time each level was
+   reached. The town has a lead of 0 or 1 and a lag of 1 to 3 days from the seed: its level is
+   1 + lead + each player level reached at least the lag ago. A town looks its level: it has
+   `NEIGHBOUR.homes[level]` homes. When it grows, the news says so.
+5. **Trade.** In town (within `NEIGHBOUR.near` of its centre), it offers up to
+   `NEIGHBOUR.holds` things the player lacks, parts and found recipes of its level or below,
+   in an order from the seed, each for a fair price in stores by the thing's level
+   (`NEIGHBOUR.price`). The panel lists what is still to get, never that the player cannot
+   afford it. Action `trade` with the thing.
+6. **Standing (section 13).** Starts friendly (`NEIGHBOUR.standing.start`); each fair trade
+   raises it, up to 1. The panel says how they see the player and why.
+7. **Teaching.** Once they think warmly of the player (`NEIGHBOUR.standing.teach`, two trades),
+   they teach one found recipe the player does not know, free, once. Action `learn`. That
+   recipe is never among the offers.
+8. Save version 11 adds `neighbour` (met, standing, trades, taught) and `reached`. A version
+   10 save starts unmet and friendly; one with the bike made reached level 2 at its save time.
+
+Tests that prove it:
+
+- Seeds 1 to 40: the town lies 45 to 70 cells from home, on grass, reached from home over land
+  a bike crosses, with no find within its radius; the same seed gives the same place.
+- Seeds 1 to 3: walking (riding where the bike goes) from home to the town along that land
+  meets it on arrival and not before; it has a name and a sentence.
+- A trade for a part: in town, with the price in the stores, the part goes to the pack, the
+  stores pay, standing rises; the part is no longer offered. Out of town, or short of stores,
+  it is refused. A level 2 thing costs more than a level 1 thing, and every price fits the
+  first stores' room.
+- The neighbour's level changes over time: with the bike made, it is one more after the lag
+  than before it, and a level 1 player's neighbour stays at 1 + lead however long time runs.
+  More level, more homes.
+- Teaching: refused at the starting standing, given after two fair trades, once.
+- The player cannot build or craft-set within the town's radius.
+- A version 10 save loads into version 11, unmet and friendly; with the bike made it has
+  reached level 2.
+- E2E: the explorer walks into the town, the toast names it, Visit opens its panel with its
+  people's cards, a trade for a part puts it in the pack; the drawing budget holds standing in
+  the town.
+
+Along the way:
+
+- The town's homes stand on open ground two or three cells from its hall, nearest first, so a
+  town that grows keeps every home it had; the seed's town must have room for its most homes.
+- Its hearths warm the explorer at night as a home does: a guest is not left in the cold.
+- A part traded for still lies at its find; searching there later gives a second one, as a
+  part may be carried more than once. Nothing is lost either way.
+- Its people are drawn standing by their doors in the town's one merged mesh, and their cards
+  are in its panel, not tapped on the map: the people list the scene walks is the player's.
+- The phone thumb test now waits until the walk has gone a cell, as the W test does, instead
+  of a fixed 1.2 seconds: on seed 1 home sits against the water, the walk slides along it, and
+  under a loaded test run it fell just short. What it checks is unchanged.

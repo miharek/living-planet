@@ -233,3 +233,20 @@ export function foundLine(land: Land, e: { x: number; y: number; by: string }): 
   const name = placeName(land, placeAt(land, e.x, e.y)!, e.x, e.y);
   return `${e.by} found ${name.replace(/^The /, 'the ')} ${placeWhere(land, e.x, e.y)}.`;
 }
+
+const TOWN_ENDS = ['wick', 'ford', 'by', 'stead', 'holm', 'ton', 'mere', 'dale'];
+const TOWN_NAME_SALT = 0x165667b1;
+
+/** A town of another people, named from a word and an ending: "Hazelwick" (P3c). */
+export function townName(seed: number, x: number, y: number): string {
+  const word = pick(WORDS, hash2(seed ^ TOWN_NAME_SALT, x, y));
+  return word + pick(TOWN_ENDS, hash2(seed ^ TOWN_NAME_SALT, y, x));
+}
+
+/** `n` different names for the people of a place, fixed by the seed and the place. */
+export function namesAt(seed: number, x: number, y: number, n: number): string[] {
+  const first = Math.floor(hash2(seed ^ PERSON_SALT, x, y) * PEOPLE.length);
+  const step = 1 + Math.floor(hash2(seed ^ WORD_SALT, y, x) * 4);
+  // A step of 1 to 4 over 24 names gives at least 6 before one comes round again.
+  return Array.from({ length: n }, (_, i) => PEOPLE[(first + i * step) % PEOPLE.length]!);
+}
