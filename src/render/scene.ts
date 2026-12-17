@@ -78,6 +78,7 @@ const LIGHTS: Partial<Record<Placed['type'], [number, number, number]>> = {
   // The kiln's fire mouth glows at night; a brick house's front window (docs/LOOP.md, cycle 1).
   kiln: [-0.04, 0.06, 0.22],
   'brick-house': [0.14, 0.22, 0.22],
+  campfire: [0, 0.12, 0],
 };
 
 /** Where each worker stands, from the building's centre; anything else uses WORK_SPOT. */

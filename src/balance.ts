@@ -142,6 +142,32 @@ export const BASE_CAP = 150;
 export const PRODUCER_STORE_MINUTES = 120;
 
 /**
+ * What each recipe is made of, from the town's stores (step 2, crafting). Names, parts and
+ * places live in `sim/recipes.ts`. Ids are written into saves and must never change meaning.
+ */
+export const RECIPE_NUMBERS = {
+  'stone-axe': { wood: 4, stone: 3 },
+  pickaxe: { wood: 6, stone: 6 },
+  workbench: { wood: 20, stone: 6 },
+  campfire: { wood: 8, stone: 6 },
+  'fishing-rod': { wood: 8 },
+  sickle: { wood: 4, stone: 6 },
+  handcart: { wood: 40, stone: 10 },
+};
+
+/** How many times more a gather gives with each tool carried, by terrain; factors multiply. */
+export const TOOLS = {
+  'stone-axe': { forest: 2 },
+  pickaxe: { rock: 2 },
+  'fishing-rod': { water: 2 },
+  sickle: { grass: 2 },
+  handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5 },
+};
+
+/** A workbench is close by when it stands this near the explorer, in cells. */
+export const BENCH_NEAR = 2.5;
+
+/**
  * The numbers of each building (SPEC section 11): cost, helpers housed, workers needed,
  * production per minute, and storage added to each resource's cap. Names and placement rules live
  * in `sim/buildings.ts`. Ids are written into saves and must never change meaning.
@@ -194,6 +220,9 @@ export const BUILDING_NUMBERS = {
   // Fire and craft (docs/LOOP.md, cycle 1): clay from the shore, fired into bricks.
   kiln: { cost: { wood: 40, stone: 20 }, workers: 1, produces: { bricks: 4 } },
   'brick-house': { cost: { bricks: 40, wood: 20 }, homes: 5 },
+  // Crafted from the recipe book and set down by hand, not planned (step 2, crafting).
+  workbench: { cost: RECIPE_NUMBERS.workbench },
+  campfire: { cost: RECIPE_NUMBERS.campfire },
 };
 
 /**

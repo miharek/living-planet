@@ -24,6 +24,7 @@ import { BUILDINGS, caps, idle } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
 import { HAND, nearestGather, spentNow } from './sim/gather';
+import { lootAt, lootLine, RECIPES } from './sim/recipes';
 import { foundLine } from './sim/names';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
@@ -114,18 +115,28 @@ function act(action: Action) {
   if (result.ok && action.type === 'explore') selected.value = null;
   if (
     result.ok &&
-    (action.type === 'gather' || action.type === 'search' || action.type === 'clear')
+    (action.type === 'gather' ||
+      action.type === 'search' ||
+      action.type === 'clear' ||
+      action.type === 'craft')
   ) {
-    const at = view.screenOf(action.x, action.y);
-    const text = RESOURCES.filter((r) => result.state.produced[r] > before.produced[r])
-      .map((r) => `+${Math.round(result.state.produced[r] - before.produced[r])} ${r}`)
-      .join(' ');
+    const { x: cx, y: cy } = action.type === 'craft' ? before.me : action;
+    const at = view.screenOf(cx, cy);
+    const text =
+      action.type === 'craft'
+        ? `${RECIPES[action.recipe].name} made`
+        : RESOURCES.filter((r) => result.state.produced[r] > before.produced[r])
+            .map((r) => `+${Math.round(result.state.produced[r] - before.produced[r])} ${r}`)
+            .join(' ');
     // Kept on screen, as a cell in reach may lie just past its edge.
     const x = Math.min(Math.max(at.x, 60), innerWidth - 60);
     const pop = { id: ++popId, text, x, y: Math.max(at.y, 140) };
     pops.value = [...pops.value, pop];
     setTimeout(() => (pops.value = pops.value.filter((p) => p !== pop)), 1400);
   }
+  // A part or a recipe found has its name and its sentence (docs/PLANET.md section 16).
+  const loot = result.ok && action.type === 'search' && lootAt(before, action.x, action.y);
+  if (loot) toasts.value = [...toasts.peek(), lootLine(loot)];
 }
 
 /** Set once this world is being replaced, so nothing saves over the new one. */

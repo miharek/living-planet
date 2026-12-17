@@ -117,6 +117,10 @@ export interface State extends Land {
   me: Me;
   /** Chunks of the planet the player has seen, in the order seen (planet.ts, chunkOf). */
   mapped: number[];
+  /** Tools and parts the explorer carries, as ids; a part may be carried more than once. */
+  pack: string[];
+  /** Recipes found, in the order found; those known from the start are not listed. */
+  recipes: string[];
 }
 
 export const noResources = (): Resources =>
@@ -159,5 +163,7 @@ export function newWorld(seed: number): State {
     progress: {},
     me: { x: 0, y: 0, facing: 0 },
     mapped: chunksAround(origin.x, origin.y, PLANET.sight),
+    pack: [],
+    recipes: [],
   };
 }

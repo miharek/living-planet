@@ -101,8 +101,11 @@ const SPEC: Record<string, Row> = {
 const LANDMARKS: BuildingId[] = ['lighthouse', 'long-hall', 'tower'];
 const TERRAINS: Terrain[] = ['water', 'sand', 'grass', 'forest', 'rock'];
 
-it('has exactly the twenty-two buildings of SPEC section 11, with stable ids', () => {
-  expect(Object.keys(BUILDINGS).sort()).toEqual(Object.keys(SPEC).sort());
+it('has exactly the twenty-two buildings of SPEC section 11 and two crafted, with stable ids', () => {
+  // The workbench and the campfire come from the recipe book (tests/sim/recipes.test.ts).
+  expect(Object.keys(BUILDINGS).sort()).toEqual(
+    [...Object.keys(SPEC), 'workbench', 'campfire'].sort(),
+  );
 });
 
 describe.each(Object.entries(SPEC))('%s', (id, row) => {

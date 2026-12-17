@@ -23,6 +23,8 @@ interface Rules {
   /** A landmark: only one may stand in a world, and `news` is told when it is built. */
   unique?: true;
   news?: string;
+  /** Made from the recipe book and set down by hand, never planned (step 2, crafting). */
+  crafted?: true;
 }
 
 const RULES: Record<BuildingId, Rules> = {
@@ -137,6 +139,18 @@ const RULES: Record<BuildingId, Rules> = {
     does: 'A warm brick home where five helpers live.',
     placedOn: ['grass', 'sand'],
   },
+  workbench: {
+    name: 'Workbench',
+    does: 'A sturdy bench where tools and parts are put together.',
+    placedOn: ['grass', 'sand'],
+    crafted: true,
+  },
+  campfire: {
+    name: 'Campfire',
+    does: 'A ring of stones and a fire to sit by when the night comes.',
+    placedOn: ['grass', 'sand'],
+    crafted: true,
+  },
 };
 
 export interface BuildingDef extends Rules {
@@ -184,6 +198,18 @@ export const aName = (type: BuildingId) =>
  * a reason: a plan waits for its materials (REWORK R2).
  */
 export function canBuild(
+  state: State,
+  type: BuildingId,
+  x: number,
+  y: number,
+  land = revealed(state),
+): string | null {
+  if (BUILDINGS[type].crafted) return 'Made from the recipe book';
+  return canPlace(state, type, x, y, land);
+}
+
+/** Null if `type` may stand at (x, y) by the rules of the land, otherwise the one reason. */
+export function canPlace(
   state: State,
   type: BuildingId,
   x: number,

@@ -158,3 +158,55 @@ Along the way:
 - Trunks are drawn from both sides, so a stump's open top shows its inside. A closed trunk
   cost too many triangles for the drawing budget.
 - `npm run shots` phone plan already timed out before this step; it is left as it was.
+
+## Step 2, crafting and recipes: the plan, 17 December 2026
+
+1. Recipes are a data table, `src/sim/recipes.ts`, with their materials in `balance.ts`
+   (`RECIPE_NUMBERS`). Each has a name, a sentence, what it makes (a tool or a building), the
+   parts it needs, the place it needs (a workbench close by, or none: by hand) and whether it
+   is known from the start (docs/PLANET.md section 6: parts, materials, tools and a place).
+2. Known from the start: a stone axe and a campfire by hand, a workbench by hand, and a
+   pickaxe at the workbench. Found: a fishing rod, a sickle and a handcart, all at the
+   workbench, each needing one or two parts.
+3. Tools make a gather give more: `TOOLS` in `balance.ts` names a factor by terrain for each
+   tool, and step 1's gather multiplies by every tool carried (an axe chops 6 wood, not 3).
+4. Parts have a name and a sentence ("A cracked gear: brass teeth, worn but true.") and a
+   hint of where they lie. Searching ruins, a cairn or a cove gives, besides what it gave
+   before, one part or one recipe from that kind's list (`LOOT`): which one is chosen from the
+   seed and the cell, skipping a recipe already known. A toast says what was found.
+5. The explorer carries `pack` (tools and parts, as ids; a part may be carried more than once)
+   and knows `recipes` (the found ones). Materials stay in the town's stores. Save version 4
+   adds both, empty, with a migration and samples.
+6. A `craft` action makes a tool from the stores, using up its parts, or sets a crafted
+   building down on a cell within reach. A crafted building (workbench, campfire) is a
+   building like any other once it stands, but the build menu does not offer it and the
+   `build` action refuses it: it comes from the recipe book.
+7. The recipe book is its own panel, opened from a Recipes button above the one button (a
+   fifth tab would not fit the world panel at 390 px). For each known recipe it shows what it makes, and for what is not yet there a list
+   ("4 more wood", "A cracked gear, in old ruins", "A workbench close by"), never a message
+   that the player cannot afford it. With nothing missing it shows Make or Set down. The parts
+   carried are listed with their sentences.
+
+Tests that prove it:
+
+- The start knows the axe, pickaxe, workbench and campfire, and no found recipe.
+- Crafting the axe takes its materials from the stores and puts it in the pack; a chop then
+  gives twice the wood.
+- With materials short, `missing` lists each shortfall and the craft is refused.
+- The pickaxe needs a workbench within reach; once one is set down close by, it can be made.
+- A workbench is set down only within reach and on open ground, and the `build` action
+  refuses it.
+- A found recipe is not craftable until learned; searching a find whose loot is that recipe
+  teaches it, and its parts are listed as missing until found, then used up.
+- Loot is the same for the same seed and cell, skips known recipes, and over seeds 1 to 10
+  every part and found recipe lies at some ruins or cairn within 40 cells.
+- A version 3 save loads into version 4 with an empty pack and no found recipes.
+- E2E: the recipe book lists what is missing on a fresh world; with stock in, the player makes
+  an axe and sets down a workbench from the book.
+
+Along the way:
+
+- A made thing is said in a pop over the explorer; a part or recipe found is said in a toast,
+  as it carries a sentence.
+- The buildings test now expects the twenty-two buildings of SPEC section 11 and the two
+  crafted ones; the per-building table tests stay as they were.

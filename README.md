@@ -25,6 +25,10 @@ Play it at https://miharek.github.io/living-planet/
   A chopped tree stands as a stump and a broken rock sits low until they grow back. "Look
   closer" opens a building, plan or find within reach. A new world starts with no wood or
   stone: the first hut is a few minutes of chopping.
+- Craft: the Recipes button opens the recipe book. A stone axe, a pickaxe, a workbench and
+  a campfire are known from the start; a fishing rod, a sickle and a handcart are found in
+  ruins and under cairns, with the parts they need. Each recipe lists what is still to get.
+  Tools make gathering give more; the workbench and campfire are set down beside you.
 
 Next, chosen by the owner: parts found out in the world, recipes, and a bike. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

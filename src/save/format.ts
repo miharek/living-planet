@@ -1,11 +1,12 @@
-import { PLANET } from '../balance';
+import { PLANET, TOOLS } from '../balance';
+import { PARTS, RECIPES } from '../sim/recipes';
 import { BUILDINGS } from '../sim/buildings';
 import { chunksAround } from '../sim/planet';
 import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -30,6 +31,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     delete rest.gathered;
     return rest;
   },
+  // Version 4 crafts (step 2): the explorer carries nothing yet and has found no recipe.
+  3: (old) => ({ ...old, version: 4, pack: [], recipes: [] }),
 };
 
 export function toSave(state: State, savedAt: number): Save {
@@ -128,6 +131,12 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     isNum(s.me.facing) &&
     Array.isArray(s.mapped) &&
     s.mapped.every((c) => isInt(c) && (c as number) >= 0) &&
+    Array.isArray(s.pack) &&
+    s.pack.every(
+      (id) => Object.hasOwn(PARTS, id as string) || Object.hasOwn(TOOLS, id as string),
+    ) &&
+    Array.isArray(s.recipes) &&
+    s.recipes.every((id) => Object.hasOwn(RECIPES, id as string)) &&
     isNum(s.savedAt);
   if (!ok) throw new Error(UNREADABLE);
   const state = structuredClone(s) as unknown as Partial<Save>;

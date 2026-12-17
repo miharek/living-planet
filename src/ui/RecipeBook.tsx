@@ -1,0 +1,113 @@
+import { RECIPE_NUMBERS } from '../balance';
+import type { Action } from '../sim/actions';
+import {
+  carried,
+  craftSpot,
+  knows,
+  missing,
+  PARTS,
+  RECIPES,
+  type PartId,
+  type RecipeId,
+} from '../sim/recipes';
+import type { State } from '../sim/state';
+import { listOf } from './text';
+
+const ids = Object.keys(RECIPES) as RecipeId[];
+
+/** What a recipe takes, said in one line: "4 wood, 3 stone and a bone hook, at a workbench". */
+function takes(id: RecipeId): string {
+  const r = RECIPES[id];
+  const things = [
+    ...Object.entries(RECIPE_NUMBERS[id]).map(([res, n]) => `${n} ${res}`),
+    ...r.parts.map((p) => PARTS[p].name.toLowerCase()),
+  ];
+  return `${listOf(things)}, ${r.at === 'workbench' ? 'at a workbench' : 'by hand'}.`;
+}
+
+/**
+ * The recipe book (docs/PLANET.md section 6, step 2): every known recipe with its parts,
+ * materials and place, what is still missing as a list, and the parts carried.
+ */
+export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) => void }) {
+  const known = ids.filter((id) => knows(s, id));
+  const ready = (id: RecipeId) => missing(s, id).length === 0;
+  const has = (id: RecipeId) => {
+    const m = RECIPES[id].makes;
+    return 'tool' in m && s.pack.includes(m.tool);
+  };
+  // What can be made now first, then what waits on something, then what is carried.
+  const rank = (id: RecipeId) => (has(id) ? 2 : ready(id) ? 0 : 1);
+  const hidden = ids.length - known.length;
+  const parts = [...new Set(s.pack)].filter((p): p is PartId => p in PARTS);
+  return (
+    <>
+      <p>
+        Made from the town's stores, with parts you carry.
+        {hidden > 0 &&
+          ` ${hidden} more ${hidden === 1 ? 'recipe lies' : 'recipes lie'} out there, in old ruins and under cairns.`}
+      </p>
+      <ul class="projects recipes" data-testid="recipe-book">
+        {[...known]
+          .sort((a, b) => rank(a) - rank(b))
+          .map((id) => {
+            const r = RECIPES[id];
+            const left = missing(s, id);
+            const building = 'building' in r.makes;
+            return (
+              <li key={id} class={has(id) ? 'is-done' : left.length ? 'is-later' : ''}>
+                <strong>{r.name}</strong>
+                <span class="does">{r.does}</span>
+                <span>Takes {takes(id)}</span>
+                {has(id) ? (
+                  <span class="note">Carried.</span>
+                ) : left.length ? (
+                  <>
+                    <span class="note">Still to get:</span>
+                    <ul class="missing">
+                      {left.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <button
+                    class="primary"
+                    onClick={() =>
+                      act({
+                        type: 'craft',
+                        recipe: id,
+                        ...(building && 'building' in r.makes
+                          ? craftSpot(s, r.makes.building)
+                          : {}),
+                      })
+                    }
+                  >
+                    {building
+                      ? `Set down a ${r.name.toLowerCase()}`
+                      : `Make a ${r.name.toLowerCase()}`}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+      </ul>
+      {parts.length > 0 && (
+        <>
+          <h3>Parts you carry</h3>
+          <ul class="projects">
+            {parts.map((p) => (
+              <li key={p}>
+                <strong>
+                  {PARTS[p].name}
+                  {carried(s, p) > 1 && ` ×${carried(s, p)}`}
+                </strong>
+                <span>{PARTS[p].said}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}

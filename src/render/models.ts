@@ -391,6 +391,37 @@ export const buildingModels = {
       box(0.06, 0.08, 0.02, 0.2, 0.42, -0.11, P.light),
       pyramid(0.18, 0.2, 0.2, 0.56, -0.18, P.roofs[0]),
     ),
+  // A plank bench on four legs with a vice and tools on top (step 2, crafting).
+  workbench: () =>
+    merge(
+      box(0.44, 0.04, 0.24, 0, 0.2, 0, P.plank, P.trunk),
+      ...[
+        [-0.19, -0.09],
+        [0.19, -0.09],
+        [-0.19, 0.09],
+        [0.19, 0.09],
+      ].map(([x, z]) => box(0.04, 0.2, 0.04, x!, 0, z!, P.trunk)),
+      box(0.36, 0.02, 0.18, 0, 0.07, 0, P.plank, P.trunk),
+      box(0.06, 0.06, 0.08, -0.15, 0.24, 0.02, P.stone[1], P.stone[0]),
+      box(0.14, 0.02, 0.03, 0.08, 0.24, 0.04, P.trunk),
+      box(0.04, 0.04, 0.05, 0.15, 0.24, 0.04, P.stone[0]),
+    ),
+  // A ring of stones around crossed logs and a flame (step 2, crafting).
+  campfire: () =>
+    merge(
+      ...Array.from({ length: 7 }, (_, i) => {
+        const a = (i / 7) * Math.PI * 2;
+        return paint(
+          new DodecahedronGeometry(0.05, 0).translate(Math.cos(a) * 0.17, 0.03, Math.sin(a) * 0.17),
+          P.stone[1],
+          P.stone[0],
+        );
+      }),
+      log(0, 0, 0).rotateY(Math.PI / 4),
+      log(0, 0.02, 0).rotateY(-Math.PI / 4),
+      paint(new ConeGeometry(0.07, 0.18, 6).translate(0, 0.17, 0), P.light),
+      paint(new ConeGeometry(0.04, 0.11, 6).translate(0.03, 0.14, 0.02), '#F08A3A'),
+    ),
 } satisfies Record<string, () => BufferGeometry>;
 
 // Stock (REWORK R2): one piece of a pile, resting on y = 0. Piles are built of these.

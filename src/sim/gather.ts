@@ -1,5 +1,6 @@
 import { GATHER, REGROW, SPENT_MOST, VIEW } from '../balance';
 import { planAt } from './plans';
+import { toolFactor } from './recipes';
 import { addCapped, caps } from './economy';
 import type { Resource, State } from './state';
 import { disc, key, terrain } from './world';
@@ -50,7 +51,12 @@ export function cannotGather(state: State, x: number, y: number): string | null 
 
 /** Gathers (x, y) into the town's stores and leaves it spent; forgets what has grown back. */
 export function gather(state: State, x: number, y: number): State {
-  const after = addCapped(state, GATHER[terrain(state, x, y) as Gatherable]);
+  const kind = terrain(state, x, y) as Gatherable;
+  const factor = toolFactor(state, kind);
+  const gives = Object.fromEntries(
+    Object.entries(GATHER[kind]).map(([res, n]) => [res, Math.round(n * factor)]),
+  );
+  const after = addCapped(state, gives);
   const kept = state.spent.filter((e) => !grown(state, e)).slice(-(SPENT_MOST - 1));
   return { ...after, spent: [...kept, [key(x, y), state.time]] };
 }

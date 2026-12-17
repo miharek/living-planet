@@ -56,6 +56,16 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 3 world with an empty pack, and keeps what a version 4 one carries', () => {
+    expect(fromSave(sample(3)).state.pack).toEqual([]);
+    expect(fromSave(sample(3)).state.recipes).toEqual([]);
+    expect(fromSave(sample(4)).state.pack).toEqual(['stone-axe', 'cracked-gear']);
+    expect(fromSave(sample(4)).state.recipes).toEqual(['handcart']);
+    const odd = sample(4);
+    odd.pack = ['a-dragon'];
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

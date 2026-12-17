@@ -19,6 +19,7 @@ import { cannotGather, gather } from './gather';
 import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { AROUND, key, revealed, terrain } from './world';
 import { studyable } from './research';
+import { cannotCraft, craft, takeLoot, type RecipeId } from './recipes';
 
 /** A player move. Every change the player makes to the world is one of these. */
 export type Action =
@@ -34,6 +35,8 @@ export type Action =
   | { type: 'cancel'; x: number; y: number }
   /** Chooses what the schools' knowledge goes to (docs/EVOLVE.md, E2). */
   | { type: 'study'; project: string }
+  /** Makes a recipe; a building is set down at (x, y) (step 2, crafting). */
+  | { type: 'craft'; recipe: RecipeId; x?: number; y?: number }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -77,6 +80,10 @@ function move(state: State, action: Action): Result {
     case 'study': {
       const why = studyable(state, action.project);
       return why ? fail(why) : { ok: true, state: { ...state, studying: action.project } };
+    }
+    case 'craft': {
+      const why = cannotCraft(state, action.recipe, action.x, action.y);
+      return why ? fail(why) : { ok: true, state: craft(state, action.recipe, action.x, action.y) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -191,7 +198,7 @@ function raise(state: State, x: number, y: number): Result {
 function search(state: State, x: number, y: number): Result {
   const reason = cannotSearch(state, x, y);
   if (reason) return fail(reason);
-  const after = addCapped(state, findGifts(findAt(state, x, y)!, x, y));
+  const after = takeLoot(addCapped(state, findGifts(findAt(state, x, y)!, x, y)), x, y);
   return { ok: true, state: { ...after, found: [...state.found, key(x, y)] } };
 }
 

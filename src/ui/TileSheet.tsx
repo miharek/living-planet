@@ -268,6 +268,7 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     const fits = (Object.keys(BUILDINGS) as BuildingId[]).filter(
       (id) =>
         BUILDINGS[id].placedOn.includes(kind) &&
+        !BUILDINGS[id].crafted &&
         unlocked(s, id) &&
         !(BUILDINGS[id].unique && s.buildings.some((b) => b.type === id)),
     );

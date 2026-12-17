@@ -877,6 +877,28 @@ button {
   box-shadow: var(--shadow);
 }
 
+/* The recipe book, lower right above the one button (step 2, crafting). */
+.book {
+  position: fixed;
+  right: 16px;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  font: inherit;
+  color: var(--ink);
+}
+
+.recipes .missing {
+  margin: 0;
+  padding-left: 20px;
+}
+.recipes .missing li {
+  display: list-item;
+  padding: 0;
+  background: none;
+}
+
 /* The one button, lower right: does the nearest thing and names it. */
 .do {
   position: fixed;

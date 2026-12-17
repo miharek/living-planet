@@ -461,6 +461,37 @@ stuck:
 - Hand gathering starts the town; a sawmill makes more wood a minute than every
   tree in reach can give, so buildings carry the economy later.
 
+### 13b. Crafting and recipes (step 2, docs/DECISIONS.md)
+
+Recipes are a data table (`src/sim/recipes.ts`, materials in `RECIPE_NUMBERS`).
+Each has parts, materials from the town's stores, and a place (docs/PLANET.md
+section 6):
+
+| Recipe | Makes | Takes | Place | Known |
+| --- | --- | --- | --- | --- |
+| Stone axe | tool: chops give 2x wood | 4 wood, 3 stone | by hand | start |
+| Workbench | building | 20 wood, 6 stone | by hand | start |
+| Campfire | building | 8 wood, 6 stone | by hand | start |
+| Pickaxe | tool: breaks give 2x stone | 6 wood, 6 stone | workbench | start |
+| Fishing rod | tool: fishing gives 2x food | 8 wood, a bone hook | workbench | found |
+| Sickle | tool: picking gives 2x food | 4 wood, 6 stone, a whetstone | workbench | found |
+| Handcart | tool: every gather 1.5x | 40 wood, 10 stone, a cracked gear, a wooden axle | workbench | found |
+
+- The explorer carries a pack of tools and parts (`state.pack`) and knows the
+  recipes found (`state.recipes`). Materials stay in the stores.
+- Searching ruins, a cairn or a cove also gives one part or teaches one recipe
+  (`LOOT`), chosen from the seed and the cell, skipping a recipe already known.
+  A toast gives its name and sentence: "A cracked gear: brass teeth, worn but
+  true."
+- `{ type: 'craft', recipe, x?, y? }` makes a tool, using up its parts, or sets
+  a crafted building down on open ground within reach. A workbench is "close by"
+  within 2.5 cells. The build menu never offers a crafted building and `build`
+  refuses it.
+- The recipe book (the Recipes button, lower right) lists every known recipe:
+  what it takes, and what is still to get as a list ("4 more wood", "A bone
+  hook, under stone cairns", "A workbench close by"); with nothing missing,
+  Make or Set down. Never a message that the player cannot afford it.
+
 Production:
 
 - `rates(state)` returns the per-minute rate for each resource from all working
@@ -935,7 +966,7 @@ Performance of the scene:
   operations, buildings in build order, plans in order with what each was
   given (version 4), scouts' trips, explorations and the journal (version 5),
   resources, lifetime totals, insights, game clock, and the real time of the
-  last save.
+  last save. Version 4 of this game adds the explorer's pack and found recipes.
 - Autosave every 5 seconds when something changed, and when the page is hidden.
 - Each version change adds a migration function and a test with a sample save
   of the old version. Old saves must always load.

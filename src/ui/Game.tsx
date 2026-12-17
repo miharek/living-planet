@@ -7,7 +7,9 @@ import type { Age } from '../sim/lean';
 import type { State } from '../sim/state';
 import { AwayModal } from './AwayModal';
 import { Intro } from './Intro';
+import { Modal } from './Modal';
 import { PersonCard } from './PersonCard';
+import { RecipeBook } from './RecipeBook';
 import { Pops, type Pop } from './Pops';
 import { TileSheet } from './TileSheet';
 import { Toasts } from './Toasts';
@@ -34,7 +36,7 @@ interface Props {
 }
 
 /** The world panel, open on one of its tabs, or closed. */
-const panel = signal<'world' | 'ledger' | 'research' | null>(null);
+const panel = signal<'world' | 'ledger' | 'research' | 'book' | null>(null);
 
 /** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
 export function Game(props: Props) {
@@ -49,6 +51,12 @@ export function Game(props: Props) {
         land={state.value}
         close={() => (report.value = null)}
       />
+    );
+  else if (panel.value === 'book')
+    modal = (
+      <Modal title="Recipe book" action="Close" close={() => (panel.value = null)}>
+        <RecipeBook state={state.value} act={act} />
+      </Modal>
     );
   else if (panel.value)
     modal = (
@@ -104,6 +112,11 @@ export function Game(props: Props) {
       {props.nearest.value && !selected.value && props.who.value === null && !modal && (
         <button class="do card" onClick={props.doNearest}>
           {props.nearest.value.verb}
+        </button>
+      )}
+      {!selected.value && props.who.value === null && !modal && (
+        <button class="book card" onClick={() => (panel.value = 'book')}>
+          Recipes
         </button>
       )}
       {modal}
