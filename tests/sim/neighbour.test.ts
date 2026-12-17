@@ -168,7 +168,9 @@ describe('the first neighbouring town (P3c)', () => {
     for (const o of list) {
       const level = LEVELLED.find((l) => lootKey(l.loot) === lootKey(o.loot))!.level;
       expect(level).toBeLessThanOrEqual(townLevel(s));
-      expect(o.price).toEqual(NEIGHBOUR.price[level]);
+      // A ship's parts (level 3) lie at sea and are never sold.
+      expect(level).toBeLessThanOrEqual(2);
+      expect(o.price).toEqual(NEIGHBOUR.price[level as 1 | 2]);
     }
   });
 

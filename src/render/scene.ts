@@ -1291,12 +1291,14 @@ export function createScene(
   }
   const townsperson = models.helper(models.TOWN.shirt);
 
+  const oneMesh = new Set<string>([...Object.keys(SIGHTS), 'wreck', 'reef']);
   function placeFinds() {
     for (const mesh of findMeshes) {
       scene.remove(mesh);
       if (mesh instanceof InstancedMesh) mesh.dispose();
       else mesh.geometry.dispose();
     }
+    const spots: [number, number, number][] = [];
     const geometryOf = (type: keyof typeof models.findModels) => {
       let geometry = findGeometry.get(type);
       if (!geometry) findGeometry.set(type, (geometry = models.findModels[type]()));
@@ -1304,7 +1306,9 @@ export function createScene(
     };
     // Sights are many kinds, each seldom: one merged mesh each for the clear and the faint
     // keeps them to two draw calls. A glimpse in the mist stands a little raised, to show.
-    const sights = findsNow.filter((f) => f.kind in SIGHTS);
+    // Wrecks and reefs ride in the same mesh: they show only out at sea, so cost no draw call.
+    const sights = findsNow.filter((f) => oneMesh.has(f.kind));
+    for (const f of sights) if (!f.searched) spots.push([f.x, groundAt(f.x, f.y), f.y]);
     const merged = [false, true].flatMap((faint) => {
       const parts = sights
         .filter((f) => !!f.faint === faint)
@@ -1320,10 +1324,9 @@ export function createScene(
     });
     const byKind = new Map<string, Find[]>();
     for (const f of findsNow) {
-      if (f.kind in SIGHTS) continue;
+      if (oneMesh.has(f.kind)) continue;
       byKind.set(f.kind, [...(byKind.get(f.kind) ?? []), f]);
     }
-    const spots: [number, number, number][] = [];
     findMeshes = [...byKind].map(([kind, list]) => {
       const type = kind as keyof typeof models.findModels;
       const mesh = new InstancedMesh(geometryOf(type), buildingMaterial, list.length);

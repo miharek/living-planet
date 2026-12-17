@@ -68,6 +68,9 @@ Play it at https://miharek.github.io/living-planet/
   and a rudder (they lie at level 2 driftwood and coves). Ride it to row the pale shallows
   at twice walking pace; it stops where the sea darkens into deep water, and puts you ashore
   on any land it touches, moored where you left it.
+- Wrecks and reefs out on the shallows: row to one and Look closer from the boat. The parts
+  of a ship (a keel, a sail and a compass) lie only there; the book shows the ship and where
+  each part lies. The ship cannot be sailed yet.
 - Deliveries: a plan more than 30 cells from home and every storehouse waits for the van.
   Load the van at the stores, drive it to the plan and Unload, or lay a road from the stores
   to it and the van takes what it needs along the road on its own.

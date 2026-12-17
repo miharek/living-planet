@@ -186,15 +186,18 @@ export const RECIPE_NUMBERS = {
   // Run 1, the seas: a shipyard by the water, and a boat made in it.
   shipyard: { wood: 40, stone: 12 },
   boat: { wood: 24 },
+  ship: { wood: 80, metal: 20 },
 };
 
 /**
  * Where the parts and found recipes of each level lie, in cells from home (docs/PLANET.md
- * section 6): level 1 a short walk, level 2 across the home continent.
+ * section 6): level 1 a short walk, level 2 across the home continent, level 3 a boat's row out.
  */
 export const LEVELS = {
   1: { from: 5, to: 28 },
   2: { from: 40, to: 120 },
+  // Level 3 lies out on the shallows, at wrecks and reefs a boat reaches (run 1, the seas).
+  3: { from: 20, to: 160 },
 } as const;
 
 /**
@@ -218,6 +221,7 @@ export const TOOLS = {
   car: {},
   van: {},
   boat: {},
+  ship: {},
 };
 
 /**
@@ -496,7 +500,13 @@ export const FINDS = {
   spring: { on: ['grass'], gives: { food: 60 } },
   seam: { on: ['grass', 'sand'], gives: { stone: 60 } },
   cove: { on: ['sand'], gives: { food: 40, wood: 20 } },
+  // Out on shallow water only, placed apart from the land's finds (SEA_FIND_CHANCE).
+  wreck: { on: ['water'], gives: { wood: 40, supplies: 6 } },
+  reef: { on: ['water'], gives: { food: 50 } },
 } as const;
+
+/** The share of shallow water cells, with water all around, that hold a wreck or a reef. */
+export const SEA_FIND_CHANCE = 0.03;
 
 /**
  * Standing stones lie only this far out, on this share of the land tiles that hold no other

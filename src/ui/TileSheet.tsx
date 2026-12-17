@@ -266,7 +266,11 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     }));
     body = (
       <>
-        <p class="status">{placeLine(s, find, t.x, t.y)} Look closer before you build.</p>
+        <p class="status">
+          {placeLine(s, find, t.x, t.y)}
+          {/* Nothing is built on water, so a wreck or a reef only asks to be looked at. */}
+          {terrain(s, t.x, t.y) !== 'water' && ' Look closer before you build.'}
+        </p>
         <button
           class="primary"
           disabled={cannotSearch(s, t.x, t.y) !== null}
@@ -274,6 +278,7 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
         >
           Look closer
         </button>
+        {cannotSearch(s, t.x, t.y) && <p class="why">{cannotSearch(s, t.x, t.y)}.</p>}
         {full.length > 0 && (
           <p class="why">
             The {listOf(full)} {full.length > 1 ? 'stores are' : 'store is'} full, so part of what

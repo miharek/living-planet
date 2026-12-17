@@ -163,9 +163,12 @@ function lacks(state: State, loot: Loot): boolean {
 /** Things of the town's level or below the player lacks, in the town's order from the seed. */
 function wanted(state: State) {
   const level = townLevel(state);
-  return LEVELLED.map((l, i) => ({ ...l, at: hash2(state.seed ^ OFFER_SALT, i, 0) }))
-    .filter((l) => l.level <= level && lacks(state, l.loot))
-    .sort((a, b) => a.at - b.at);
+  return (
+    LEVELLED.map((l, i) => ({ ...l, at: hash2(state.seed ^ OFFER_SALT, i, 0) }))
+      // Only levels the town has a price for: a ship's parts lie at sea, never in a market.
+      .filter((l) => l.level <= level && l.level in NEIGHBOUR.price && lacks(state, l.loot))
+      .sort((a, b) => a.at - b.at)
+  );
 }
 
 /** The one recipe the town would teach, or null once taught or if there is none. */
@@ -181,7 +184,7 @@ export function offers(state: State): { loot: Loot; price: Partial<Record<Resour
   return wanted(state)
     .filter((l) => !('recipe' in l.loot) || l.loot.recipe !== taught)
     .slice(0, NEIGHBOUR.holds)
-    .map((l) => ({ loot: l.loot, price: NEIGHBOUR.price[l.level] }));
+    .map((l) => ({ loot: l.loot, price: NEIGHBOUR.price[l.level as 1 | 2] }));
 }
 
 /** How far the explorer is from the town's centre, in cells. */

@@ -120,6 +120,20 @@ const PLACES: Record<FindId | SightId, { nouns: string[]; lines: string[] }> = {
       'A quiet bay, out of the wind, with a soft beach.',
     ],
   },
+  wreck: {
+    nouns: ['Wreck', 'Hulk'],
+    lines: [
+      'The ribs of an old ship stand out of the shallows, green with weed.',
+      'A broken hull lies on its side in clear water, its mast still leaning up.',
+    ],
+  },
+  reef: {
+    nouns: ['Reef', 'Shoal'],
+    lines: [
+      'Pale rock and shell just under the water, where the waves break white.',
+      'A reef bright with small fish, where boats once ran aground.',
+    ],
+  },
   tree: {
     nouns: ['Oak', 'Elder Tree', 'Great Tree'],
     lines: [

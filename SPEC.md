@@ -496,6 +496,7 @@ section 6):
 | Van | ridden: 3x walking, carries 120 | 30 wood, 25 metal, a gearbox, a cargo bed | garage | found |
 | Shipyard | building, beside water | 40 wood, 12 stone | by hand | start |
 | Boat | rowed: 2x walking, shallow water only | 24 wood, hull planks, a pair of oars, a rudder | shipyard | start |
+| Ship | not yet sailed | 80 wood, 20 metal, a ship's keel, a sail, a compass | shipyard | start |
 
 - The explorer carries a pack of tools and parts (`state.pack`) and knows the
   recipes found (`state.recipes`). Materials stay in the stores.
@@ -554,6 +555,20 @@ section 6):
   boat afloat. Its parts were added last to the tables, so every earlier part
   and recipe lies where it did. Save version 12 gives a boat part at a find a
   save already searched.
+- Wrecks and reefs (run 1, the seas): find kinds that lie only on shallow water
+  with water on all eight sides, past `FIND_MIN_DISTANCE`, on `SEA_FIND_CHANCE`
+  (3%) of such cells from their own salt. No water cell held a find before, so
+  every land find stays. Each has a name and a sentence. A find on water is
+  searched only from a boat within its reach (1.5 cells); on foot its sheet says
+  "Row out to it in a boat". Level 3 (`LEVELS[3]`, 20 to 160 cells) lies at
+  wrecks and reefs in `onBoat`: the shallows of the nearest water beside land
+  reached on foot that hold enough of them, one water only, as a boat is not
+  carried between waters. The ship (keel, sail, compass, at a shipyard) is known
+  from the start and placed last, so levels 1 and 2 lie where they did; it
+  cannot be sailed yet. Hints say "at a wreck, far out to the south-west". The
+  neighbouring town never sells level 3. Searching a find says, in a toast, the
+  place's name and what it held. Wrecks and reefs share the sights' mesh, so they
+  cost no draw call.
 - A plan farther than `DELIVERY.far` (30) cells from home and every store
   building is far: the stores do not fill it, and its sheet says it fills by van,
   or, with no van made yet, that it waits for one. A build card on far land says

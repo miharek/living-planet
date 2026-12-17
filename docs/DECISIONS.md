@@ -753,3 +753,37 @@ Decided along the way:
    599,600 of the 600,000 triangles with a shipyard and a boat added to the test.
 4. The levels test stands the explorer where a shipyard can go when home has no water beside
    it: the test was written for places that stand anywhere.
+
+## Run 1, cycle 2: wrecks and reefs out on the shallows (17 December 2026)
+
+Plan:
+
+1. Sim: find kinds `wreck` and `reef`, only on shallow water with water all around, past
+   `FIND_MIN_DISTANCE`, from their own salt; every water cell held no find before, so land
+   finds stay where they are.
+2. `LEVELS[3]` and `onBoat(land)`: the shallows a boat rows from the nearest coast that holds
+   enough wrecks. Level 3 things lie only at wrecks and reefs there, placed after levels 1, 2.
+3. The ship recipe (keel, sail, compass, at a shipyard), known from the start, appended last;
+   it cannot be ridden yet. A find on water is searched only from a boat within its reach.
+4. Render: a wreck and a reef, merged into the sights' mesh (no new draw call); the one button
+   reads Look closer from the boat, and the toast names the find and what it held.
+
+Tests that prove it: on seeds 1 to 40 every level 3 part lies at a wreck or reef in `onBoat`
+and none on land; levels 1 and 2 lie where they did (`tests/sim/stash-before-ship.json`); a
+wreck is refused on foot and gives its part from the boat; every new find has a name and a
+sentence; e2e: row to the wreck that holds the keel on seed 1 and look closer.
+
+Decided along the way:
+
+1. **Big lakes hold wrecks too.** Seed 1's home lies far inland: no sea within 90 cells, only
+   lakes and rivers, so sea-only wrecks left level 3 nowhere to lie.
+2. **`onBoat` is one water**: the nearest water beside land reached on foot whose shallows hold
+   a wreck or reef for each level 3 thing. One boat cannot be carried to another water.
+3. **The town never sells level 3**: it trades only levels it has a price for.
+4. **The finds tests now look at land finds**, and the levels 1 and 2 test at levels 1 and 2:
+   seed 3's nearest find is now a wreck, which is searched from a boat. The boat's snapshot
+   test compares only the things it knew, as the ship's parts came after it.
+5. **Triangles**: wreck 48 and reef 28 triangles. The drawing budget stands at 40 draw calls
+   and 599,997 of the 600,000 triangles: the next thing drawn needs room made first.
+6. The sheet of a find on water leaves out "Look closer before you build", as nothing is
+   built on water, and says why it cannot be searched yet.

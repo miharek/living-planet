@@ -145,7 +145,9 @@ describe('the shipyard and the boat (run 1, the seas)', () => {
       );
       for (const part of BOAT_PARTS) expect(now[part], `seed ${seed}, ${part}`).toBeDefined();
       for (const part of BOAT_PARTS) delete now[part];
-      expect(now, `seed ${seed}`).toEqual(before[seed]);
+      // Things added after the boat (the ship's parts) are checked in their own test.
+      const earlier = Object.fromEntries(Object.keys(before[seed]!).map((k) => [k, now[k]]));
+      expect(earlier, `seed ${seed}`).toEqual(before[seed]);
     }
   });
 

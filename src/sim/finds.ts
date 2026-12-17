@@ -7,13 +7,14 @@ import {
   FIND_MIN_DISTANCE,
   FINDS,
   RARE_FIND,
+  SEA_FIND_CHANCE,
   SIGHT_CHANCE,
   SIGHTS,
   SITES,
 } from '../balance';
 import { hash2 } from './hash';
 import type { Placed, Resource, Resources } from './state';
-import { AROUND, key, natural, type Land, type Terrain } from './world';
+import { AROUND, key, natural, shallowAt, type Land, type Terrain } from './world';
 
 export type FindId = keyof typeof FINDS;
 
@@ -27,6 +28,8 @@ export const FIND_NAMES: Record<FindId, string> = {
   spring: 'A clear spring',
   seam: 'A seam of good stone',
   cove: 'A sheltered cove',
+  wreck: 'A wreck',
+  reef: 'A reef',
 };
 
 const FIND_SALT = 0x2c1b3c6d;
@@ -36,6 +39,8 @@ const SITE_SALT = 0x1b873593;
 const SITE_STEP = 0x27d4eb2f;
 const SIGHT_SALT = 0x3c6ef372;
 const SIGHT_KIND_SALT = 0x6a09e667;
+const SEA_SALT = 0x510e527f;
+const SEA_KINDS: FindId[] = ['wreck', 'reef'];
 const KINDS = (Object.keys(FINDS) as FindId[]).filter(
   (k) => k !== RARE_FIND.kind && !SITES.some((site) => site.kind === k),
 );
@@ -52,8 +57,10 @@ export function findAt(land: Land, x: number, y: number): FindId | null {
   if (far < FIND_MIN_DISTANCE) return null;
   // Where the find is fixed by the world as made, so clearing never moves one.
   const here = natural(land, x, y);
+  // No water cell held a find before wrecks and reefs, so every land find stays where it was.
+  if (here === 'water') return seaFind(land, x, y);
   if (hash2(land.seed ^ FIND_SALT, x, y) >= FIND_CHANCE) {
-    const rare = far >= RARE_FIND.distance && here !== 'water';
+    const rare = far >= RARE_FIND.distance;
     if (rare && hash2(land.seed ^ RARE_SALT, x, y) < RARE_FIND.chance) return RARE_FIND.kind;
     // Checked after the stones and in order, so every find that was already there stays.
     for (const [i, site] of SITES.entries()) {
@@ -68,6 +75,17 @@ export function findAt(land: Land, x: number, y: number): FindId | null {
   const fits = KINDS.filter((k) => (FINDS[k].on as readonly Terrain[]).includes(here));
   if (!fits.length) return null;
   return fits[Math.floor(hash2(land.seed ^ KIND_SALT, x, y) * fits.length)]!;
+}
+
+/**
+ * A wreck or a reef, out on shallow water with water all around (run 1, the seas), or null.
+ * A big lake holds them as the sea does: many homes lie far inland.
+ */
+function seaFind(land: Land, x: number, y: number): FindId | null {
+  const at = hash2(land.seed ^ SEA_SALT, x, y);
+  if (at >= SEA_FIND_CHANCE || !shallowAt(land, x, y)) return null;
+  if (!AROUND.every(([dx, dy]) => natural(land, x + dx, y + dy) === 'water')) return null;
+  return SEA_KINDS[Math.floor((at / SEA_FIND_CHANCE) * SEA_KINDS.length)]!;
 }
 
 export type SightId = keyof typeof SIGHTS;

@@ -49,7 +49,10 @@ function paths(land: State, far: number, sx = 0, sy = 0): Map<string, string | n
   return from;
 }
 
-const levelled = (Object.keys(RECIPES) as RecipeId[]).filter((id) => RECIPES[id].level);
+// Level 3 lies out on the water and is reached by boat: tests/sim/wrecks.test.ts.
+const levelled = (Object.keys(RECIPES) as RecipeId[]).filter(
+  (id) => RECIPES[id].level && RECIPES[id].level < 3,
+);
 const thingsOf = (id: RecipeId): Loot[] => [
   ...(RECIPES[id].known ? [] : [{ recipe: id }]),
   ...RECIPES[id].parts.map((part) => ({ part })),
@@ -118,7 +121,7 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
     for (const { loot } of LEVELLED) {
       const line = hint(s, loot);
       expect(line).toMatch(
-        /^at [a-z ]+(, (a short walk|far) to the (north|south|east|west|north-east|north-west|south-east|south-west)| close by)$/,
+        /^at [a-z ]+(, (a short walk|far|far out) to the (north|south|east|west|north-east|north-west|south-east|south-west)| close by)$/,
       );
       expect(line).not.toMatch(/\d/);
       // The way points within an eighth of a turn of where the thing lies.

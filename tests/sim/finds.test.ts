@@ -22,11 +22,12 @@ import { needOf, planAt } from '../../src/sim/plans';
 /** The world with everything within `radius` of the start explored. */
 const opened = (state: State, radius = 30): State => ({ ...state, reveals: [[0, 0, radius]] });
 
-/** Every find within `radius` of the start, nearest first. */
+/** Every find on land within `radius` of the start, nearest first. Wrecks and reefs lie on
+ * water and are searched from a boat: tests/sim/wrecks.test.ts. */
 function findsNear(state: State, radius = 30) {
   return disc(0, 0, radius)
     .map(([x, y]) => ({ x, y, find: findAt(state, x, y) }))
-    .filter((f) => f.find !== null)
+    .filter((f) => f.find !== null && terrain(state, f.x, f.y) !== 'water')
     .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
 }
 

@@ -101,6 +101,21 @@ export const PARTS = {
     said: 'A broad oak fin on iron pins, its tiller carved with waves.',
     at: ['cove', 'ruins'],
   },
+  keel: {
+    name: "A ship's keel",
+    said: 'One long spine of oak, black with the sea and harder than iron.',
+    at: ['wreck'],
+  },
+  sail: {
+    name: 'A sail',
+    said: 'Heavy canvas, patched and salt-stiff, still rolled on its spar.',
+    at: ['wreck', 'reef'],
+  },
+  compass: {
+    name: 'A compass',
+    said: 'A brass case, and a needle that still swings to the north.',
+    at: ['wreck'],
+  },
 } satisfies Record<string, { name: string; said: string; at: FindId[] }>;
 export type PartId = keyof typeof PARTS;
 
@@ -123,7 +138,7 @@ interface Recipe {
   /** Known from the start; the rest are found. */
   known: boolean;
   /** Where its parts, and the recipe if found, lie (balance.ts LEVELS). None if neither. */
-  level?: 1 | 2;
+  level?: 1 | 2 | 3;
 }
 
 /** The recipe book (step 2, crafting). Materials are in balance.ts, RECIPE_NUMBERS. */
@@ -308,6 +323,16 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     known: true,
     level: 2,
   },
+  // Not ridden yet: it carries the explorer across the deep sea in the next cycle.
+  ship: {
+    name: 'Ship',
+    does: 'A keel, a sail and a compass: a ship to cross the deep sea, past where any boat can row.',
+    makes: { tool: 'ship' },
+    parts: ['keel', 'sail', 'compass'],
+    at: 'shipyard',
+    known: true,
+    level: 3,
+  },
 };
 
 /** What a find may hold besides its stores: a part, or a recipe. */
@@ -319,7 +344,7 @@ const STASH_STEP = 0x9e3779b9;
 const RECIPES_AT: FindId[] = ['ruins'];
 
 /** Every part and found recipe that has a level, with its level, in table order. */
-export const LEVELLED: { loot: Loot; level: 1 | 2 }[] = (Object.keys(RECIPES) as RecipeId[])
+export const LEVELLED: { loot: Loot; level: 1 | 2 | 3 }[] = (Object.keys(RECIPES) as RecipeId[])
   .filter((id) => RECIPES[id].level)
   .flatMap((id) => {
     const r = RECIPES[id];
@@ -330,31 +355,80 @@ export const LEVELLED: { loot: Loot; level: 1 | 2 }[] = (Object.keys(RECIPES) as
     ];
   });
 
-/**
- * The cells, as "x,y", the explorer can walk to from home before `LEVELS[2].to`: a flood over
- * land that is not water or ice, as the world was made, step by step along the axes.
- */
-export function onFoot(land: Land): Set<string> {
-  const far = LEVELS[2].to;
-  const seen = new Set([key(0, 0)]);
-  const queue: [number, number][] = [[0, 0]];
+const STEPS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+
+/** Every cell reached from `starts` step by step along the axes, through cells `ok` lets in. */
+function flood(starts: [number, number][], ok: (x: number, y: number) => boolean): Set<string> {
+  const seen = new Set(starts.map(([x, y]) => key(x, y)));
+  const queue = [...starts];
   for (let i = 0; i < queue.length; i++) {
     const [x, y] = queue[i]!;
-    for (const [nx, ny] of [
-      [x + 1, y],
-      [x - 1, y],
-      [x, y + 1],
-      [x, y - 1],
-    ] as [number, number][]) {
-      const k = key(nx, ny);
-      if (seen.has(k) || Math.hypot(nx, ny) > far) continue;
-      if (BARRIER.includes(natural(land, nx, ny))) continue;
+    for (const [dx, dy] of STEPS) {
+      const k = key(x + dx, y + dy);
+      if (seen.has(k) || !ok(x + dx, y + dy)) continue;
       seen.add(k);
-      queue.push([nx, ny]);
+      queue.push([x + dx, y + dy]);
     }
   }
   return seen;
 }
+
+const cellOf = (k: string) => k.split(',').map(Number) as [number, number];
+
+/**
+ * The cells, as "x,y", the explorer can walk to from home before `LEVELS[2].to`: a flood over
+ * land that is not water or ice, as the world was made, step by step along the axes.
+ */
+export const onFoot = (land: Land): Set<string> =>
+  flood(
+    [[0, 0]],
+    (x, y) => Math.hypot(x, y) <= LEVELS[2].to && !BARRIER.includes(natural(land, x, y)),
+  );
+
+const boats = new Map<number, Set<string>>();
+
+/**
+ * The shallow water a boat rows from the home coast, out to `LEVELS[3].to` (run 1, the seas):
+ * the nearest water by land the explorer walks to whose shallows hold a wreck or reef for every
+ * level 3 thing. One water only, as one boat cannot be carried to another.
+ */
+export function onBoat(land: Land): Set<string> {
+  const known = boats.get(land.seed);
+  if (known) return known;
+  const ok = (x: number, y: number) => Math.hypot(x, y) <= LEVELS[3].to && shallowAt(land, x, y);
+  const shore = [...onFoot(land)]
+    .map(cellOf)
+    .flatMap(([x, y]) => STEPS.map(([dx, dy]): [number, number] => [x + dx, y + dy]))
+    .filter(([x, y]) => ok(x, y))
+    .sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[1] - b[1] || a[0] - b[0]);
+  const need = LEVELLED.filter((l) => l.level === 3).length;
+  const seen = new Set<string>();
+  let out = new Set<string>();
+  for (const start of shore) {
+    if (seen.has(key(...start))) continue;
+    const water = flood([start], ok);
+    water.forEach((k) => seen.add(k));
+    if ([...water].filter((k) => findAt(land, ...cellOf(k))).length >= need) {
+      out = water;
+      break;
+    }
+  }
+  boats.set(land.seed, out);
+  return out;
+}
+
+/** The finds on these cells, nearest home first. */
+const findsOn = (land: Land, cells: Set<string>) =>
+  [...cells]
+    .map(cellOf)
+    .map(([x, y]) => ({ x, y, d: Math.hypot(x, y), kind: findAt(land, x, y) }))
+    .filter((f): f is { x: number; y: number; d: number; kind: FindId } => f.kind !== null)
+    .sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
 
 const stashes = new Map<number, Map<string, Loot>>();
 
@@ -367,15 +441,13 @@ const stashes = new Map<number, Map<string, Loot>>();
 export function stash(land: Land): Map<string, Loot> {
   const known = stashes.get(land.seed);
   if (known) return known;
-  const finds = [...onFoot(land)]
-    .map((k) => k.split(',').map(Number) as [number, number])
-    .map(([x, y]) => ({ x, y, d: Math.hypot(x, y), kind: findAt(land, x, y) }))
-    .filter((f): f is { x: number; y: number; d: number; kind: FindId } => f.kind !== null)
-    .sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+  const finds = findsOn(land, onFoot(land));
+  // Level 3 comes last in the table, so placing it at sea moves nothing placed before.
+  const sea = LEVELLED.some((l) => l.level === 3) ? findsOn(land, onBoat(land)) : [];
   const out = new Map<string, Loot>();
   LEVELLED.forEach(({ loot, level }, i) => {
     const band = LEVELS[level];
-    const free = finds.filter((f) => !out.has(key(f.x, f.y)));
+    const free = (level === 3 ? sea : finds).filter((f) => !out.has(key(f.x, f.y)));
     const inBand = free.filter((f) => f.d >= band.from && f.d <= band.to);
     const kinds = 'part' in loot ? (PARTS[loot.part].at as FindId[]) : RECIPES_AT;
     const liked = inBand.filter((f) => kinds.includes(f.kind));
@@ -428,7 +500,9 @@ export function hint(state: State, loot: Loot): string {
   const d = Math.hypot(dx, dy);
   if (d < HINT_NEAR) return `at ${place} close by`;
   const way = wayOf(dx, dy);
-  return `at ${place}, ${d <= LEVELS[1].to ? 'a short walk' : 'far'} to the ${way}`;
+  const far =
+    natural(state, at.x, at.y) === 'water' ? 'far out' : d <= LEVELS[1].to ? 'a short walk' : 'far';
+  return `at ${place}, ${far} to the ${way}`;
 }
 
 export const knows = (state: State, id: RecipeId) =>

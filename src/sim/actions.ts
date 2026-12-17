@@ -25,6 +25,7 @@ import {
   disc,
   key,
   revealed,
+  natural,
   shallowAt,
   terrain,
   type Reveal,
@@ -261,6 +262,12 @@ export function cannotSearch(state: State, x: number, y: number): string | null 
   const find = findAt(state, x, y);
   if (!find) return 'Nothing to find here';
   if (state.found.includes(key(x, y))) return 'Already searched';
+  // A wreck or a reef lies out on the water: only a boat reaches it (run 1, the seas).
+  if (natural(state, x, y) === 'water') {
+    const boat = state.riding && VEHICLES[state.riding].on ? VEHICLES[state.riding] : null;
+    if (!boat) return 'Row out to it in a boat';
+    if (Math.hypot(x - state.me.x, y - state.me.y) > boat.reach) return 'Row closer to it';
+  }
   // Never blocked by a full store: what does not fit is left behind, and the sheet says so first.
   return null;
 }

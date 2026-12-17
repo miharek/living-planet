@@ -15,14 +15,23 @@ import {
 import { createScene, type Find } from './render/scene';
 import { fromSave, toSave } from './save/format';
 import { keepUnreadable, readSave, writeSave, writeSaveNow } from './save/storage';
-import { apply, cannotRide, vehicleNear, type Action } from './sim/actions';
+import { apply, cannotRide, cannotSearch, vehicleNear, type Action } from './sim/actions';
 import { advance, effectiveRates, wellFed } from './sim/economy';
 import { awayReport, type AwayReport } from './sim/explore';
 import { cannotEat, dawnCame, live, localHour, worn } from './sim/night';
 import { glowAt } from './render/lighting';
 import { newWorld, type State } from './sim/state';
 import { clock, season } from './sim/time';
-import { disc, frontier, key, revealed, revealedTiles, terrain, worldName } from './sim/world';
+import {
+  disc,
+  frontier,
+  key,
+  natural,
+  revealed,
+  revealedTiles,
+  terrain,
+  worldName,
+} from './sim/world';
 import { article, BUILDINGS, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
@@ -30,7 +39,7 @@ import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gath
 import { craftSpot, lootAt, lootLine, missing, RECIPES } from './sim/recipes';
 import { haulVerb } from './sim/roads';
 import { atTown, homesOf, townLevel, townLine, townName, townsfolk } from './sim/neighbour';
-import { foundLine, personAt } from './sim/names';
+import { foundLine, personAt, placeName } from './sim/names';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
 import { RESOURCES, type Placed, type Resource } from './sim/state';
@@ -164,7 +173,14 @@ function act(action: Action) {
   // A part or a recipe found has its name and its sentence (docs/PLANET.md section 16).
   const loot = result.ok && action.type === 'search' && lootAt(before, action.x, action.y);
   // It is said now, before anything waiting, as it is the moment's news.
-  if (loot) toasts.value = [lootLine(loot), ...toasts.peek().filter((t) => t !== lootLine(loot))];
+  if (loot) {
+    // Said with the place it lay in: "The Heron Wreck held a ship's keel: ...".
+    const { x: lx, y: ly } = action as { x: number; y: number };
+    const where = placeName(before, findAt(before, lx, ly)!, lx, ly);
+    const told = lootLine(loot);
+    const line = `${where} held ${told[0]!.toLowerCase()}${told.slice(1)}`;
+    toasts.value = [line, ...toasts.peek().filter((t) => t !== line)];
+  }
 }
 
 /** Set once this world is being replaced, so nothing saves over the new one. */
@@ -491,7 +507,6 @@ effect(() => view.setMap(mapped.value, state.peek().origin));
 const nearest = computed((): { x: number; y: number; verb: string; gather: boolean } | null => {
   const s = state.value;
   const { x, y } = s.me;
-  const land = revealed(s);
   const inReach = (t: { x: number; y: number }) => Math.hypot(t.x - x, t.y - y) <= VIEW.reach;
   const closest = (list: { x: number; y: number }[]) =>
     list
@@ -501,7 +516,7 @@ const nearest = computed((): { x: number; y: number; verb: string; gather: boole
     t && { x: t.x, y: t.y, verb: 'Look closer', gather: false };
   const find = closest(
     disc(Math.round(x), Math.round(y), 2)
-      .filter(([fx, fy]) => land.has(key(fx, fy)) && findHere(s, fx, fy))
+      .filter(([fx, fy]) => findHere(s, fx, fy) && !cannotSearch(s, fx, fy))
       .map(([fx, fy]) => ({ x: fx, y: fy })),
   );
   if (find) return look(find)!;
@@ -568,6 +583,10 @@ effect(() => {
     if (kind) return [{ x: t.x, y: t.y, kind }];
     const site = siteOf(findAt(land, t.x, t.y));
     if (site) return [{ x: t.x, y: t.y, kind: site.kind, searched: true }];
+    // A wreck or a reef stays out on the water once searched.
+    const sea = findAt(land, t.x, t.y);
+    if (sea && natural(land, t.x, t.y) === 'water')
+      return [{ x: t.x, y: t.y, kind: sea, searched: true }];
     // A sight has nothing to search, so no marker.
     const sight = sightAt(land, t.x, t.y);
     return sight ? [{ x: t.x, y: t.y, kind: sight, searched: true }] : [];

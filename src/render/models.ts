@@ -9,6 +9,7 @@ import {
   DodecahedronGeometry,
   IcosahedronGeometry,
   OctahedronGeometry,
+  RingGeometry,
   PlaneGeometry,
   SphereGeometry,
   TorusGeometry,
@@ -967,6 +968,35 @@ export const findModels = {
       box(0.36, 0.08, 0.16, 0, 0, 0, P.trunk, P.plank),
       box(0.06, 0.06, 0.12, -0.2, 0.02, 0, P.trunk, P.plank),
       box(0.3, 0.02, 0.02, 0.02, 0.1, 0.1, P.plank),
+    ),
+  // Out on the shallows (run 1, the seas), standing on the water's surface.
+  // A broken hull heeled over, its ribs bare at one end and a mast leaning out of it.
+  wreck: () =>
+    merge(
+      box(0.5, 0.1, 0.2, 0.04, -0.04, 0, P.trunk, P.plank).rotateZ(0.12).rotateX(0.25),
+      // A bare rib past the broken end, a thin post each side; few triangles, as the budget is
+      // tight (tests/e2e/smoke.spec.ts).
+      ...[-1, 1].map((side) =>
+        box(0.02, 0.2, 0.02, -0.26, -0.04, side * 0.09, P.trunk)
+          .rotateX(side * 0.3)
+          .rotateX(0.25),
+      ),
+      box(0.03, 0.5, 0.03, 0.08, 0.02, 0, P.trunk).rotateZ(-0.45),
+    ),
+  // Pale coral humps just over the water, with white foam where the waves break on them.
+  reef: () =>
+    merge(
+      ...[
+        [0, 0, 0.13],
+        [0.17, 0.08, 0.09],
+      ].map(([x, z, r]) =>
+        paint(
+          new OctahedronGeometry(r).scale(1, 0.45, 1).translate(x!, 0.01, z!),
+          '#F2C9B8',
+          '#E0A894',
+        ),
+      ),
+      paint(new RingGeometry(0.24, 0.3, 6).rotateX(-Math.PI / 2).translate(0, 0.02, 0), P.snow),
     ),
 
   // Sights (REWORK R3): places to see, with nothing to take.
