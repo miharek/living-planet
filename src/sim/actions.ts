@@ -69,6 +69,7 @@ import {
   below,
   besideOpen,
   cannotDig,
+  caveMouthAt,
   cannotGoIn,
   cannotGoOut,
   depthOf,
@@ -458,6 +459,8 @@ export function cannotClear(state: State, x: number, y: number): string | null {
   const kind = terrain(state, x, y);
   if (kind !== 'forest' && kind !== 'rock') return 'Only forest and rock can be cleared';
   if (findHere(state, x, y)) return 'Search here first';
+  // A cave mouth stays open: clearing would bury it (end-of-run fix, run 3).
+  if (caveMouthAt(state, x, y)) return 'A cave opens here';
   // A drill or a belt may stand on rock: what stands there keeps it.
   if (covered(state.seed, state.buildings, x, y)) return 'Something is built here';
   if (planAt(state, x, y) >= 0) return 'Something is planned here';

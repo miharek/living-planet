@@ -43,7 +43,7 @@ import type { Season } from '../sim/time';
 import { key, type Terrain, type Tile } from '../sim/world';
 import { W } from '../sim/planet';
 import { bend, bendAll, bendAt } from './bend';
-import { createCamera, START_YAW, viewDir } from './camera';
+import { BEND, createCamera, START_YAW, viewDir } from './camera';
 import { createGlobe } from './globe';
 import { attachInput } from './input';
 import { createLand, WATER_LEVEL, type Land } from './land';
@@ -333,15 +333,14 @@ export interface CaveView {
 const SEAM_COLORS: Record<SeamId, string> = { copper: '#C27A44', iron: '#9A5234', tin: '#8E9BA4' };
 
 /** The cave's light: the explorer's lantern, warm, gone in a few cells, and the dark past it. */
-const LANTERN = { color: '#FFB46A', intensity: 2.4, reach: 4.5, decay: 1.2, height: 0.5 };
+const LANTERN = { color: '#FFB46A', intensity: 3, reach: 7, decay: 1, height: 0.5 };
 /** The safety lamp's light is whiter than the lantern's (run 3, cycle 4). */
 const LAMP = '#F2F0E6';
 /** The floor, the rock and the bed under them, by depth: deeper is cooler (run 3, cycle 4). */
 const CAVE_TINTS = [
-  { floor: '#B09A80', rock: '#3A302A', bed: '#2A231E' },
-  { floor: '#6F757C', rock: '#2B313B', bed: '#1A1E24' },
+  { floor: '#B09A80', rock: '#5E4E42', bed: '#2A231E' },
+  { floor: '#7C838B', rock: '#48505C', bed: '#1A1E24' },
 ];
-const CAVE_FOG = { near: 2.5, far: 7 };
 /** The most cells a cave view draws: a disc of balance.ts CAVES.view. */
 const CAVE_CELLS = 1024;
 
@@ -516,7 +515,8 @@ export function createScene(
   /** Height of the ground or water a ring or marker sits on; the mist lies at 0. */
   const groundAt = (x: number, z: number) =>
     land && land.inside(x, z) >= 0.5 ? land.surface(x, z) : 0;
-  const screenOf = (x: number, y: number, lift = 0) => view.screenOf(x, y, groundAt(x, y) + lift);
+  const screenOf = (x: number, y: number, lift = 0) =>
+    view.screenOf(x, y, (below ? 0 : groundAt(x, y)) + lift);
 
   /** Lays a ring on the ground around a cell's centre. */
   function shapeRing(mesh: Mesh, tile: { x: number; y: number }) {
@@ -593,9 +593,20 @@ export function createScene(
 
   /** The revealed or frontier cell under a pixel, or null. */
   function cellAt(px: number, py: number): { x: number; y: number } | null {
-    // Below, nothing on the surface can be tapped.
-    if (!land || below) return null;
+    if (!land) return null;
     const { from, dir } = view.rayAt(px, py);
+    // Below, the floor is level: the cell where the ray meets it (end-of-run fix, run 3).
+    // The floor bends down with distance as the land does, so the hit is found in a few steps.
+    if (below) {
+      if (dir.y >= 0) return null;
+      let [x, z] = [from.x, from.z];
+      for (let i = 0; i < 6; i++) {
+        const t =
+          (-((x - bendAt.value.x) ** 2 + (z - bendAt.value.y) ** 2) * BEND - from.y) / dir.y;
+        [x, z] = [from.x + dir.x * t, from.z + dir.z * t];
+      }
+      return { x: Math.round(x), y: Math.round(z) };
+    }
     const hit = pick(land, from, dir);
     const ok = (x: number, y: number) => land!.revealed(x, y) || frontierSet.has(key(x, y));
     let best: { x: number; y: number } | null = null;
@@ -1167,7 +1178,8 @@ export function createScene(
   // lantern is its only warm light, with daylight falling in at the mouth.
   const cave = new Scene();
   cave.background = new Color('#07070A');
-  cave.fog = new Fog('#07070A', CAVE_FOG.near, CAVE_FOG.far);
+  // No fog below: it thickened with the camera's distance, so a wide view went black. The
+  // lantern's falloff and the view's rim are the dark (end-of-run fix, run 3).
   const lantern = new PointLight(LANTERN.color, LANTERN.intensity, LANTERN.reach, LANTERN.decay);
   const daylight = new PointLight('#BFD4F0', 1.6, 3, 1.2);
   const caveMaterial = new MeshLambertMaterial();
@@ -1192,7 +1204,7 @@ export function createScene(
     models.shaft(),
   ];
   caveFloor.frustumCulled = caveRock.frustumCulled = caveThings.frustumCulled = false;
-  cave.add(new AmbientLight('#6B5E52', 0.35), lantern, daylight, caveFloor, caveRock, caveThings);
+  cave.add(new AmbientLight('#8A7A6A', 1.1), lantern, daylight, caveFloor, caveRock, caveThings);
   let below = false;
   // Vehicles (P3a, P3b), drawn with the animals so they cost no draw of their own: under the
   // character while ridden, the bike's wheels turning with the ground, or standing where left.

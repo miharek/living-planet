@@ -35,7 +35,8 @@ import {
   readyIn,
 } from '../sim/plans';
 import { Cost } from './Cost';
-import { depthOf, downNear, FIREDAMP } from '../sim/caves';
+import { cannotGoIn, caveMouthAt, depthOf, downNear, FIREDAMP, mouthNear } from '../sim/caves';
+import { BelowSheet, belowTitle } from './BelowSheet';
 import { hint, PARTS, RECIPES } from '../sim/recipes';
 import { exploreCost } from '../sim/explore';
 import { cannotSend, scoutFor, tripTo } from '../sim/scouts';
@@ -61,7 +62,7 @@ import {
 import { season, type Season } from '../sim/time';
 import { RESOURCES, type Resource, type State } from '../sim/state';
 import { key, revealed, terrain } from '../sim/world';
-import { linked, machineWhy, makesOf, veinAt, VEINS } from '../sim/machines';
+import { linked, machineWhy, makesOf, outletOf, veinAt, VEINS } from '../sim/machines';
 import {
   amounts,
   capital,
@@ -132,6 +133,10 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
         </ul>
       </>
     );
+  } else if (depthOf(s) && !below) {
+    // A cell below names itself, and offers its one move (end-of-run fix, run 3).
+    title = belowTitle(s, depthOf(s), t);
+    body = <BelowSheet s={s} depth={depthOf(s)} t={t} act={act} />;
   } else if (!below && !land.has(key(t.x, t.y))) {
     title = 'Unknown land';
     const cost = { supplies: exploreCost(t.x, t.y) };
@@ -372,7 +377,8 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
             {site && ` ${siteText(site)}`}
           </p>
         )}
-        {(kind === 'forest' || kind === 'rock') && (
+        {caveMouthAt(s, t.x, t.y) && <MouthNote s={s} t={t} act={act} />}
+        {(kind === 'forest' || kind === 'rock') && !caveMouthAt(s, t.x, t.y) && (
           <ClearButton
             cost={CLEAR[kind].cost}
             gives={CLEAR[kind].gives}
@@ -443,7 +449,7 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
     );
   }
   // A town's own ground is said before anything is done in it (run 2, cycle 1).
-  const open = land.has(key(t.x, t.y)) && planned < 0 && index < 0;
+  const open = !depthOf(s) && land.has(key(t.x, t.y)) && planned < 0 && index < 0;
   const ground =
     open && groundNote(s, t.x, t.y, findHere(s, t.x, t.y) ? 'search' : kindAt(s, t.x, t.y));
   return (
@@ -464,6 +470,36 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
         {notice.value}
       </p>
     </section>
+  );
+}
+
+/**
+ * A cave mouth on the surface: go in when it is in reach, and the mine that sends up through it
+ * (end-of-run fix, run 3). Never cleared: that would bury the cave.
+ */
+function MouthNote({ s, t, act }: { s: State; t: Tile; act: (action: Action) => void }) {
+  const here = mouthNear(s, s.me.x, s.me.y);
+  const reach = !cannotGoIn(s) && here?.x === t.x && here.y === t.y;
+  const mines = s.buildings.filter(
+    (b) => b.depth && outletOf(s, b)?.x === t.x && outletOf(s, b)?.y === t.y,
+  );
+  return (
+    <>
+      {mines.length > 0 && (
+        <p class="note">
+          A headframe stands over it: your mine below winds{' '}
+          {listOf([...new Set(mines.flatMap((b) => Object.keys(makesOf(s, b))))])} up here to the
+          stores.
+        </p>
+      )}
+      {reach ? (
+        <button class="primary" onClick={() => act({ type: 'go-in' })}>
+          Go in
+        </button>
+      ) : (
+        <p class="why">Walk up to it to go in. A lantern lights the way.</p>
+      )}
+    </>
   );
 }
 

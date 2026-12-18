@@ -132,6 +132,20 @@ describe('caves', () => {
     expect(out.me.depth ?? 0).toBe(0);
   });
 
+  it('never clears a cave mouth to grass (end-of-run fix, run 3)', () => {
+    const s0 = newWorld(1);
+    const m = bikeMouth(s0)!;
+    const at: State = {
+      ...s0,
+      reveals: [...s0.reveals, [m.x, m.y, 3]],
+      resources: { ...s0.resources, wood: 100 },
+    };
+    expect(apply(at, { type: 'clear', ...m })).toEqual({
+      ok: false,
+      reason: 'A cave opens here',
+    });
+  });
+
   it('leaves a vehicle at the mouth when the rider goes in', () => {
     const s0 = newWorld(1);
     const m = bikeMouth(s0)!;

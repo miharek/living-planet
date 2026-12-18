@@ -3,6 +3,8 @@ const TAP_SLOP = 6;
 /** Two taps this close in time and place are a double tap. */
 const DOUBLE_MS = 320;
 const DOUBLE_PX = 30;
+/** A touch on the stick's side let go sooner than this, unmoved, is a tap. */
+const TAP_MS = 350;
 /** The thumb stick's reach, in pixels: pushed this far, it walks at full speed. */
 const STICK_REACH = 44;
 /** A touch that lands on this share of the screen from the left starts the thumb stick. */
@@ -37,6 +39,8 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
   // The thumb stick: which touch holds it, where it began, and its drawing.
   let stickId: number | null = null;
   let stickAt = { x: 0, y: 0 };
+  let stickTravel = 0;
+  let stickT = 0;
   const base = document.createElement('div');
   base.className = 'stick';
   const knob = document.createElement('div');
@@ -77,6 +81,8 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
     if (e.pointerType === 'touch' && stickId === null && p.x < el.clientWidth * STICK_SIDE) {
       stickId = e.pointerId;
       stickAt = p;
+      stickTravel = 0;
+      stickT = performance.now();
       base.hidden = false;
       drawStick(0, 0);
       return;
@@ -94,6 +100,7 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
     if (e.pointerId === stickId) {
       let [dx, dy] = [next.x - stickAt.x, next.y - stickAt.y];
       const len = Math.hypot(dx, dy);
+      stickTravel = Math.max(stickTravel, len);
       if (len > STICK_REACH) [dx, dy] = [(dx / len) * STICK_REACH, (dy / len) * STICK_REACH];
       drawStick(dx, dy);
       on.stick(dx / STICK_REACH, dy / STICK_REACH);
@@ -125,12 +132,18 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
       stickId = null;
       base.hidden = true;
       on.stick(0, 0);
+      // A quick touch on the stick's side that never moved is a tap, so things there can be tapped.
+      const quick = performance.now() - stickT < TAP_MS;
+      if (e.type === 'pointerup' && quick && stickTravel <= TAP_SLOP) tapAt(local(e));
       return;
     }
     if (!pointers.delete(e.pointerId)) return;
     el.style.cursor = '';
     if (e.type !== 'pointerup' || pointers.size || pinched || travel > TAP_SLOP) return;
-    const p = local(e);
+    tapAt(local(e));
+  };
+  /** A tap, or the second of two quick ones in one place: a double tap. */
+  const tapAt = (p: { x: number; y: number }) => {
     const now = performance.now();
     if (now - lastTap.t < DOUBLE_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < DOUBLE_PX) {
       lastTap = { t: -Infinity, x: 0, y: 0 };

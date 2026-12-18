@@ -809,6 +809,14 @@ section 6):
   mouth. Drawn in the same cave view with cooler walls and the lamp's whiter
   light, no daylight, and no added draw calls. No save change: depths 1 and up
   were already allowed.
+- Caves, end-of-run fix (run 3): a cave mouth is never cleared to grass
+  ("A cave opens here"); its sheet offers Go in when in reach, or says to walk up
+  to it, and names the mine whose headframe stands over it. Below, a tapped cell
+  opens a sheet with a name and a sentence and its one move: the way out (Go out),
+  a sight, an old working (Look closer), a seam (Mine for tin or ore), cave floor,
+  or rock (Dig here). Caves are lit wider: a lantern of 7 cells, a warmer ambient,
+  lighter walls, no fog, and the night's edge at half. A quick touch on the thumb
+  stick's side is a tap.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

@@ -860,7 +860,7 @@ effect(() => view.setHour(clock(state.value).hour));
 effect(() =>
   document.documentElement.style.setProperty(
     '--night',
-    (depthOf(state.value) ? 1 : glowAt(localHour(state.value))).toFixed(2),
+    (depthOf(state.value) ? 0.5 : glowAt(localHour(state.value))).toFixed(2),
   ),
 );
 /** Whether the explorer can eat a meal now, for the Eat button. */

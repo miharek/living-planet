@@ -133,6 +133,8 @@ Play it at https://miharek.github.io/living-planet/
   firedamp turns you back and the sheet says what the lamp needs; make it at a workbench
   from wire gauze and an oil font, Go down to depth 2, find the Crystal Hall, and set a
   mine on its richer seams.
+- Tap anything below to learn what it is: a seam, an old working, a sight, rock, or the
+  way out. A cave mouth's sheet offers Go in, never clearing it.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

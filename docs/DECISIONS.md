@@ -1204,3 +1204,35 @@ Decided along the way:
   richer seams.
 - Drawing: at the Crystal Hall, 5 draw calls and 71,712 triangles; the budget world is
   unchanged at 40 and 527,424.
+
+## Run 3, end-of-run fix: caves you can see and tap
+
+Plan: (1) light caves wider, (2) every cell below opens a sheet with a name, a sentence and
+its one move, and phone taps on the thumb stick's side count, (3) a cave mouth is never
+cleared to grass and its sheet offers Go in. Tests: `caves.test` (clearing a mouth is refused,
+"A cave opens here"), e2e `tapbelow.spec` (the mouth's sheet has Go in and no Clear; below, a
+rock cell and the way out name themselves; a quick touch on the stick side opens a sheet).
+
+Decided along the way:
+
+- Lantern 7 cells (was 4.5), ambient 1.1 (was 0.35), walls lighter, the night's edge at half
+  below (was full), and no fog below: the cave's fog thickened with the camera's distance, so
+  pinching out (the reader's shots were pinched out) turned the whole cave black, the Crystal
+  Hall's wide view too. Now the wide view shows the floor, the seams, the way down and the
+  sight to walk toward. Render only; no draw calls added.
+- Taps below meet the floor where it bends, as the land does; `window.screenOf` below no
+  longer adds the surface's height, which put test taps a cell off.
+- A touch on the stick's side let go within 350 ms without moving is a tap. That is why the
+  reader's taps on the wild mouth, the seam and the props did nothing on a phone: all three
+  stood on the left of the screen.
+- A mouth's sheet names the mine whose headframe stands over it. The "Rock" sheet in the
+  headframe shot was the rock cell beside the mouth: that one is still clearable, rightly.
+- Left as found: the resource bar's "500/150" and the food drain came from the review's
+  made-up save (resources set over their caps, a hundred buildings); not the game's own
+  state. The cave names follow the mouth's own sight name, which differs by mouth when
+  mouths share a cave; worth a later cycle. The book staying open after placing a mine, the
+  Digging progress, and the first goal pointer are left for the next run.
+- Section 16, new world: Chop for wood, tap the ground for a Hut, and Recipes are three
+  things; the choice is Hut or Woodcutter on the cleared ground. Late world by a cave: Go in,
+  Mine for tin, Dig here; the choice is a mine on the seam or the lamp and the level below.
+  Both hold.
