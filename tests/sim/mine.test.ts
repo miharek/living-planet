@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AWAY_CAP_SECONDS, BUILDING_NUMBERS, LEVELS } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
-import { caveMouthAt, caveOf, openBelow, seamAt, type Cave } from '../../src/sim/caves';
+import { caveMouthAt, caveOf, mouthsFrom, openBelow, seamAt, type Cave } from '../../src/sim/caves';
 import { advance } from '../../src/sim/economy';
 import { awayReport } from '../../src/sim/explore';
 import { linked, machineWhy } from '../../src/sim/machines';
@@ -164,5 +164,26 @@ describe('the mine (run 3, cycle 3)', () => {
     };
     expect(linked(odd)[0]).toBe(false);
     expect(newWorld(1).buildings.some((b) => b.depth)).toBe(false);
+  });
+});
+
+describe('a mine at depth 2 (run 3, cycle 4)', () => {
+  it('links up through the way down and out through the mouth', () => {
+    const deep = caveOf(F.s, 2, F.cave.mouth);
+    // A seam beside the floor at depth 2.
+    const seam = [...deep.open]
+      .map((k) => k.split(',').map(Number) as [number, number])
+      .flatMap(([x, y]) => STEPS.map(([dx, dy]) => [x + dx, y + dy] as [number, number]))
+      .find((c) => seamAt(F.s, 2, ...c));
+    expect(seam).toBeTruthy();
+    const mine: Placed = { type: 'mine', x: seam![0], y: seam![1], depth: 2 };
+    const store: Placed = { type: 'storehouse', x: F.cave.mouth.x + 1, y: F.cave.mouth.y };
+    const s = { ...F.s, buildings: [mine, store] };
+    expect(mouthsFrom(s, 2, ...seam!)).toContainEqual(F.cave.mouth);
+    expect(linked(s)[0]).toBe(true);
+    const res = seamAt(F.s, 2, ...seam!) === 'tin' ? 'tin' : 'ore';
+    expect(advance(s, 60).resources[res]).toBeGreaterThan(s.resources[res]);
+    // With no store by the mouth, it says so.
+    expect(linked({ ...s, buildings: [mine] })[0]).toBe(false);
   });
 });

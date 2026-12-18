@@ -72,6 +72,10 @@ import {
   cannotGoIn,
   cannotGoOut,
   depthOf,
+  cannotGoDown,
+  cannotGoUp,
+  goDown,
+  goUp,
   dig,
   goIn,
   goOut,
@@ -115,6 +119,9 @@ export type Action =
   /** Goes down into the cave at a mouth in reach, or up out of it (run 3, caves). */
   | { type: 'go-in' }
   | { type: 'go-out' }
+  /** Goes down the way to depth 2 with the safety lamp, or up it again (run 3, cycle 4). */
+  | { type: 'go-down' }
+  | { type: 'go-up' }
   /** Digs the solid cave cell (x, y) open, beside open ground, with a pickaxe (run 3). */
   | { type: 'dig'; x: number; y: number }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
@@ -222,6 +229,14 @@ function move(state: State, action: Action): Result {
     case 'go-out': {
       const why = cannotGoOut(state);
       return why ? fail(why) : { ok: true, state: goOut(state) };
+    }
+    case 'go-down': {
+      const why = cannotGoDown(state);
+      return why ? fail(why) : { ok: true, state: goDown(state) };
+    }
+    case 'go-up': {
+      const why = cannotGoUp(state);
+      return why ? fail(why) : { ok: true, state: goUp(state) };
     }
     case 'dig': {
       const why = cannotDig(state, action.x, action.y);

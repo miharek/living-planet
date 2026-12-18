@@ -319,7 +319,11 @@ export interface CaveView {
   rock: [number, number, SeamId | null][];
   mouth: { x: number; y: number } | null;
   /** The caves' sights and old workings in view (run 3, cycle 2). */
-  sights: { x: number; y: number }[];
+  sights: { x: number; y: number; id: string }[];
+  /** How deep, the ways down in view, and whether the safety lamp lights it (run 3, cycle 4). */
+  depth: number;
+  downs: { x: number; y: number }[];
+  lamp: boolean;
   workings: { x: number; y: number }[];
   /** The mines in view, each turned to face the open floor (run 3, cycle 3). */
   mines: { x: number; y: number; turn: number }[];
@@ -330,6 +334,13 @@ const SEAM_COLORS: Record<SeamId, string> = { copper: '#C27A44', iron: '#9A5234'
 
 /** The cave's light: the explorer's lantern, warm, gone in a few cells, and the dark past it. */
 const LANTERN = { color: '#FFB46A', intensity: 2.4, reach: 4.5, decay: 1.2, height: 0.5 };
+/** The safety lamp's light is whiter than the lantern's (run 3, cycle 4). */
+const LAMP = '#F2F0E6';
+/** The floor, the rock and the bed under them, by depth: deeper is cooler (run 3, cycle 4). */
+const CAVE_TINTS = [
+  { floor: '#B09A80', rock: '#3A302A', bed: '#2A231E' },
+  { floor: '#6F757C', rock: '#2B313B', bed: '#1A1E24' },
+];
 const CAVE_FOG = { near: 2.5, far: 7 };
 /** The most cells a cave view draws: a disc of balance.ts CAVES.view. */
 const CAVE_CELLS = 1024;
@@ -1173,10 +1184,12 @@ export function createScene(
   const thingsMaterial = new MeshLambertMaterial({ vertexColors: true });
   bend(thingsMaterial);
   const caveThings = new Mesh(new BufferGeometry(), thingsMaterial);
-  const [sightModel, propsModel, mineModel] = [
+  const [sightModel, propsModel, mineModel, crystalModel, shaftModel] = [
     models.caveSight(),
     models.timberProps(),
     models.buildingModels.mine(),
+    models.crystalHall(),
+    models.shaft(),
   ];
   caveFloor.frustumCulled = caveRock.frustumCulled = caveThings.frustumCulled = false;
   cave.add(new AmbientLight('#6B5E52', 0.35), lantern, daylight, caveFloor, caveRock, caveThings);
@@ -1752,6 +1765,9 @@ export function createScene(
       (below ? cave : scene).add(character);
       if (view) {
         const floorColor = new Color();
+        const tint = CAVE_TINTS[Math.min(view.depth, CAVE_TINTS.length) - 1]!;
+        const downs = new Set(view.downs.map((d) => `${d.x},${d.y}`));
+        lantern.color.set(view.lamp ? LAMP : LANTERN.color);
         // The first stone is the dark bed under the whole view, so no gap shows the void.
         const mid = view.open[0] ?? view.rock[0] ?? [0, 0];
         dummy.position.set(mid[0], -0.02, mid[1]);
@@ -1759,7 +1775,7 @@ export function createScene(
         dummy.scale.set(40, 1, 40);
         dummy.updateMatrix();
         caveFloor.setMatrixAt(0, dummy.matrix);
-        caveFloor.setColorAt(0, floorColor.set('#2A231E'));
+        caveFloor.setColorAt(0, floorColor.set(tint.bed));
         const floor = view.open.slice(0, CAVE_CELLS - 1);
         floor.forEach(([x, y], n) => {
           const i = n + 1;
@@ -1771,10 +1787,9 @@ export function createScene(
           dummy.updateMatrix();
           caveFloor.setMatrixAt(i, dummy.matrix);
           const mouth = view.mouth && view.mouth.x === x && view.mouth.y === y;
-          caveFloor.setColorAt(
-            i,
-            floorColor.set(mouth ? '#E2DACA' : '#B09A80').offsetHSL(0, 0, h * 0.05),
-          );
+          // A way down is a dark hole in the floor (run 3, cycle 4).
+          const color = mouth ? '#E2DACA' : downs.has(`${x},${y}`) ? '#0B0A09' : tint.floor;
+          caveFloor.setColorAt(i, floorColor.set(color).offsetHSL(0, 0, h * 0.05));
         });
         caveFloor.count = floor.length + 1;
         view.rock.slice(0, CAVE_CELLS).forEach(([x, y, seam], i) => {
@@ -1788,11 +1803,14 @@ export function createScene(
           caveRock.setMatrixAt(i, dummy.matrix);
           caveRock.setColorAt(
             i,
-            floorColor.set(seam ? SEAM_COLORS[seam] : '#3A302A').offsetHSL(0, 0, (h - 0.5) * 0.08),
+            floorColor.set(seam ? SEAM_COLORS[seam] : tint.rock).offsetHSL(0, 0, (h - 0.5) * 0.08),
           );
         });
         const things = [
-          ...view.sights.map((t) => sightModel.clone().translate(t.x, 0, t.y)),
+          ...view.sights.map((t) =>
+            (t.id === 'crystal-hall' ? crystalModel : sightModel).clone().translate(t.x, 0, t.y),
+          ),
+          ...view.downs.map((d) => shaftModel.clone().translate(d.x, 0, d.y)),
           ...view.workings.map((t) =>
             propsModel
               .clone()

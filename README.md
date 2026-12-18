@@ -129,6 +129,11 @@ Play it at https://miharek.github.io/living-planet/
   way to the mouth is open and a storehouse or belt stands near the mouth. A timber
   headframe stands over the mouth, and the away report names the cave.
 
+- The safety lamp and the level below: each cave has a way down. Without the lamp the
+  firedamp turns you back and the sheet says what the lamp needs; make it at a workbench
+  from wire gauze and an oil font, Go down to depth 2, find the Crystal Hall, and set a
+  mine on its richer seams.
+
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:
 

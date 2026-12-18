@@ -775,6 +775,42 @@ export const caveSight = () =>
     ),
   );
 
+/**
+ * The Crystal Hall (run 3, cycle 4): long pale beams of gypsum lying and leaning across the
+ * floor, six-sided prisms a cell and more long.
+ */
+export const crystalHall = () =>
+  merge(
+    ...[
+      [0, 0.1, 1.5, 0.09, 0.3, 0.25],
+      [0.15, -0.2, 1.2, 0.07, -0.6, 0.5],
+      [-0.25, 0.2, 1.0, 0.06, 1.1, 0.7],
+      [0.3, 0.3, 0.8, 0.05, 2.0, 0.9],
+      [-0.1, -0.35, 0.9, 0.05, -1.4, 0.35],
+    ].map(([x, z, len, r, turn, tilt]) =>
+      paint(
+        new CylinderGeometry(r!, r!, len!, 6)
+          .rotateZ(Math.PI / 2 - tilt!)
+          .rotateY(turn!)
+          .translate(x!, r! + (len! / 2) * Math.sin(tilt!) * 0.6, z!),
+        '#F6F8F4',
+        '#C9D6DA',
+      ),
+    ),
+  );
+
+/** A way down (run 3, cycle 4): a dark shaft's timber collar and the top of a ladder. */
+export const shaft = () =>
+  merge(
+    box(0.9, 0.06, 0.08, 0, 0, -0.42, '#5E4128', '#7A5636'),
+    box(0.9, 0.06, 0.08, 0, 0, 0.42, '#5E4128', '#7A5636'),
+    box(0.08, 0.06, 0.9, -0.42, 0, 0, '#5E4128', '#7A5636'),
+    box(0.08, 0.06, 0.9, 0.42, 0, 0, '#5E4128', '#7A5636'),
+    box(0.04, 0.5, 0.04, -0.16, 0, 0.3, '#7A5636'),
+    box(0.04, 0.5, 0.04, 0.16, 0, 0.3, '#7A5636'),
+    ...[0.15, 0.3, 0.45].map((y) => box(0.32, 0.03, 0.03, 0, y, 0.3, '#8A6440')),
+  );
+
 /** Timber props holding up an old working's roof: two posts and a cap beam (run 3). */
 export const timberProps = () =>
   merge(

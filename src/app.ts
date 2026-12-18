@@ -55,6 +55,9 @@ import {
   cannotDig,
   cannotGoIn,
   cannotGoOut,
+  cannotGoUp,
+  downNear,
+  FIREDAMP,
   cavesNear,
   depthOf,
   mouthNear,
@@ -169,6 +172,14 @@ function act(action: Action) {
   });
   // New land is the reward for exploring: close the sheet so it shows.
   if (result.ok && action.type === 'explore') selected.value = null;
+  // Turned back by firedamp: said every time, and the sheet there says what the way needs
+  // (run 3, cycle 4). The first time the journal's toast says it.
+  if (action.type === 'go-down' && depthOf(state.value) === 1) {
+    if (!result.ok && result.reason === FIREDAMP.said)
+      toasts.value = [FIREDAMP.said, ...toasts.peek().filter((t) => t !== FIREDAMP.said)];
+    const d = downNear(before, before.me.x, before.me.y);
+    if (d) selected.value = d;
+  }
   if (
     result.ok &&
     (action.type === 'gather' ||
@@ -445,6 +456,7 @@ effect(() => {
   const lines = fresh.slice(-3).map((e) => {
     // A sight below is named from the cave (run 3, cycle 2).
     const deep = e.depth && sightBelowAt(s, e.depth, e.x, e.y);
+    if (deep === FIREDAMP) return FIREDAMP.said;
     if (deep)
       return `You found ${deep.name.replace(/^The /, 'the ')}, deep in the cave. ${deep.said}`;
     return `${foundLine(s, e)} ${placeLine(s, placeAt(s, e.x, e.y)!, e.x, e.y)}`;
@@ -669,8 +681,12 @@ effect(() => {
   view.setCave({
     open: [...open],
     rock: cells.filter((c) => !open.has(c)).map(([x, y]) => [x, y, seamAt(s, d, x, y)]),
-    mouth: mouthNear(s, s.me.x, s.me.y, CAVES.window),
+    // Below depth 1 no daylight falls in; the ways down show at both depths (run 3, cycle 4).
+    mouth: d === 1 ? mouthNear(s, s.me.x, s.me.y, CAVES.window) : null,
     sights: caves.flatMap((c) => (c.sight ? [c.sight] : [])),
+    depth: d,
+    downs: cavesNear(s, 1, cx, cy, r + CAVES.window).flatMap((c) => (c.down ? [c.down] : [])),
+    lamp: s.pack.includes('safety-lamp'),
     workings,
     // Each mine faces the open floor beside it (run 3, cycle 3).
     mines: s.buildings
@@ -686,10 +702,15 @@ effect(() => {
       }),
   });
 });
-/** Go in at a cave mouth, or Go out of the cave, for the big button, or null (run 3, caves). */
+/**
+ * Go in at a cave mouth, Go out of the cave, Go down the way to depth 2 (tried with or without
+ * the lamp) or Go up it, for the big button, or null (run 3, caves and cycle 4).
+ */
 const cave = computed(() => {
   const s = state.value;
   if (!cannotGoIn(s)) return 'Go in';
+  if (depthOf(s) === 1 && downNear(s, s.me.x, s.me.y)) return 'Go down';
+  if (!cannotGoUp(s)) return 'Go up';
   return cannotGoOut(s) ? null : 'Go out';
 });
 /** Load the van or Unload, for its button, or null (P3b). */

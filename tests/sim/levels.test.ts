@@ -19,7 +19,7 @@ import {
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, key, natural, revealed } from '../../src/sim/world';
 import { canPlace } from '../../src/sim/buildings';
-import { cavesNear } from '../../src/sim/caves';
+import { caveOf, cavesNear, type Cave } from '../../src/sim/caves';
 import { searchWorking } from './helpers';
 
 const move = (s: State, a: Action): State => {
@@ -137,6 +137,7 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
         const s0 = newWorld(seed);
         const reach = paths(s0, LEVELS[2].to);
         let s: State = s0;
+        let last: Cave | undefined;
         for (const { loot } of below) {
           const at = whereIs(s0, loot);
           const what = `seed ${seed}, ${JSON.stringify(loot)}`;
@@ -149,6 +150,7 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
           expect(d, what).toBeGreaterThanOrEqual(LEVELS[4].from);
           expect(d, what).toBeLessThanOrEqual(LEVELS[4].to);
           s = searchWorking(s, cave);
+          last = cave;
           expect(s.pack, what).toContain('part' in loot && loot.part);
         }
         // With both parts, the materials and a workbench, the lamp can be made.
@@ -160,7 +162,23 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
         };
         s = move(s, { type: 'craft', recipe: 'workbench', ...craftSpot(s, 'workbench')! });
         expect(missing(s, 'safety-lamp'), `seed ${seed}`).toEqual([]);
-        expect(move(s, { type: 'craft', recipe: 'safety-lamp' }).pack).toContain('safety-lamp');
+        s = move(s, { type: 'craft', recipe: 'safety-lamp' });
+        expect(s.pack).toContain('safety-lamp');
+        // With the lamp, down the way in the cave of the last working, to the Crystal Hall
+        // (run 3, cycle 4).
+        const cave = last!;
+        s = move({ ...s, me: { ...cave.down!, facing: 0, depth: 1 } }, { type: 'go-down' });
+        expect(s.me.depth, `seed ${seed}`).toBe(2);
+        const hall = caveOf(s0, 2, cave.mouth).sight!;
+        expect(hall.id, `seed ${seed}`).toBe('crystal-hall');
+        s = move(
+          { ...s, me: { ...hall, facing: 0, depth: 2 } },
+          { type: 'walk', dx: 0.1, dy: 0, seconds: 0.1 },
+        );
+        expect(
+          s.journal.some((e) => e.depth === 2),
+          `seed ${seed}`,
+        ).toBe(true);
       }
     },
   );

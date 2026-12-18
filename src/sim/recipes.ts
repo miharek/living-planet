@@ -392,8 +392,8 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   // Run 3, cycle 2: the first level 4 thing found below.
   'safety-lamp': {
     name: 'Safety lamp',
-    does: 'A flame inside wire gauze: it burns safe in the bad air of deep places, to light the way a level down.',
-    how: 'Deep in mines the air can hold firedamp, a gas that explodes at a naked flame. In 1815 Humphry Davy found that a flame inside fine wire gauze cannot pass through it: the gauze takes the heat away. Miners carried the lamp for a hundred years, and a flame that burned blue and tall warned them of the gas.',
+    does: 'A flame inside wire gauze: it burns safe in the firedamp of deep places, and opens the way a level down.',
+    how: "Deep in mines the air can hold firedamp, a gas that explodes at a naked flame. Humphry Davy's lamp of 1815 wraps the flame in fine wire gauze. The gauze takes the heat away, so the gas burns inside the lamp and the fire cannot pass out to the gas around it. Miners read how tall the flame burned to know how much gas there was.",
     makes: { tool: 'safety-lamp' },
     parts: ['wire-gauze', 'oil-font'],
     at: 'workbench',

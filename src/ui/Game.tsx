@@ -45,13 +45,22 @@ interface Props {
   /** The neighbouring town the explorer is in, by index and name, or null (P3c). */
   visit: ReadonlySignal<{ town: number; name: string } | null>;
   /** Go in at a cave mouth in reach, or Go out at it from below, or null (run 3, caves). */
-  cave: ReadonlySignal<'Go in' | 'Go out' | null>;
+  cave: ReadonlySignal<keyof typeof CAVE_MOVES | null>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
 const panel = signal<'world' | 'ledger' | 'research' | 'book' | 'town' | null>(null);
 
 /** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
+
+/** The cave button's word and the move it makes (run 3, caves and cycle 4). */
+const CAVE_MOVES = {
+  'Go in': 'go-in',
+  'Go out': 'go-out',
+  'Go down': 'go-down',
+  'Go up': 'go-up',
+} as const;
+
 export function Game(props: Props) {
   const { name, state, selected, notice, report, toasts, pops, intro, act } = props;
   let modal = null;
@@ -107,7 +116,7 @@ export function Game(props: Props) {
     lead === 'visit'
       ? { verb: `Visit ${visit!.name}`, go: () => (panel.value = 'town') }
       : lead === 'cave'
-        ? { verb: cave!, go: () => act({ type: cave === 'Go in' ? 'go-in' : 'go-out' }) }
+        ? { verb: cave!, go: () => act({ type: CAVE_MOVES[cave!] }) }
         : lead === 'ride'
           ? { verb: boarding!, go: () => act({ type: 'ride' }) }
           : near && { verb: near.verb, go: props.doNearest };

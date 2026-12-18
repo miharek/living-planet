@@ -1166,3 +1166,41 @@ Decided along the way:
 - Review at 390 px and desktop, midday, dusk and night: the headframe reads over the arch at
   dusk; the book's line for the mine was too long and was cut; the sheet's working line now
   says the mine sends up the mouth to the stores.
+
+## Run 3, cycle 4: the safety lamp and the level below (18 December 2026)
+
+Plan:
+
+1. `downAt(land, mouth)`: one floor cell of each depth 1 cave, 2 to `CAVES.downTo` from its
+   mouth, leads down; depth 2 is `openAt` with its own salt, always open round that cell.
+2. Actions `go-down` and `go-up` there. Without the safety lamp, the first try notes the
+   firedamp in the journal and every try says so; nothing moves. With it, depth 2.
+3. Depth 2 has the Crystal Hall (from the sights table) and seams `CAVES.richer` times as
+   common; a mine there links up through the down cell and out through the mouth.
+4. Drawn in the same cave view: cooler walls, white lamp light, pale crystal prisms merged.
+
+Tests that prove it: `caves.test` (every cave has a down cell, depth 2 round it open and
+joined; go-down without the lamp stays and logs firedamp once; with it goes down; go-up
+returns), `levels.test` (the 40 seeds' scripted player goes down and sees the Crystal Hall),
+`mine.test` (a mine at depth 2 links through the down cell and the mouth), e2e `deep.spec`.
+
+Decided along the way:
+
+- No save change: `me.depth`, `Placed.depth` and journal depths already allow any depth from
+  1, and the firedamp is a journal entry at depth 1 on the way down, named Firedamp there.
+- The first try without the lamp succeeds as a move (it writes the journal, which toasts);
+  every later one is refused with the same sentence, which the app toasts. Both open the
+  way's sheet, so the cause and the parts needed are on screen each time.
+- Go down is taken standing on the hole (`CAVES.downReach` 0.75), not from the mouth's 1.6:
+  with the wider reach the big button said Go down on the cells round it and took Dig here
+  away (the dig e2e caught it). Go up uses the same reach.
+- Depth 1 sights are picked among the depth 1 kinds only, so adding the Crystal Hall to the
+  table changes no cave's sight already noted in a journal.
+- The UX review was done by this cycle's own agent, as no fresh subagent could be started
+  here. Fixed: depth 2's floor read flat grey under the white lamp, so it is darker and
+  cooler; the way's sheet said the parts twice, now once as a list; the Go down reach above.
+- Section 16 in a cave by the way down: Dig here, Mine for tin and Go down are the three
+  things to do; the choice is to set a mine on the seam at hand or carry the lamp down to
+  richer seams.
+- Drawing: at the Crystal Hall, 5 draw calls and 71,712 triangles; the budget world is
+  unchanged at 40 and 527,424.

@@ -3,6 +3,8 @@ import { CAVES, LEVELS } from '../../src/balance';
 import { apply, type Action } from '../../src/sim/actions';
 import {
   caveMouthAt,
+  downAt,
+  FIREDAMP,
   caveOf,
   cavesNear,
   mouthNear,
@@ -336,5 +338,68 @@ describe('what lies only below (run 3, cycle 2)', () => {
     const noted = s.journal.filter((e) => e.depth === 1);
     expect(noted).toHaveLength(1);
     expect(sightBelowAt(s, 1, noted[0]!.x, noted[0]!.y)).toEqual(SIGHTS_BELOW[sight.id]);
+  });
+});
+
+describe('the safety lamp and the level below (run 3, cycle 4)', () => {
+  /** Stands at depth 1 on the down cell of the cave under the bike mouth, with `pack`. */
+  const atDown = (seed: number, pack: string[] = []) => {
+    const s0 = newWorld(seed);
+    const cave = caveOf(s0, 1, bikeMouth(s0)!);
+    const s: State = { ...s0, pack, me: { ...cave.down!, facing: 0, depth: 1 } };
+    return { s, cave };
+  };
+
+  it('has in every cave a way down, and depth 2 round it open and joined', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const l = land(seed);
+      const m = bikeMouth(l)!;
+      const cave = caveOf(l, 1, m);
+      const down = cave.down!;
+      expect(down, `seed ${seed}`).toBeTruthy();
+      expect(downAt(l, m)).toEqual(down);
+      expect(cave.open.has(key(down.x, down.y)), `seed ${seed}`).toBe(true);
+      expect(caveMouthAt(l, down.x, down.y)).toBe(false);
+      const deep = caveOf(l, 2, m);
+      expect(deep.open.has(key(down.x, down.y))).toBe(true);
+      expect(deep.open.size, `seed ${seed}`).toBeGreaterThanOrEqual(CAVES.minOpen);
+      // Every cell within the core of the down cell is open, so the floor round it is joined.
+      for (const [x, y] of disc(down.x, down.y, 2))
+        if (Math.hypot(x - down.x, y - down.y) <= CAVES.core)
+          expect(deep.open.has(key(x, y))).toBe(true);
+      // Its own sight: the Crystal Hall.
+      expect(deep.sight?.id, `seed ${seed}`).toBe('crystal-hall');
+    }
+  });
+
+  it('turns back without the lamp, noting firedamp once, and goes down with it', () => {
+    const { s, cave } = atDown(1);
+    expect(
+      apply({ ...s, me: { ...cave.mouth, facing: 0, depth: 1 } }, { type: 'go-down' }),
+    ).toEqual({ ok: false, reason: 'No way down here' });
+    const turned = move(s, { type: 'go-down' });
+    expect(turned.me).toEqual(s.me);
+    const noted = turned.journal.filter((e) => e.depth === 1);
+    expect(noted).toEqual([expect.objectContaining({ ...cave.down, depth: 1 })]);
+    expect(sightBelowAt(turned, 1, cave.down!.x, cave.down!.y)).toEqual(FIREDAMP);
+    // Every try after says why, and notes nothing more.
+    expect(apply(turned, { type: 'go-down' })).toEqual({ ok: false, reason: FIREDAMP.said });
+    // With the lamp the way opens, and the explorer comes up the same way.
+    const lit = { ...turned, pack: ['safety-lamp'] };
+    const down = move(lit, { type: 'go-down' });
+    expect(down.me).toMatchObject({ ...cave.down, depth: 2 });
+    expect(apply(down, { type: 'go-down' }).ok).toBe(false);
+    expect(apply(down, { type: 'go-out' }).ok).toBe(false);
+    const up = move(down, { type: 'go-up' });
+    expect(up.me).toMatchObject({ ...cave.down, depth: 1 });
+    expect(apply(up, { type: 'go-up' }).ok).toBe(false);
+  });
+
+  it('has richer seams at depth 2 than at depth 1', () => {
+    const l = land(1);
+    const share = (d: number) =>
+      disc(0, 0, 60).filter(([x, y]) => seamAt({ ...l }, d, x, y) !== null).length;
+    // Far from mouths every cell is rock, so the count is the share of the seed's seams.
+    expect(share(2)).toBeGreaterThan(share(1) * (CAVES.richer - 0.3));
   });
 });

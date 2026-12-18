@@ -791,6 +791,24 @@ section 6):
   in the cave as props, a windlass and a cart, in the cave's merged mesh. Below,
   the button says Look closer at a mine in reach, and its seam is not mined by
   hand.
+- The level below (run 3, cycle 4): each depth 1 cave has one way down
+  (`downAt`), a floor cell `CAVES.downFrom` to `CAVES.downTo` from its mouth that
+  is no mouth and not the sight, drawn as a dark hole with a timber collar and a
+  ladder. There the big button says Go down. Without the safety lamp the
+  explorer stays, the toast says "The lantern flame leaps tall and blue:
+  firedamp, a gas that burns. You turn back." every time, the journal notes
+  Firedamp once, and the sheet "A way down" lists the lamp's parts, each "you
+  carry it" or its hint. With the lamp (made at a workbench from wire gauze and
+  an oil font; it counts, as it reaches somewhere new) Go down moves the
+  explorer to depth 2 on the same cell, and Go up there brings them back. Depth
+  2 is `openAt` with its own salt, always open within `CAVES.core` of each way
+  down; its cave is the floor joined to the way down. Its sight is the Crystal
+  Hall ("White beams of gypsum longer than a man, grown in hot water over half
+  a million years."), drawn as pale prisms; its seams are `CAVES.richer` times
+  as common. A mine at depth 2 links up through the way down and on through the
+  mouth. Drawn in the same cave view with cooler walls and the lamp's whiter
+  light, no daylight, and no added draw calls. No save change: depths 1 and up
+  were already allowed.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

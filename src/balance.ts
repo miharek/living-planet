@@ -903,4 +903,13 @@ export const CAVES = {
   workingGives: { stone: 4, ore: 2 },
   sightFrom: 3,
   sees: 3,
+  /**
+   * Run 3, cycle 4: each depth 1 cave has one way down, a floor cell `downFrom` to `downTo`
+   * from its mouth, taken from within `downReach` of it (standing on it, so the dig button
+   * stays on the cells round it); at depth 2 seams are `richer` times as common.
+   */
+  downFrom: 2,
+  downReach: 0.75,
+  downTo: 6,
+  richer: 1.6,
 };

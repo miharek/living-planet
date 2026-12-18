@@ -37,14 +37,18 @@ export const mouthNear = (land: Land, x: number, y: number, r = CAVES.reach) =>
   mouthsNear(land, x, y, r)[0] ?? null;
 
 /**
- * Whether the cave cell (x, y) at `depth` is open floor: near a mouth always, and farther out,
- * where the seed's noise opens it, less so toward the window's rim. Rock everywhere else.
+ * Whether the cave cell (x, y) at `depth` is open floor: near a mouth always (at depth 2, near
+ * a way down), and farther out, where the seed's noise opens it, less so toward the window's
+ * rim. Rock everywhere else.
  */
 export function openAt(land: Land, depth: number, x: number, y: number): boolean {
-  const mouth = mouthNear(land, x, y, CAVES.window);
+  const mouths = mouthsNear(land, x, y, CAVES.window);
+  const mouth = mouths[0];
   if (!mouth) return false;
   const d = Math.hypot(mouth.x - x, mouth.y - y);
-  if (d <= CAVES.core) return true;
+  const core = (a: { x: number; y: number } | null) =>
+    !!a && Math.hypot(a.x - x, a.y - y) <= CAVES.core;
+  if (depth === 1 ? core(mouth) : mouths.some((m) => core(caveOf(land, 1, m).down))) return true;
   const n = valueNoise(
     land.seed ^ OPEN_SALT ^ (depth * DEPTH_STEP),
     x / CAVES.scale,
@@ -76,6 +80,7 @@ export function goIn(state: State): State {
 /** Null if the explorer can come up here, otherwise the one reason they cannot. */
 export function cannotGoOut(state: State): string | null {
   if (depthOf(state) === 0) return 'You are on the surface';
+  if (depthOf(state) > 1) return 'The way up is where you came down';
   return mouthNear(state, state.me.x, state.me.y) ? null : 'The way out is at the cave mouth';
 }
 
@@ -90,6 +95,7 @@ export function goOut(state: State): State {
 const SEAM_SALT = 0x6c8e9cf5;
 const SIGHT_SALT = 0x1f83d9ab;
 const WORKING_SALT = 0x5be0cd19;
+const DOWN_SALT = 0x3c6ef372;
 
 /** A cave cell's key in saves: "depth:x,y". */
 export const below = (depth: number, x: number, y: number) => `${depth}:${key(x, y)}`;
@@ -109,7 +115,9 @@ export const SEAMS: Record<SeamId, { name: string; said: string }> = {
 
 /** The seam in the solid cave cell (x, y) at `depth`, from the seed alone, or null. */
 export function seamAt(land: Land, depth: number, x: number, y: number): SeamId | null {
-  let r = hash2(land.seed ^ SEAM_SALT ^ (depth * DEPTH_STEP), x, y);
+  // Deeper, richer (run 3, cycle 4).
+  let r =
+    hash2(land.seed ^ SEAM_SALT ^ (depth * DEPTH_STEP), x, y) / (depth > 1 ? CAVES.richer : 1);
   for (const [id, share] of Object.entries(CAVES.seams) as [SeamId, number][]) {
     if (r < share) return openAt(land, depth, x, y) ? null : id;
     r -= share;
@@ -117,19 +125,28 @@ export function seamAt(land: Land, depth: number, x: number, y: number): SeamId 
   return null;
 }
 
-/** The sights below, one a cave, each with a name and a sentence (screen rule 3). */
+/** The sights below, one a cave, each with a name and a sentence (screen rule 3), by depth. */
 export const SIGHTS_BELOW = {
   'drip-hall': {
     name: 'The Drip Hall',
     said: 'Stone icicles a thousand years in the growing, each from one drop at a time.',
+    depth: 1,
   },
   'organ-pipes': {
     name: 'The Organ Pipes',
     said: 'Stone columns stand in a row, and each rings its own note when you tap it.',
+    depth: 1,
   },
   'frost-throat': {
     name: 'The Frost Throat',
     said: 'White crystals bristle from the rock like frost on a window, and never melt.',
+    depth: 1,
+  },
+  // Run 3, cycle 4: the sight of depth 2, after the gypsum beams of Naica.
+  'crystal-hall': {
+    name: 'The Crystal Hall',
+    said: 'White beams of gypsum longer than a man, grown in hot water over half a million years.',
+    depth: 2,
   },
 };
 export type SightBelowId = keyof typeof SIGHTS_BELOW;
@@ -140,9 +157,13 @@ export const WORKING = {
   said: 'A dead-end passage cut by an older people, its roof still held on blackened props.',
 };
 
-/** A cave: its mouth, the open floor joined to it, its old working and its sight. */
+/**
+ * A cave: its mouth, the open floor joined to it (at depth 2, joined to the way down), its old
+ * working, its sight, and at depth 1 its way down (run 3, cycle 4).
+ */
 export interface Cave {
   mouth: { x: number; y: number };
+  down: { x: number; y: number } | null;
   open: Set<string>;
   working: { x: number; y: number } | null;
   sight: { x: number; y: number; id: SightBelowId } | null;
@@ -162,11 +183,14 @@ export function caveOf(land: Land, depth: number, mouth: { x: number; y: number 
   const id = `${land.seed} ${below(depth, mouth.x, mouth.y)}`;
   const known = caves.get(id);
   if (known) return known;
-  const near = (x: number, y: number, r: number) => Math.hypot(x - mouth.x, y - mouth.y) <= r;
+  // At depth 2 the cave opens round the way down from depth 1 (run 3, cycle 4).
+  const from = depth === 1 ? mouth : caveOf(land, 1, mouth).down;
+  if (!from) return { mouth, down: null, open: new Set(), working: null, sight: null };
+  const near = (x: number, y: number, r: number) => Math.hypot(x - from.x, y - from.y) <= r;
   const isOpen = (x: number, y: number) => openAt(land, depth, x, y);
   // The open floor joined to the mouth.
-  const open = new Set([key(mouth.x, mouth.y)]);
-  const queue: [number, number][] = [[mouth.x, mouth.y]];
+  const open = new Set([key(from.x, from.y)]);
+  const queue: [number, number][] = [[from.x, from.y]];
   for (let i = 0; i < queue.length; i++) {
     const [x, y] = queue[i]!;
     for (const [dx, dy] of STEPS) {
@@ -205,11 +229,20 @@ export function caveOf(land: Land, depth: number, mouth: { x: number; y: number 
   // The sight stands on the floor away from the mouth.
   const floor = [...open].map(cellOf).filter(([x, y]) => !near(x, y, CAVES.sightFrom));
   const at = pick(floor, salt ^ SIGHT_SALT);
-  const kinds = Object.keys(SIGHTS_BELOW) as SightBelowId[];
+  const kinds = (Object.keys(SIGHTS_BELOW) as SightBelowId[]).filter(
+    (k) => SIGHTS_BELOW[k].depth === depth,
+  );
   // Of a kind its own cell picks, so mouths that share a cave name it alike.
   const kind = at && kinds[Math.floor(hash2(salt ^ SIGHT_SALT, at[1], at[0]) * kinds.length)]!;
+  // The way down: a floor cell a little in from the mouth, not a mouth or the sight.
+  const ways = [...open]
+    .map(cellOf)
+    .filter(([x, y]) => near(x, y, CAVES.downTo) && !near(x, y, CAVES.downFrom - 0.01))
+    .filter(([x, y]) => !caveMouthAt(land, x, y) && !(at && at[0] === x && at[1] === y));
+  const down = depth === 1 ? pick(ways, salt ^ DOWN_SALT) : null;
   const cave: Cave = {
     mouth,
+    down: down && { x: down[0], y: down[1] },
     open,
     working: w && { x: w[0], y: w[1] },
     sight: at && { x: at[0], y: at[1], id: kind! },
@@ -282,12 +315,16 @@ export function seeBelow(state: State): Entry[] {
   return [...state.journal, ...seen.map((s) => ({ x: s.x, y: s.y, day, by: 'You', depth }))];
 }
 
-/** The sight below on (x, y) at `depth`, with its name and sentence, or null. */
+/**
+ * The sight below on (x, y) at `depth`, with its name and sentence, or null. A way down is
+ * noted as the firedamp that turned the explorer back there (run 3, cycle 4).
+ */
 export function sightBelowAt(land: Land, depth: number, x: number, y: number) {
   const cave = cavesNear(land, depth, x, y, CAVES.window).find(
     (c) => c.sight?.x === x && c.sight.y === y,
   );
-  return cave ? SIGHTS_BELOW[cave.sight!.id] : null;
+  if (cave) return SIGHTS_BELOW[cave.sight!.id];
+  return depth === 1 && isDown(land, x, y) ? FIREDAMP : null;
 }
 
 /* Run 3, cycle 3: the mine. */
@@ -316,11 +353,73 @@ export function mouthsFrom(state: State, depth: number, x: number, y: number) {
       // Open floor lies within a cave's window of its mouth, so the way does too.
       if (seen.has(key(nx, ny)) || Math.hypot(nx - x, ny - y) > 2 * CAVES.window) continue;
       if (!openBelow(state, depth, nx, ny)) continue;
-      if (caveMouthAt(state, nx, ny)) out.push({ x: nx, y: ny });
+      // At depth 2 the way leads up the way down, and on from there (run 3, cycle 4).
+      if (depth === 1 && caveMouthAt(state, nx, ny)) out.push({ x: nx, y: ny });
+      if (depth > 1 && isDown(state, nx, ny))
+        for (const m of mouthsFrom(state, depth - 1, nx, ny))
+          if (!out.some((o) => o.x === m.x && o.y === m.y)) out.push(m);
       seen.add(key(nx, ny));
       queue.push([nx, ny]);
     }
   }
   ways.set(id, out);
   return out;
+}
+
+/* Run 3, cycle 4: the safety lamp and the level below. */
+
+/** What turns the explorer back at a way down without the lamp (screen rule 3). */
+export const FIREDAMP = {
+  name: 'Firedamp',
+  said: 'The lantern flame leaps tall and blue: firedamp, a gas that burns. You turn back.',
+};
+
+/** The way down from the depth 1 cave under `mouth`, from the seed alone, or null. */
+export const downAt = (land: Land, mouth: { x: number; y: number }) => caveOf(land, 1, mouth).down;
+
+/** The way down within `r` of (x, y), or null. */
+export const downNear = (land: Land, x: number, y: number, r = CAVES.downReach) =>
+  mouthsNear(land, x, y, CAVES.downTo + r)
+    .map((m) => downAt(land, m))
+    .find((d) => d && Math.hypot(d.x - x, d.y - y) <= r) ?? null;
+
+/** Whether (x, y) at depth 1 is a way down. */
+const isDown = (land: Land, x: number, y: number) => {
+  const d = downNear(land, x, y, 0);
+  return !!d && d.x === x && d.y === y;
+};
+
+/** Whether the explorer has been turned back at the way down `d`. */
+const turnedBack = (state: State, d: { x: number; y: number }) =>
+  state.journal.some((e) => e.depth === 1 && e.x === d.x && e.y === d.y);
+
+/** Null if the explorer can try the way down here, otherwise the one reason they cannot. */
+export function cannotGoDown(state: State): string | null {
+  if (depthOf(state) !== 1) return 'No way down here';
+  const d = downNear(state, state.me.x, state.me.y);
+  if (!d) return 'No way down here';
+  return !state.pack.includes('safety-lamp') && turnedBack(state, d) ? FIREDAMP.said : null;
+}
+
+/**
+ * Goes down the way in reach with the safety lamp; without it, the firedamp turns the
+ * explorer back, noted in the journal the first time.
+ */
+export function goDown(state: State): State {
+  const d = downNear(state, state.me.x, state.me.y)!;
+  if (state.pack.includes('safety-lamp')) return { ...state, me: { ...state.me, ...d, depth: 2 } };
+  const entry = { ...d, day: clock(state).day, by: 'You', depth: 1 };
+  return { ...state, journal: [...state.journal, entry] };
+}
+
+/** Null if the explorer can climb up here, otherwise the one reason they cannot. */
+export function cannotGoUp(state: State): string | null {
+  if (depthOf(state) < 2) return 'No way up here';
+  return downNear(state, state.me.x, state.me.y) ? null : 'The way up is where you came down';
+}
+
+/** Climbs up onto the way down's own cell, at depth 1. */
+export function goUp(state: State): State {
+  const d = downNear(state, state.me.x, state.me.y)!;
+  return { ...state, me: { ...state.me, ...d, depth: 1 } };
 }

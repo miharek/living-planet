@@ -35,6 +35,8 @@ import {
   readyIn,
 } from '../sim/plans';
 import { Cost } from './Cost';
+import { depthOf, downNear, FIREDAMP } from '../sim/caves';
+import { hint, PARTS, RECIPES } from '../sim/recipes';
 import { exploreCost } from '../sim/explore';
 import { cannotSend, scoutFor, tripTo } from '../sim/scouts';
 import { personAt, placeLine, placeName } from '../sim/names';
@@ -100,7 +102,37 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
   let body;
   // A mine below is shown whatever lies over it (run 3, cycle 3).
   const below = index >= 0 && !!s.buildings[index]!.depth;
-  if (!below && !land.has(key(t.x, t.y))) {
+  // The way down to depth 2, and what it needs (run 3, cycle 4).
+  const down = depthOf(s) === 1 ? downNear(s, t.x, t.y, 0) : null;
+  if (down) {
+    title = 'A way down';
+    const lit = s.pack.includes('safety-lamp');
+    const parts = RECIPES['safety-lamp'].parts;
+    body = lit ? (
+      <>
+        <p class="status">
+          A narrow shaft drops into the dark. Inside its gauze your safety lamp burns small and
+          steady: the way down is open.
+        </p>
+        <button class="primary" onClick={() => act({ type: 'go-down' })}>
+          Go down
+        </button>
+      </>
+    ) : (
+      <>
+        <p class="status">A narrow shaft drops into the dark. {FIREDAMP.said}</p>
+        <p class="note">A safety lamp burns safe in it. Make one at a workbench from:</p>
+        <ul class="missing">
+          {parts.map((p) => (
+            <li key={p}>
+              {PARTS[p].name}:{' '}
+              {s.pack.includes(p) ? 'you carry it' : `not found yet, ${hint(s, { part: p })}`}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  } else if (!below && !land.has(key(t.x, t.y))) {
     title = 'Unknown land';
     const cost = { supplies: exploreCost(t.x, t.y) };
     // Short of supplies is said as when it will be ready, never as a refusal (REWORK R2).
