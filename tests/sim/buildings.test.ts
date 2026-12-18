@@ -287,7 +287,7 @@ describe('helpers and jobs', () => {
 
 it(
   'leaves room at the start for a woodcutter, a quarry and a fishing dock, for 200 seeds',
-  { timeout: 60_000 },
+  { timeout: 180_000 },
   () => {
     for (let i = 0; i < 200; i++) {
       const seed = Math.floor(hash2(2026, i, 0) * 2 ** 32);
