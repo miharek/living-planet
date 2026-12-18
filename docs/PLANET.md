@@ -672,6 +672,9 @@ Society:
 - Families, children who grow up with purposes of their own, people who
   move between towns.
 - Towns that join in a league, with a shared speaker.
+- An envoy: a helper who goes to live in another town for a season. While
+  they stay, its standing cannot fall below wary, and they come home with its
+  news.
 
 Learning:
 
@@ -683,6 +686,8 @@ Learning:
 - A weather station that lets the player read tomorrow's sky.
 - A lead line with tallow in its foot: a sounding reads the depth and brings
   up the sea bed, sand, shell or mud, and marks it on the chart.
+- Tally sticks: a debt or a promise notched on a stick split in two, one half
+  for each side, so neither can change it alone. The standing page shows them.
 
 Conflict:
 
@@ -696,6 +701,13 @@ Conflict:
 - A sparring ground where guards and the player practise.
 - Laws on what wardens may do, voted by the town.
 - A company that returns with stories, and with people changed by them.
+- Word travels at the pace of a rider or a ship: a wrong done to one town
+  reaches the others days later, by how far off they are, and amends sent
+  first soften it.
+- Watchtowers in sight of one another as a beacon chain: a fire lit at the
+  far one carries a warning home in moments, and maps the land between.
+- A ditch and bank dug round the town from cleared cells, as the old hill
+  forts were: the cheapest first wall.
 
 Nature:
 
@@ -716,6 +728,8 @@ Trade:
 - Deals with a speaker that last a year and can be kept or broken.
 - A harbour on another continent, built from goods the ship carries there:
   the first plan the player places away from home's land.
+- A fair day in each town when the market peace holds: no grievance is
+  pressed, and amends cost half.
 
 Making:
 
