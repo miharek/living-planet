@@ -211,7 +211,7 @@ function stepOf(state: State, t: number): number {
 export const troubleOf = (state: State, t = 0): Trouble => TROUBLE[stepOf(state, t)]!;
 
 /** The latest wrong done to town `t`, as it says it: "you felled trees in the Alder Wood". */
-function grievance(state: State, t: number): string {
+export function grievance(state: State, t: number): string {
   const cause = bondOf(state, t).acts.findLast((a) => a.delta < 0)?.cause ?? 'You wronged them.';
   return `${cause[0]!.toLowerCase()}${cause.slice(1)}`.replace(/\.$/, '');
 }

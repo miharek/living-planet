@@ -702,6 +702,29 @@ section 6):
   moved, lowest first, with the newest cause and its day; the ledger counts
   "People: 3 content, 2 restless, 0 unhappy.". Only the player's acts move it:
   nothing changes while away.
+- The watchtower (run 2, cycle 4): a recipe known from the start, `level: 1`, set
+  down by hand like a shipyard, costing 30 wood and 6 stone and two level 1 parts
+  placed by the seed last in the table: a lookout platform (ruins, cairns) and a
+  long ladder (ruins, driftwood). Its sheet has "Post a guard" / "Call the guard
+  down" (the `guard` action) under "A guard makes nothing: one less hand at
+  work."; `guards` (save version 18, older saves `[]`) holds the towers' cells
+  "x,y". Each guard is one hand fewer in `staffed` and counts as used in
+  `helpers`; posting needs a home with someone in it, and maps every chunk within
+  `WATCH.sight` (44) cells of the tower. Pulling the tower down calls its guard
+  down. Drawn as a tall timber tower, merged with the few-standing kinds, with a
+  helper standing on the platform while guarded.
+- Pilfering, the one hostile act (run 2, cycle 4): only a town whose market is
+  closed to the player, only once `WATCH.home` (a game day) has passed since
+  `homeSince` (the game time of the last step as long as an away report; save 18
+  sets it to the save's time), only at night by the home clock, at most once a
+  night, only on a night whose seeded roll (seed, night, town) falls under
+  `WATCH.chance` (0.6), and never while any guard is posted. It takes
+  `WATCH.share` (a tenth, rounded down, at least 1) of one store chosen by the
+  seed, never parts, vehicles or buildings, and keeps it in `pilfers` (the last
+  `WATCH.kept`, 12): "At night people from Hazelwick took 12 wood. They have not
+  forgiven you: you felled trees in the Alder Wood.". A toast and the journal say
+  it. Amends end it, as the market opens. Nothing is taken while away, so the
+  away report never has one.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

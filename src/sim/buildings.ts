@@ -37,6 +37,8 @@ interface Rules {
    * passed over by the one button.
    */
   laid?: true;
+  /** A guard may be posted on it (run 2, cycle 4). */
+  watch?: true;
 }
 
 const RULES: Record<BuildingId, Rules> = {
@@ -207,6 +209,13 @@ const RULES: Record<BuildingId, Rules> = {
     placedOn: ['grass', 'sand'],
     needsNearby: 'water',
     crafted: true,
+  },
+  watchtower: {
+    name: 'Watchtower',
+    does: 'A tall timber tower with a lookout on top. A guard posted there sees far, and keeps thieves off the stores.',
+    placedOn: ['grass', 'sand'],
+    crafted: true,
+    watch: true,
   },
 };
 
@@ -440,7 +449,10 @@ export function caps(state: State): Record<Resource, number> {
  * A resting building takes none, so they go to the next in line.
  */
 export function staffed(state: State): boolean[] {
-  let free = state.buildings.reduce((n, b) => n + BUILDINGS[b.type].homes * level(b), 0);
+  // Each guard posted is one hand less at work (run 2, cycle 4).
+  let free =
+    state.buildings.reduce((n, b) => n + BUILDINGS[b.type].homes * level(b), 0) -
+    state.guards.length;
   return state.buildings.map((b) => {
     const need = workersOf(b);
     if (b.resting || need > free) return false;

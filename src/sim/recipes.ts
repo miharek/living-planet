@@ -123,6 +123,17 @@ export const PARTS = {
     said: 'It rings when you flick it, and bends back true.',
     at: [],
   },
+  // Run 2, cycle 4: the watchtower's parts, last, so every earlier thing lies where it did.
+  'lookout-platform': {
+    name: 'A lookout platform',
+    said: 'A square of split logs on four stout joists, a rail round three sides.',
+    at: ['ruins', 'cairn'],
+  },
+  ladder: {
+    name: 'A long ladder',
+    said: 'Two straight ash poles and twenty rungs, pegged, not nailed.',
+    at: ['ruins', 'driftwood'],
+  },
 } satisfies Record<string, { name: string; said: string; at: FindId[] }>;
 export type PartId = keyof typeof PARTS;
 
@@ -350,6 +361,17 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     at: 'workbench',
     known: false,
     level: 4,
+  },
+  // Run 2, cycle 4: the first defence.
+  watchtower: {
+    name: 'Watchtower',
+    does: 'A platform up a long ladder, set down beside you. Post a guard there: they see far, and keep thieves off the stores, but make nothing.',
+    how: 'A lookout high up sees over trees and hedges to where people come and go. Towns kept a watch on walls and towers through the night, and a thief who knows someone is looking will try somewhere else. The watch was a job like any other, taken in turns, and the hands it took were hands not in the fields.',
+    makes: { building: 'watchtower' },
+    parts: ['lookout-platform', 'ladder'],
+    at: null,
+    known: true,
+    level: 1,
   },
 };
 

@@ -289,6 +289,9 @@ export function roomModel(type: WalledId, wide: boolean) {
 /** A walled building whole, roof and all: as it stands from outside, and as a plan. */
 const whole = (type: WalledId) => roomModel(type, false).closed;
 
+/** How high a watchtower's platform stands: where its guard is drawn. */
+export const TOWER_TOP = 0.9;
+
 export const buildingModels = {
   hut: () => whole('hut'),
   woodcutter: () =>
@@ -610,7 +613,46 @@ export const buildingModels = {
       box(0.05, 0.36, 0.05, 0.32, 0, -0.28, P.trunk),
       box(0.1, 0.05, 0.1, 0.32, 0.08, -0.28, '#CDB98A'),
     ),
+  // A tall thin timber tower: four legs splayed in a little, cross braces, a railed platform
+  // at TOWER_TOP under a pointed roof, and a long ladder up the front (run 2, cycle 4).
+  watchtower: () =>
+    merge(
+      ...[
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ].map(([sx, sz]) =>
+        paint(
+          new BoxGeometry(0.045, TOWER_TOP, 0.045)
+            .translate(0, TOWER_TOP / 2, 0)
+            .rotateX(sz! * 0.05)
+            .rotateZ(-sx! * 0.05)
+            .translate(sx! * 0.14, 0, sz! * 0.14),
+          P.trunk,
+        ),
+      ),
+      ...[0.3, 0.6].flatMap((y) => [
+        box(0.3, 0.025, 0.025, 0, y, -0.13, P.plank),
+        box(0.3, 0.025, 0.025, 0, y, 0.13, P.plank),
+      ]),
+      box(0.4, 0.04, 0.4, 0, TOWER_TOP, 0, P.plank, P.trunk),
+      box(0.4, 0.1, 0.02, 0, TOWER_TOP + 0.04, -0.19, P.trunk),
+      box(0.02, 0.1, 0.4, -0.19, TOWER_TOP + 0.04, 0, P.trunk),
+      box(0.02, 0.1, 0.4, 0.19, TOWER_TOP + 0.04, 0, P.trunk),
+      pyramid(0.5, 0.16, 0, TOWER_TOP + 0.3, 0, P.roofs[1]),
+      merge(
+        ...[-0.06, 0.06].map((x) => box(0.02, TOWER_TOP + 0.04, 0.02, x, 0, 0, P.plank)),
+        ...[0.15, 0.35, 0.55, 0.75].map((y) => box(0.12, 0.015, 0.015, 0, y, 0, P.plank)),
+      )
+        .rotateX(-0.22)
+        .translate(0, 0, 0.4),
+    ),
 } satisfies Record<string, () => BufferGeometry>;
+
+/** A watchtower with its guard standing on the platform (run 2, cycle 4). */
+export const guardedTower = () =>
+  merge(buildingModels.watchtower(), helper().translate(0, TOWER_TOP + 0.04, 0));
 
 /** The drill's bit and its turning wheel, turned about y by the drawing clock (scene.ts). */
 export const drillBit = () =>
@@ -801,9 +843,10 @@ export const helper = (shirt: string = P.shirt) =>
     paint(new CylinderGeometry(0.024, 0.03, 0.05, 8).translate(0, 0.075, 0), shirt),
     paint(new BoxGeometry(0.012, 0.042, 0.014).translate(-0.034, 0.075, 0), shirt),
     paint(new BoxGeometry(0.012, 0.042, 0.014).translate(0.034, 0.075, 0), shirt),
-    paint(new SphereGeometry(0.025, 10, 8).translate(0, 0.118, 0), P.skin),
+    // Few segments: a head is a few pixels across, and a hundred are drawn (run 2, cycle 4).
+    paint(new SphereGeometry(0.025, 8, 6).translate(0, 0.118, 0), P.skin),
     paint(
-      new SphereGeometry(0.027, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(
+      new SphereGeometry(0.027, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(
         0,
         0.121,
         -0.003,

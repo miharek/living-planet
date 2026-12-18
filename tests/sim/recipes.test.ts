@@ -31,13 +31,13 @@ function withBench(state = rich(1, 100)): State {
 }
 
 describe('recipes', () => {
-  it('start with the tools, workbench, campfire, machines, workshop, bike, improvements, roads, garage, car, shipyard, boat and ship known', () => {
+  it('start with the tools, workbench, campfire, machines, workshop, bike, improvements, roads, garage, car, shipyard, boat, ship and watchtower known', () => {
     const fresh = newWorld(1);
     expect(ids.filter((id) => knows(fresh, id)).sort()).toEqual(
       [
         ...['campfire', 'pickaxe', 'stone-axe', 'workbench', 'furnace', 'drill', 'belt'],
         ...['workshop', 'bike', 'cottage', 'logging-camp'],
-        ...['road', 'garage', 'car', 'shipyard', 'boat', 'ship'],
+        ...['road', 'garage', 'car', 'shipyard', 'boat', 'ship', 'watchtower'],
       ].sort(),
     );
     expect(fresh.pack).toEqual([]);

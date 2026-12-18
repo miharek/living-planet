@@ -143,14 +143,20 @@ describe('the second people, across the sea (run 1, cycle 4)', { timeout: 120_00
   });
 
   it('leaves the first neighbour where it was, with the same offers, on seeds 1 to 3', () => {
+    // The watchtower's parts (run 2, cycle 4) are level 1 things a town may hold like any
+    // other, so on seeds 1 and 3 a lookout platform now takes a place among the three.
     const was = [
       {
         at: { x: -46, y: 42 },
-        offers: ['whetstone', 'bone-hook', 'wheels'],
+        offers: ['lookout-platform', 'whetstone', 'bone-hook'],
         teaches: 'fishing-rod',
       },
       { at: { x: 66, y: 9 }, offers: ['axle', 'whetstone', 'wheels'], teaches: 'handcart' },
-      { at: { x: 51, y: 2 }, offers: ['wheels', 'axle', 'chain'], teaches: 'fishing-rod' },
+      {
+        at: { x: 51, y: 2 },
+        offers: ['wheels', 'lookout-platform', 'axle'],
+        teaches: 'fishing-rod',
+      },
     ];
     for (const [i, w] of was.entries()) {
       const s = newWorld(i + 1);

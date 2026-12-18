@@ -189,6 +189,8 @@ export const RECIPE_NUMBERS = {
   ship: { wood: 80, metal: 20 },
   // Run 1, cycle 4: from the people across the sea.
   'bow-saw': { wood: 10, metal: 4 },
+  // Run 2, cycle 4: the first defence.
+  watchtower: { wood: 30, stone: 6 },
 };
 
 /**
@@ -337,6 +339,7 @@ export const BUILDING_NUMBERS = {
   road: { cost: RECIPE_NUMBERS.road },
   garage: { cost: RECIPE_NUMBERS.garage },
   shipyard: { cost: RECIPE_NUMBERS.shipyard },
+  watchtower: { cost: RECIPE_NUMBERS.watchtower },
 };
 
 /**
@@ -837,3 +840,17 @@ export const TOWNS: {
     ],
   },
 ];
+
+/**
+ * The watchtower and the guard (run 2, cycle 4). A guard maps chunks within `sight` cells of
+ * the tower. A town whose market is closed may, after the player has been home `home` seconds,
+ * on a night whose roll falls under `chance`, take `share` of one store; the last `kept` are
+ * remembered for the journal.
+ */
+export const WATCH = {
+  sight: 44,
+  home: DAY_SECONDS,
+  chance: 0.6,
+  share: 0.1,
+  kept: 12,
+};

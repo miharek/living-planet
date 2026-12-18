@@ -185,6 +185,16 @@ function Journal({ state: s, show }: Props) {
       </li>,
     ];
   });
+  // Stores taken at night by a wronged town, newest first, each with its cause (run 2, cycle 4).
+  const taken = [...s.pilfers].reverse().map((p) => (
+    <li key={`pilfer ${p.night}`}>
+      <strong>Stores taken in the night</strong>
+      <span>{p.line}</span>
+      <span class="note">
+        The night of day {p.day}. A guard on a watchtower, or amends, stops it.
+      </span>
+    </li>
+  ));
   // Each land across the sea, landed on, follows (run 1, the seas).
   const lands = [...s.landfalls].reverse().map((l) => {
     const { name, line } = landName(s.seed, landmassOf(s, l.x, l.y) ?? 0);
@@ -199,13 +209,14 @@ function Journal({ state: s, show }: Props) {
       </li>
     );
   });
-  if (!list.length && !town.length && !lands.length)
+  if (!list.length && !town.length && !lands.length && !taken.length)
     return (
       <p>Nothing yet. Walk out or send a scout into the mist, and what is found is written here.</p>
     );
   return (
     <ul class="journal">
       {town}
+      {taken}
       {lands}
       {list.map((e) => {
         const kind = placeAt(s, e.x, e.y)!;

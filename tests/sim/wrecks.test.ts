@@ -117,7 +117,8 @@ describe('wrecks and reefs (run 1, the seas)', () => {
           k,
         ]),
       );
-      for (const part of SHIP_PARTS) delete now[part];
+      // The ship's parts, and the watchtower's after them (run 2, cycle 4), came later.
+      for (const part of [...SHIP_PARTS, ...RECIPES.watchtower.parts]) delete now[part];
       expect(now, `seed ${seed}`).toEqual(before[seed]);
     }
   });

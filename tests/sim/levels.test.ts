@@ -107,7 +107,10 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
             got = move(got, { type: 'craft', recipe: RECIPES[id].at as RecipeId, ...bench });
           }
           expect(missing(got, id), `seed ${seed}, ${id}`).toEqual([]);
-          move(got, { type: 'craft', recipe: id });
+          // A building, as the watchtower is (run 2, cycle 4), is set down where it can stand.
+          const makes = RECIPES[id].makes;
+          const where = 'building' in makes ? craftSpot(got, makes.building)! : {};
+          move(got, { type: 'craft', recipe: id, ...where });
         }
         // Every thing placed at a find has a find of its own; level 4 is held only in a market.
         const placed = LEVELLED.filter((l) => l.level in LEVELS);

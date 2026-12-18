@@ -24,7 +24,7 @@ import { awayReport, type AwayReport } from './sim/explore';
 import { cannotEat, dawnCame, live, localHour, worn } from './sim/night';
 import { glowAt } from './render/lighting';
 import { newWorld, type State } from './sim/state';
-import { clock, season } from './sim/time';
+import { clock, nights, season } from './sim/time';
 import {
   disc,
   frontier,
@@ -388,6 +388,17 @@ effect(() => {
   if (lines.length) toasts.value = [...lines, ...toasts.peek()];
 });
 
+// Stores taken at night by a wronged town, said with the cause (run 2, cycle 4). None can be
+// taken while away, so these only come in play.
+const pilfers = computed(() => state.value.pilfers);
+// One taken this very night, as the game opened, is said too.
+let pilfered = nights(state.peek()) - 1;
+effect(() => {
+  const fresh = pilfers.value.filter((p) => p.night > pilfered);
+  pilfered = pilfers.value.at(-1)?.night ?? pilfered;
+  if (fresh.length) toasts.value = [...fresh.map((p) => p.line), ...toasts.peek()];
+});
+
 // A toast for each place a scout comes upon, naming who found it (REWORK R3).
 const passing = new Set<string>();
 const journal = computed(() => state.value.journal);
@@ -523,6 +534,8 @@ const plans = computed(() =>
     })
     .join('|'),
 );
+// The towers with a guard posted, drawn with the guard on top (run 2, cycle 4).
+const guards = computed(() => state.value.guards.join(' '));
 // Idle depends only on the buildings, so this runs when they or the plans change, not on
 // every tick. Before the land, so the land's first drawing already has the buildings' pads.
 effect(() => {
@@ -533,7 +546,12 @@ effect(() => {
       const [type, x, y, progress] = line.split(' ');
       return { type: type as Placed['type'], x: +x!, y: +y!, progress: +progress! };
     });
-  view.setBuildings(buildings.value, idle(state.peek()), list);
+  view.setBuildings(
+    buildings.value,
+    idle(state.peek()),
+    list,
+    guards.value.split(' ').filter(Boolean),
+  );
   view.setPeople(people(state.peek()));
 });
 // People walk by the game clock (REWORK R4).

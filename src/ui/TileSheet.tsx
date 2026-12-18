@@ -38,6 +38,7 @@ import { exploreCost } from '../sim/explore';
 import { cannotSend, scoutFor, tripTo } from '../sim/scouts';
 import { personAt, placeLine, placeName } from '../sim/names';
 import { groundNote } from '../sim/neighbour';
+import { cannotGuard } from '../sim/watch';
 import { kindAt } from '../sim/gather';
 import { paceOf, workAt, type Pace } from '../sim/works';
 import { boost, learnedWhen, unlocked } from '../sim/insights';
@@ -250,6 +251,11 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
           teaches={teachesAt(s, s.buildings[index]!) * Math.min(hunger(s), warmth(s))}
           wait={(cost) => readyText(readyIn(s, cost), blocked(s, cost))}
           machine={machineLine(s, index)}
+          guard={
+            BUILDINGS[type].watch
+              ? { posted: s.guards.includes(key(t.x, t.y)), why: cannotGuard(s, t.x, t.y) }
+              : null
+          }
         />
       </>
     );
@@ -586,6 +592,8 @@ function BuildingInfo(props: {
   wait: (cost: Partial<Record<Resource, number>>) => string | null;
   /** A machine's line: running, or what it waits for; null for anything else. */
   machine: string | null;
+  /** A watchtower's guard: posted or not, and why one cannot be; null for anything else. */
+  guard: { posted: boolean; why: string | null } | null;
 }) {
   const { type, working, tile, act, now, foodShare, fireShare } = props;
   const pace = (res: Resource) =>
@@ -656,6 +664,10 @@ function BuildingInfo(props: {
   } else if (def.homes) status = `Home for ${def.homes * props.level} helpers`;
   else if (Object.keys(def.storage).length)
     status = `Holds ${holds(def.storage, props.level, ' more')}${keeps(def.keeps * props.level, ' more')}`;
+  else if (props.guard)
+    status = props.guard.posted
+      ? 'A guard keeps watch: no one takes from the stores at night'
+      : 'No guard posted';
   else status = 'A light at night';
   if (props.raise && def.unique) status = `Level ${props.level} · ${status}`;
   if (props.level > 1 && def.unique) status += `, and ${island(def.raised, props.level - 1)}`;
@@ -699,6 +711,19 @@ function BuildingInfo(props: {
             <Cost cost={props.raise.cost} />
           </button>
           {raiseWhy && <p class="why">{[raiseWhy, props.raise.hint].filter(Boolean).join('. ')}</p>}
+        </>
+      )}
+      {props.guard && (
+        <>
+          <p class="upgrade-what">A guard makes nothing: one less hand at work.</p>
+          <button
+            class="primary"
+            disabled={props.guard.why !== null}
+            onClick={(e) => e.detail < 2 && act({ type: 'guard', ...tile })}
+          >
+            {props.guard.posted ? 'Call the guard down' : 'Post a guard'}
+          </button>
+          {props.guard.why && <p class="why">{props.guard.why}</p>}
         </>
       )}
       <div class="menu">

@@ -281,7 +281,8 @@ export interface WorldView {
    * Redraws the buildings, with a grey marker over each idle one, and the plans in their
    * scaffolds. Call when any of them changes.
    */
-  setBuildings(buildings: Placed[], idle: boolean[], plans: PlanView[]): void;
+  /** `guards` are the towers with a guard posted, as "x,y" (run 2, cycle 4). */
+  setBuildings(buildings: Placed[], idle: boolean[], plans: PlanView[], guards?: string[]): void;
   /** Draws each resource's piles at the size given, 0 for empty to 4 for full. */
   setStock(sizes: Record<Resource, number>): void;
   setShadows(on: boolean): void;
@@ -398,6 +399,7 @@ export function createScene(
   let landMeshes: (Mesh | InstancedMesh)[] = [];
   let padKey = '';
   let placed: Placed[] = [];
+  let guardsNow = new Set<string>();
   /** Each building's room, and the one the explorer stands in, or -1 (step 5, rooms). */
   let roomsNow: (Room | null)[] = [];
   let insideNow = -1;
@@ -780,6 +782,7 @@ export function createScene(
   /** A building's model by kind: its type, and for a room "wide" and "low" as they apply. */
   const modelOf = (kind: string): BufferGeometry => {
     const [type, ...rest] = kind.split(' ') as [Placed['type'], ...string[]];
+    if (rest.includes('guard')) return models.guardedTower();
     if (!walled(type)) return models.buildingModels[type]();
     const room = models.roomModel(type as models.WalledId, rest.includes('wide'));
     return rest.includes('open') ? room.open : room.closed;
@@ -1492,7 +1495,9 @@ export function createScene(
       if (!BUILDINGS[b.type].laid) byType.set(b.type, [...(byType.get(b.type) ?? []), b]);
     // Rooms, and kinds that stand only a few times, go in one merged mesh below (P3b: a garage
     // or a workshop must not cost draws of its own).
-    const merged = (b: Placed) => walled(b.type) || (byType.get(b.type)?.length ?? 0) <= FEW;
+    // A watchtower is merged too, so its guard can stand on it (run 2, cycle 4).
+    const merged = (b: Placed) =>
+      walled(b.type) || !!BUILDINGS[b.type].watch || (byType.get(b.type)?.length ?? 0) <= FEW;
     for (const type of [...byType.keys()]) if (merged(byType.get(type)![0]!)) byType.delete(type);
     buildingMeshes = [...byType].map(([type, list]) => {
       let geometry = buildingGeometry.get(type);
@@ -1517,7 +1522,9 @@ export function createScene(
       if (BUILDINGS[b.type].laid || !merged(b)) return [];
       const kind = walled(b.type)
         ? [b.type, b.wide ? 'wide' : '', i === insideNow ? 'open' : ''].join(' ')
-        : b.type;
+        : guardsNow.has(key(b.x, b.y))
+          ? `${b.type} guard`
+          : b.type;
       let geometry = buildingGeometry.get(kind);
       if (!geometry) buildingGeometry.set(kind, (geometry = modelOf(kind)));
       const at = centre(b);
@@ -1728,8 +1735,9 @@ export function createScene(
       sun.castShadow = on;
       requestRender();
     },
-    setBuildings(buildings, idle, plans) {
+    setBuildings(buildings, idle, plans, guards = []) {
       placed = buildings;
+      guardsNow = new Set(guards);
       idleNow = idle;
       plansNow = plans;
       roomsNow = rooms(seed, buildings);

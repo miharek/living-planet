@@ -165,6 +165,19 @@ export interface State extends Land {
    * work in; only those the player has moved (run 2, cycle 3).
    */
   people: Record<string, Standing>;
+  /** Watchtowers with a guard posted, as "x,y" (run 2, cycle 4). */
+  guards: string[];
+  /** The game time the player last came back from away: pilfering waits a day after it. */
+  homeSince: number;
+  /** Stores taken at night by a wronged town, newest last, at most WATCH.kept. */
+  pilfers: Pilfer[];
+}
+
+/** One night's pilfering: which night (nights passed), its day, and the line said. */
+export interface Pilfer {
+  night: number;
+  day: number;
+  line: string;
 }
 
 /** Something the player did that raised or lowered a standing, and on which day. */
@@ -262,5 +275,8 @@ export function newWorld(seed: number): State {
     ],
     landfalls: [],
     people: {},
+    guards: [],
+    homeSince: 0,
+    pilfers: [],
   };
 }

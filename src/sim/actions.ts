@@ -61,6 +61,7 @@ import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
 import { landfallHere } from './sea';
+import { cannotGuard, guard } from './watch';
 
 export { raiseCost };
 
@@ -92,6 +93,8 @@ export type Action =
   | { type: 'learn'; town?: number }
   /** Gives a wronged town the gift it asks, to mend things: town 0 unless named (run 2). */
   | { type: 'amends'; town?: number }
+  /** Posts a guard on the watchtower on (x, y), or calls them down (run 2, cycle 4). */
+  | { type: 'guard'; x: number; y: number }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -168,6 +171,10 @@ function move(state: State, action: Action): Result {
       const t = town(action.town);
       const why = t === null ? 'There is no such town' : cannotAmend(state, t);
       return why ? fail(why) : { ok: true, state: amend(state, t!) };
+    }
+    case 'guard': {
+      const why = cannotGuard(state, action.x, action.y);
+      return why ? fail(why) : { ok: true, state: guard(state, action.x, action.y) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -251,9 +258,17 @@ function remove(state: State, x: number, y: number): Result {
   const cost = costOf(state, type, state.buildings.filter((b) => b.type === type).length - 1);
   for (const [res, n] of Object.entries(cost)) resources[res as Resource] += Math.floor(n / 2);
   const buildings = state.buildings.filter((_, i) => i !== index);
+  // A tower pulled down calls its guard down (run 2, cycle 4).
+  const guards = state.guards.filter((g) => g !== key(x, y));
   // Its people take it hard, and move into the next free home (run 2, cycle 3).
   const cause = `You pulled down their ${placeOf(state, x, y)}.`;
-  const after = moved({ ...state, resources, buildings }, x, y, cause, -PEOPLE.standing.remove);
+  const after = moved(
+    { ...state, resources, buildings, guards },
+    x,
+    y,
+    cause,
+    -PEOPLE.standing.remove,
+  );
   return { ok: true, state: BUILDINGS[type].homes ? rehome(after, x, y) : after };
 }
 

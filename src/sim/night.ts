@@ -10,6 +10,7 @@ import { W } from './planet';
 import { inTown } from './town';
 import type { State } from './state';
 import { phaseAt } from './time';
+import { pilfer } from './watch';
 
 /**
  * The explorer's night (step 3): warmth and fullness. Nothing attacks; the cold and an empty
@@ -67,8 +68,11 @@ export const dawnCame = (state: State, seconds: number) =>
 /**
  * The explorer's own clock, run after the world has advanced `seconds` to `state.time`. A gap
  * as long as the away report's counts as resting at home: the explorer comes back whole.
+ * Pilfering is checked here too, as it needs to know a return from a short step.
  */
-export function live(state: State, seconds: number): State {
+export function live(world: State, seconds: number): State {
+  // A wronged town may pilfer at night; a return from away starts a day of grace (run 2).
+  const state = pilfer(world, seconds);
   if (seconds >= AWAY_REPORT_MIN_SECONDS) return { ...state, body: { warmth: 1, fullness: 1 } };
   const before = state.body;
   const warm = nearWarmth(state);

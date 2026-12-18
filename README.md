@@ -108,6 +108,10 @@ Play it at https://miharek.github.io/living-planet/
   they warm to you; stop their work or pull their home down and they grow restless, stand
   about by their door, and their card, a toast and the Standing section say why. The
   ledger counts who is content, restless and unhappy.
+- Make a watchtower from a lookout platform and a ladder found nearby, and post a guard
+  on it: they see far, so more of the planet is mapped, but make nothing. A town whose
+  market is closed to you may take a tenth of one store at night, after you have been
+  home a full day, and says why; a guard on a tower, or amends, stops it.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

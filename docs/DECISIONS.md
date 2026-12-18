@@ -969,3 +969,45 @@ Decided along the way:
 - Standing about uses the walkers' existing idle pose for restless and unhappy people
   (section 11 says restless people stand about); no new mesh, so the drawing budget is
   unchanged. What they make is unchanged too: no strike until a Society run.
+
+## Run 2, cycle 4: the watchtower, and the guard as a job (18 December 2026)
+
+Plan:
+
+1. A watchtower in the buildings and recipe tables, last, from two level 1 parts (a lookout
+   platform and a ladder) placed by the seed; save 18 gives one lying at a find already searched.
+2. `guards` ("x,y") and a `guard` action that posts or calls down; `staffed` hands out one helper
+   fewer per guard; posting maps a ring of chunks (`WATCH.sight`) around the tower.
+3. `pilfer(state, seconds)` in `live`: a step as long as an away report sets `homeSince`; after a
+   full day home, at night, once a night, a closed town may take `WATCH.share` of one store,
+   kept in `pilfers` with its cause, unless a guard is posted. Amends stop it.
+4. A tall timber tower, merged with the few-standing kinds, a guard figure on top when posted.
+
+Tests that prove it: `tests/sim/watch.test.ts` (parts on foot on 40 seeds; a guard takes a
+worker; a friendly town never pilfers in 30 days; a closed one only at night, after a day home,
+once a night, only stores, with the cause; a guard stops it; amends stop it; nothing while
+away; buildings unchanged; v17 loads), e2e `watch.spec` (make the tower, post a guard).
+
+Decided along the way:
+
+- Pilfering lives in `live`, the explorer's clock, not in `advance`: only there is a step
+  known to be a return from away. `homeSince` is set by any step as long as an away report,
+  and by save 18 to the save's time, so an old world gets its day of grace too.
+- Pilfers are kept apart from a town's `acts`, so they never push the wrongs that price
+  amends out of the last 24. At most once a night across all towns; the night is the home
+  clock's, keyed by `nights()`. The line names the cause the town keeps ("They have not
+  forgiven you: you felled trees in the Alder Wood.").
+- Any posted guard stops every town: one tower is enough for this first defence. A guard
+  needs someone living in a home; posting when all hands work takes one off the last
+  building in build order, which the sheet says before the tap.
+- The town may now offer the tower's parts like any level 1 thing, so on seeds 1 and 3 the
+  first neighbour's three offers changed (`fartown.test` updated with the reason). The levels
+  test now sets a crafted building down where it can stand, as the watchtower is the first
+  levelled recipe that makes a building. Everything placed before still lies where it did
+  (`wrecks.test`).
+- Drawing: the tower is merged with the few-standing kinds, with its guard on the platform;
+  no new draw call. To make room under 600,000 triangles the helper's head and hair use
+  fewer segments (8 by 6 and 8 by 4), which no one can see at that size: the budget world
+  with a guarded tower is 40 draw calls and 592,992 triangles, down from 599,977.
+- A pilfer that happened this night as the game opened is toasted too; one from an earlier
+  night is only in the journal.

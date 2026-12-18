@@ -517,7 +517,8 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
   // SPEC section 20. Frame time can't be measured here (the test browser draws in software),
   // so this guards what decides it on a phone: draw calls and triangles.
   // With the bike standing beside the explorer (P3a), and a car, a van, a garage and a road
-  // across the town (P3b), and a shipyard with a boat and a ship (run 1, the seas).
+  // across the town (P3b), a shipyard with a boat and a ship (run 1, the seas), and a
+  // watchtower with a guard (run 2, cycle 4).
   const big = bigWorld();
   const world: State = {
     ...big,
@@ -525,9 +526,12 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
       ...big.buildings,
       { type: 'garage', x: 0, y: -2 },
       { type: 'shipyard', x: 2, y: -2 },
+      { type: 'watchtower', x: -2, y: -2 },
       ...Array.from({ length: 21 }, (_, i): Placed => ({ type: 'road', x: i - 10, y: 1 })),
     ],
     pack: ['bike', 'car', 'van', 'boat', 'ship'],
+    // A watchtower with its guard posted (run 2, cycle 4).
+    guards: ['-2,-2'],
     vehicles: {
       bike: { x: 0.5, y: 0 },
       car: { x: -0.6, y: 0.4 },

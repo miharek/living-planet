@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -113,6 +113,13 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   },
   // Version 17 keeps each helper's standing with the player (run 2, cycle 3): nobody's moved yet.
   16: (old) => ({ ...old, version: 17, people: {} }),
+  // Version 18 has the watchtower (run 2, cycle 4): no guard posted, nothing taken, and home
+  // since the save, so no town pilfers before a full day of play. A tower part now lying at a
+  // find already searched is given now.
+  17: (old) =>
+    giveFound({ ...old, version: 18, guards: [], homeSince: old.time, pilfers: [] }, [
+      ...RECIPES.watchtower.parts,
+    ]),
 };
 
 /**
@@ -275,6 +282,13 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     Object.values(s.people).every(standing) &&
     Array.isArray(s.landfalls) &&
     s.landfalls.every((l) => point(l) && isObj(l) && isInt(l.day) && (l.day as number) >= 1) &&
+    Array.isArray(s.guards) &&
+    s.guards.every((g) => typeof g === 'string') &&
+    isNum(s.homeSince) &&
+    Array.isArray(s.pilfers) &&
+    s.pilfers.every(
+      (p) => isObj(p) && isInt(p.night) && isInt(p.day) && typeof p.line === 'string',
+    ) &&
     isObj(s.body) &&
     [s.body.warmth, s.body.fullness].every((n) => isNum(n) && n >= 0 && n <= 1) &&
     isNum(s.savedAt);
