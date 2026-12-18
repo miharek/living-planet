@@ -71,6 +71,10 @@ export function TopBar(props: {
         onClick={props.open}
         aria-label={`${props.name}, world panel`}
       >
+        {/* Turns with the view, so "west" in a hint can be found on screen. */}
+        <span class="compass" aria-hidden="true" data-testid="compass">
+          <b>N</b>
+        </span>
         <strong>{props.name}</strong>
         <span>
           Day {day} · {season(s)} · {phaseAt(hour)}

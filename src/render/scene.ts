@@ -511,6 +511,8 @@ export function createScene(
       if (!reduced()) time.value = t / 1000;
       bendAll(scene);
       renderer.render(globeOpen ? globe.scene : scene, globeOpen ? globe.camera : camera);
+      // North on screen, turned clockwise from up by the view's turn: the compass reads it.
+      document.documentElement.style.setProperty('--north', `${view.yaw.toFixed(3)}rad`);
       // Lets end-to-end tests wait for a fresh frame.
       renderer.domElement.dataset.frames = String(++frames);
       if (dirty)

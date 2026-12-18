@@ -11,6 +11,7 @@ import {
   LOW_FOOD_MINUTES,
   SIGHT_GLIMPSE,
   TOWNS,
+  VEHICLES,
   VIEW,
 } from './balance';
 import { createScene, type Find } from './render/scene';
@@ -36,8 +37,8 @@ import {
 import { article, BUILDINGS, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, sightAt, siteOf } from './sim/finds';
-import { cannotGather, HAND, nearestGather, spentNow, yieldOf } from './sim/gather';
-import { craftSpot, lootAt, lootLine, missing, RECIPES } from './sim/recipes';
+import { cannotGather, HAND, kindAt, nearestGather, spentNow, yieldOf } from './sim/gather';
+import { craftSpot, lootAt, lootLine, missing, RECIPES, type RecipeId } from './sim/recipes';
 import { haulVerb } from './sim/roads';
 import {
   bondOf,
@@ -191,6 +192,21 @@ function act(action: Action) {
     const line = `${where} held ${told[0]!.toLowerCase()}${told.slice(1)}`;
     toasts.value = [line, ...toasts.peek().filter((t) => t !== line)];
   }
+  // Big moments are said in words, not only by a section going (end-of-run review).
+  const said = result.ok && bigMoment(before, result.state, action);
+  if (said) toasts.value = [said, ...toasts.peek()];
+}
+
+/** A line for a trade, a recipe learned or a vehicle made, or null. */
+function bigMoment(before: State, after: State, action: Action): string | null {
+  if (action.type === 'trade') return `Traded. ${lootLine(action.loot)}`;
+  const learned = after.recipes.find((r) => !before.recipes.includes(r)) as RecipeId | undefined;
+  if (action.type === 'learn' && learned)
+    return `You learned the ${RECIPES[learned].name.toLowerCase()}. It is in your recipes now.`;
+  const made = action.type === 'craft' && RECIPES[action.recipe].makes;
+  if (made && 'tool' in made && made.tool in VEHICLES)
+    return `Your ${RECIPES[action.recipe].name.toLowerCase()} is ready beside you. Tap Ride to get on.`;
+  return null;
 }
 
 /** Set once this world is being replaced, so nothing saves over the new one. */
@@ -565,7 +581,10 @@ const nearest = computed((): { x: number; y: number; verb: string; gather: boole
     const p = view.screenOf(cx, cy);
     return p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight;
   };
-  const cell = nearestGather(s, onScreen) ?? nearestGather(s);
+  // Riding, only fishing is done from the seat: no chopping from a boat or a bike.
+  const seat = (cx: number, cy: number) => !s.riding || kindAt(s, cx, cy) === 'water';
+  const cell =
+    nearestGather(s, (cx, cy) => seat(cx, cy) && onScreen(cx, cy)) ?? nearestGather(s, seat);
   const hand = cell && {
     x: cell.x,
     y: cell.y,
@@ -578,6 +597,7 @@ const nearest = computed((): { x: number; y: number; verb: string; gather: boole
   const built = look(closest([...s.buildings.filter((b) => !BUILDINGS[b.type].laid), ...s.plans]));
   if (built || hand) return built ?? hand;
   // A full store is said on the button, so a cell in reach does not quietly stop.
+  if (s.riding) return null;
   for (const [cx, cy] of disc(Math.round(x), Math.round(y), Math.ceil(VIEW.reach))) {
     const why = cannotGather(s, cx, cy);
     if (why?.endsWith('storage is full')) return { x: cx, y: cy, verb: why, gather: false };

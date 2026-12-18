@@ -40,7 +40,9 @@ export function Town({
   act: (a: Action) => void;
 }) {
   const { word, why } = standingOf(s, t);
-  const taught = teaches(s, t);
+  // Fixed as the panel opens too, so learning says so rather than the section just going.
+  const [taught] = useState(() => teaches(s, t));
+  const learned = taught !== null && s.recipes.includes(taught);
   const learnWhy = cannotLearn(s, t);
   // Fixed as the panel opens, so a Trade button never slides under the finger that just traded.
   const [list] = useState(() => offers(s, t));
@@ -51,16 +53,6 @@ export function Town({
       <p class="status">
         A level {townLevel(s, t)} town. They are {word} with you. {why} {TOWNS[t]!.temper}
       </p>
-      <h3>Its people</h3>
-      <ul class="projects folk">
-        {townsfolk(s, t).map((p) => (
-          <li key={p.name} class="person">
-            <strong>{p.name}</strong>
-            <span>{p.work}</span>
-            <span class="does">“{p.says}”</span>
-          </li>
-        ))}
-      </ul>
       <h3>Trade</h3>
       {list.length ? (
         <ul class="projects">
@@ -76,7 +68,7 @@ export function Town({
                   For <Cost cost={price} /> from your stores.
                 </span>
                 {traded ? (
-                  <span class="note">Traded</span>
+                  <span class="note">Traded: it is yours now.</span>
                 ) : left ? (
                   <span class="note">{left}</span>
                 ) : (
@@ -94,17 +86,34 @@ export function Town({
       {taught && (
         <>
           <h3>Teaching</h3>
-          <p>
-            They know how to make a {RECIPES[taught].name.toLowerCase()}.{' '}
-            {learnWhy ? `${learnWhy}.` : 'They will show you, as a friend.'}
-          </p>
-          {!learnWhy && (
+          {learned ? (
+            <p class="note">
+              You learned the {RECIPES[taught].name.toLowerCase()}. It is in your recipes now.
+            </p>
+          ) : (
+            <p>
+              They know how to make a {RECIPES[taught].name.toLowerCase()}.{' '}
+              {learnWhy ? `${learnWhy}.` : 'They will show you, as a friend.'}
+            </p>
+          )}
+          {!learned && !learnWhy && (
             <button class="primary" onClick={() => act({ type: 'learn', town: t })}>
               Learn the {RECIPES[taught].name.toLowerCase()}
             </button>
           )}
         </>
       )}
+      {/* The things to do first, then who lives here (end-of-run review). */}
+      <h3>Its people</h3>
+      <ul class="projects folk">
+        {townsfolk(s, t).map((p) => (
+          <li key={p.name} class="person">
+            <strong>{p.name}</strong>
+            <span>{p.work}</span>
+            <span class="does">“{p.says}”</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

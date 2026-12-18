@@ -848,3 +848,32 @@ Tests that prove it: on seeds 1 to 40 town 1 stands off home's landmass, on gras
 of the open sea, with room and no finds; meeting it records it once; a trade with it moves its
 standing, not town 0's; town 0's place and offers are unchanged on seeds 1 to 3; a version 13
 save loads with town 1 unmet; e2e: land by the far town, meet it, trade once.
+
+## Run 1, end-of-run fix: what a new reader found (18 December 2026)
+
+Plan:
+
+1. Night: a moonlit key (brighter hemisphere and moon) and a softer vignette, so land, shore
+   and white walls read on a phone.
+2. The big button is the real next step: Visit in a met town, Ride beside a vehicle; the
+   nearest cell moves to the small buttons. Riding, only fishing by hand; no full-store button.
+3. A compass on the title card, turned by the view's yaw, so "west" can be found on screen.
+4. On a wide screen the card goes under the bar, which ran over it; trades, learning and
+   vehicles made get toasts; the town panel lists trade and teaching before its people.
+
+Tests that prove it: e2e `review.spec`: beside a bike with full stores the big button says
+Ride the bike and, riding, never Chop or storage full; in a met town it says Visit and opens
+the town; the compass's north starts at the first view's turn and changes when the view turns.
+
+Findings left, and why:
+
+- "The book's direction changed between visits": a hint is said from where the explorer
+  stands, so it changes as they move. The compass makes it readable.
+- "Food 299/150 falling 44/min": the screenshot world was given 300 food over a 150 cap by
+  the review script; the fall is fifty-nine helpers eating. Not a game fault.
+- Toast timing, a carried-parts list, the build sheet on a phone, build cards at sea and the
+  book staying open over a new shipyard are real but smaller; left for a later cycle.
+- Section 16 check: a new world offers gather by hand, the recipe book (campfire or axe) and
+  walking out, with the choice of which recipe first; a late world offers chopping, the
+  shipyard in the book, rowing out to the wrecks, and the choice of which way to sail.
+- Drawing budget unchanged: 40 draw calls, 599,977 triangles.

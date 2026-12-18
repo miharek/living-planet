@@ -13,7 +13,8 @@ export interface Lighting {
 
 type Key = [string, string, string, number, string, string, number];
 
-const NIGHT: Key = ['#080F2B', '#141F52', '#8DA3E6', 0.55, '#2F407F', '#0E1330', 0.5];
+// Moonlit, not black: land, shore and white walls must still read on a phone (end-of-run review).
+const NIGHT: Key = ['#101C48', '#263A7A', '#B4C4F2', 0.9, '#7084C4', '#2C3560', 0.95];
 const DAY: Key = ['#BFE2F3', '#F4FAFC', '#FFF7EA', 2.3, '#F2F8FC', '#B9BFA6', 1.2];
 
 // Keyframes by game hour: sky top, sky bottom, sun colour and intensity, hemisphere sky, ground, intensity.

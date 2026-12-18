@@ -462,6 +462,14 @@ stuck:
 - A store filled by hand is said once in a toast ("Wood storage is full. A
   storehouse holds more."); when the only cells in reach wait on a full store,
   the button says so and opens that cell's sheet.
+- The big button is the real next step: in a met town it says Visit (name); beside
+  a vehicle not ridden, Ride the (vehicle). The nearest cell's verb then moves to
+  the small buttons above it. While riding, only fishing is offered by hand, and a
+  full store is never the button.
+- The title card carries a compass whose N turns with the view, so a hint's "west"
+  can be found on screen. On a wide screen the card sits under the resource bar.
+- A trade, a recipe learned from a town and a vehicle made each get a toast in words;
+  the town panel keeps a learned line, and lists trade and teaching before its people.
 - A cell a building or plan stands on cannot be cleared.
 - A gathered cell is spent until it grows back: a stump for a tree, a low stone
   for a rock. The state keeps at most 64 spent cells, forgetting what has grown
@@ -678,7 +686,8 @@ section 6):
   says so. Nothing attacks.
 - A gap of a minute or more (time away, as the away report counts it) is rest
   at home: nothing drains and the explorer comes back whole where they stood.
-- At night the land is darker, a dark vignette closes in around the explorer,
+- At night the land is moonlit, not black (land, shore and white walls still read
+  on a phone), a soft vignette closes in around the explorer,
   and the warm pools of fires and lit windows are drawn as wide as the warmth
   they give, from the one pool mesh.
 

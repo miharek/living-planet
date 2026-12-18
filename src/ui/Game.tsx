@@ -93,6 +93,19 @@ export function Game(props: Props) {
         }}
       />
     );
+  // The big button is the real next step: visiting a town or getting on a vehicle beats the
+  // nearest cell, which then joins the small buttons (end-of-run review).
+  const visit = props.visit.value;
+  const boarding = props.ride.value?.startsWith('Ride') ? props.ride.value : null;
+  const near = props.nearest.value;
+  const lead = visit ? 'visit' : boarding ? 'ride' : 'near';
+  const main =
+    lead === 'visit'
+      ? { verb: `Visit ${visit!.name}`, go: () => (panel.value = 'town') }
+      : lead === 'ride'
+        ? { verb: boarding!, go: () => act({ type: 'ride' }) }
+        : near && { verb: near.verb, go: props.doNearest };
+  const free = !selected.value && props.who.value === null && !modal;
   return (
     <>
       <TopBar
@@ -126,25 +139,31 @@ export function Game(props: Props) {
       />
       <PersonCard state={state} who={props.who} />
       {/* The one button: never over a sheet, a card or a dialog (docs/PLANET.md section 16). */}
-      {props.nearest.value && !selected.value && props.who.value === null && !modal && (
-        <button class="do card" onClick={props.doNearest}>
-          {props.nearest.value.verb}
+      {main && free && (
+        <button class="do card" onClick={main.go}>
+          {main.verb}
         </button>
       )}
-      {!selected.value && props.who.value === null && !modal && (
+      {free && (
         <button class="book card" onClick={() => (panel.value = 'book')}>
           Recipes
         </button>
       )}
       {/* The side buttons, stacked from the bottom; a short screen wraps them leftward. */}
-      {!selected.value && props.who.value === null && !modal && (
+      {free && (
         <div class="side">
+          {/* A full store is only worth the big button, when nothing else is there. */}
+          {near && lead !== 'near' && !near.verb.endsWith('storage is full') && (
+            <button class="near card" onClick={props.doNearest}>
+              {near.verb}
+            </button>
+          )}
           {props.canEat.value && (
             <button class="eat card" onClick={() => act({ type: 'eat' })}>
               Eat
             </button>
           )}
-          {props.ride.value && (
+          {props.ride.value && lead !== 'ride' && (
             <button class="ride card" onClick={() => act({ type: 'ride' })}>
               {props.ride.value}
             </button>
@@ -160,11 +179,6 @@ export function Game(props: Props) {
               onClick={() => act({ type: 'craft', recipe: 'road', ...props.lay.value! })}
             >
               Lay road
-            </button>
-          )}
-          {props.visit.value && (
-            <button class="visit card" onClick={() => (panel.value = 'town')}>
-              Visit {props.visit.value.name}
             </button>
           )}
         </div>
