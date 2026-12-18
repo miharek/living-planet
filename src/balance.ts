@@ -689,14 +689,20 @@ export const NEIGHBOUR = {
     teach: 0.7,
     close: 0.85,
     friendly: 0.4,
+    /** Below `wary` a town complains; below `cold` its market closes (run 2, cycle 2). */
     wary: 0.2,
+    cold: 0.1,
   },
+  /** What a complaining town's prices are multiplied by (run 2, cycle 2). */
+  complaintPrice: 1.5,
+  /** Amends: these stores per whole point of standing lost to wrongs since the last amends. */
+  amends: { wood: 200, food: 100 } as Partial<Record<'wood' | 'stone' | 'food' | 'metal', number>>,
   /** How far from its hall a town's own ground reaches, in cells (run 2, cycle 1). */
   ground: 9,
   /** Boundary stones round the ground's edge, at most, on land. */
   stones: 16,
-  /** The causes of its standing each town keeps, newest last. */
-  acts: 8,
+  /** The causes of its standing each town keeps, newest last: enough to price amends. */
+  acts: 24,
   /** The player's level each vehicle opens, when it is made (docs/PLANET.md section 6). */
   opens: { bike: 2 } as Partial<Record<string, number>>,
 };
@@ -722,6 +728,8 @@ export const TOWNS: {
   teach: number;
   salt: number;
   temper: string;
+  /** The gift it names for amends (run 2, cycle 2). */
+  gift: string;
   lines: readonly string[];
   work: readonly { work: string; says: string }[];
 }[] = [
@@ -734,6 +742,7 @@ export const TOWNS: {
     teach: NEIGHBOUR.standing.teach,
     salt: 0,
     temper: 'They take their time, and teach a friend.',
+    gift: 'A cart of firewood for the hall and bread for its table.',
     lines: [
       'Round houses under plum-coloured roofs, and smoke rising from a long hall.',
       'A ring of round houses with pointed roofs, their doors all facing the hall.',
@@ -775,6 +784,7 @@ export const TOWNS: {
     teach: 0.6,
     salt: 0x1d2c3b4a,
     temper: 'They bargain hard, but share what they know after one fair trade.',
+    gift: 'Timber for the market stalls and smoked fish for the square.',
     lines: [
       'Square white houses with flat roofs, and a market under striped awnings.',
       'Flat-roofed houses round a market square, its stalls shaded by awnings.',

@@ -44,7 +44,17 @@ import {
 import { clock } from './time';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
-import { cannotLearn, cannotTrade, intoTown, learn, meet, trade, wrongAt } from './neighbour';
+import {
+  amend,
+  cannotAmend,
+  cannotLearn,
+  cannotTrade,
+  intoTown,
+  learn,
+  meet,
+  trade,
+  wrongAt,
+} from './neighbour';
 import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
@@ -78,6 +88,8 @@ export type Action =
   | { type: 'trade'; loot: Loot; town?: number }
   /** A neighbouring town teaches its recipe: town 0 unless named (P3c). */
   | { type: 'learn'; town?: number }
+  /** Gives a wronged town the gift it asks, to mend things: town 0 unless named (run 2). */
+  | { type: 'amends'; town?: number }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -149,6 +161,11 @@ function move(state: State, action: Action): Result {
       const t = town(action.town);
       const why = t === null ? 'There is no such town' : cannotLearn(state, t);
       return why ? fail(why) : { ok: true, state: learn(state, t!) };
+    }
+    case 'amends': {
+      const t = town(action.town);
+      const why = t === null ? 'There is no such town' : cannotAmend(state, t);
+      return why ? fail(why) : { ok: true, state: amend(state, t!) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);

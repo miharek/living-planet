@@ -93,6 +93,7 @@ describe('away report', () => {
       idle: [],
       finished: [],
       discovered: [],
+      complaints: [],
       machined: {},
       smelted: 0,
     });

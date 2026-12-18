@@ -660,12 +660,27 @@ section 6):
   `NEIGHBOUR.standing.wrong` (0.05, never below 0) and keeps the cause with its
   day: "You felled trees in the Beech Wood.", "You searched the Heron Walls in
   the Beech Wood.". A fair trade keeps "A fair trade.". Each town keeps its last
-  `NEIGHBOUR.acts` (8) causes in `acts` (save version 15; older saves have none).
+  `NEIGHBOUR.acts` (24 since run 2, cycle 2) causes in `acts` (save version 15; older saves have none).
   The tile sheet says "This is the Beech Wood of Elderwick. They will not like it
   felled." before anything is done; a wrong is said in a toast with the town's
   word for the player now. How a town sees the player and why is its newest
   cause, or "Every people starts out friendly."; the world panel's Standing
   section lists each met town's word and its last three causes, each with its day.
+- Trouble and amends (run 2, cycle 2): `troubleOf` is derived from standing:
+  below `NEIGHBOUR.standing.wary` (0.2) the town complains, below `cold` (0.1)
+  its market is closed. Each step is said once as it is reached, kept as an act
+  with no delta ("Elderwick complains: you felled trees in the Beech Wood.",
+  "Elderwick's market is closed to you: you felled trees in the Beech Wood."),
+  toasted, shown on the town's journal line and listed in the away report;
+  `told` (save version 16, older saves 0) holds the step last said, and a step
+  back down is noted silently. Under a complaint its prices are multiplied by
+  `NEIGHBOUR.complaintPrice` (1.5, rounded up) and the town sheet says so. Closed,
+  trade and teaching are refused with that line's reason, and the sheet names the
+  way back. While there is trouble the sheet's Make amends section shows the
+  gift the town names (`TOWNS[t].gift`) priced at `NEIGHBOUR.amends` (200 wood
+  and 100 food) per point of standing lost to wrongs since the last amends,
+  rounded up, with what is still to get. The `amends` action, at the town, takes
+  it, lifts standing to at least `friendly` and keeps "Amends made.".
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

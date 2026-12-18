@@ -1083,3 +1083,12 @@ button {
 .recipes .how[open] summary::before {
   content: '−';
 }
+
+/* A wronged town's complaint, or its market closed (run 2, cycle 2). */
+.trouble {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #b5523b;
+  background: rgba(181, 82, 59, 0.1);
+  border-radius: 8px;
+}

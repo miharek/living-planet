@@ -174,6 +174,8 @@ export interface Neighbour {
   taught: boolean;
   /** What raised or lowered its standing, newest last, at most NEIGHBOUR.acts (run 2, cycle 1). */
   acts: { day: number; cause: string; delta: number }[];
+  /** The step of trouble last said: 0 none, 1 a complaint, 2 closed (run 2, cycle 2). */
+  told: number;
 }
 
 export const noResources = (): Resources =>
@@ -232,8 +234,18 @@ export function newWorld(seed: number): State {
       trades: 0,
       taught: false,
       acts: [],
+      told: 0,
     },
-    towns: [{ met: null, standing: NEIGHBOUR.standing.start, trades: 0, taught: false, acts: [] }],
+    towns: [
+      {
+        met: null,
+        standing: NEIGHBOUR.standing.start,
+        trades: 0,
+        taught: false,
+        acts: [],
+        told: 0,
+      },
+    ],
     landfalls: [],
   };
 }

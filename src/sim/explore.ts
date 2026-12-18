@@ -1,6 +1,7 @@
 import { BUILDINGS, caps, idle, type BuildingId } from './buildings';
 import { effectiveRates, hunger, rates, warmth, wellFed } from './economy';
-import { EXPLORE } from '../balance';
+import { EXPLORE, TOWNS } from '../balance';
+import { bondOf } from './neighbour';
 import {
   noResources,
   RESOURCES,
@@ -50,6 +51,8 @@ export interface AwayReport {
   idle: BuildingId[];
   /** Plans that became buildings in the meantime, in the order they were finished. */
   finished: BuildingId[];
+  /** What wronged towns said in the meantime: complaints and markets closed (run 2, cycle 2). */
+  complaints: string[];
   /** Places scouts came upon in the meantime, in the order they were found. */
   discovered: Entry[];
   /** What machines made in the meantime: only they make these while the explorer is away. */
@@ -64,6 +67,8 @@ function wintersBetween(from: number, to: number): number {
     if (season({ time: t }) === 'winter') count++;
   return count;
 }
+
+const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
 /** What happened between two states of the same world (SPEC section 13). */
 export function awayReport(before: State, after: State): AwayReport {
@@ -104,6 +109,11 @@ export function awayReport(before: State, after: State): AwayReport {
       .filter((b) => before.plans.some((p) => p.x === b.x && p.y === b.y && p.type === b.type))
       .map((b) => b.type),
     discovered: after.journal.slice(before.journal.length),
+    complaints: TOWNS.flatMap((_, t) =>
+      bondOf(after, t)
+        .acts.filter((a) => a.delta === 0 && !bondOf(before, t).acts.some((b) => same(a, b)))
+        .map((a) => a.cause),
+    ),
     smelted: Math.max(0, before.resources.ore + gained.ore - after.resources.ore),
     machined: Object.fromEntries(
       [

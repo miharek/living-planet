@@ -904,3 +904,39 @@ Decided along the way:
 - The old why ("You have traded fairly with them once.") gave way to the newest cause, so
   the e2e checks in `neighbour.spec` and `fartown.spec` now look for "A fair trade.", and
   `neighbour.test` checks both trades are kept rather than the word "twice".
+
+## Run 2, cycle 2: the first steps of trouble, and amends (18 December 2026)
+
+Plan:
+
+1. `troubleOf` (none, complaint, closed) from standing against `wary` and a new `cold`; each
+   bond keeps `told`, the step last announced, so each step is said once (save 16, `told: 0`).
+2. A step reached is kept as an act ("Hazelwick complains: you felled trees in the Alder
+   Wood."), toasted, shown on the town's journal line, and listed in the away report.
+3. Under a complaint prices rise by `complaintPrice`; closed refuses trade and teaching with
+   the cause and names the way back.
+4. A new `amends` action at the town: a gift the town names, priced per point of standing
+   lost to wrongs since the last amends; it lifts standing to `friendly`, keeps "Amends made."
+
+Tests that prove it: `tests/sim/trouble.test.ts` (none to complaint to closed, each said once
+with the cause; dearer prices; trade refused when closed; amends scale, reopen and are kept;
+new wrongs price from zero; the other town untouched; a complaint shows in the away report),
+`save.test.ts` (v15 opens with `told: 0`), e2e `trouble.spec` (chop until closed, make amends,
+trade again).
+
+Decided along the way:
+
+- `cold` (0.1) is a new threshold under `wary`; from the start of 0.5, seven wrongs bring a
+  complaint and nine close the market.
+- A step said is kept as an act with delta 0, so the toast, the journal, the Standing list
+  and the away report read the one record. `NEIGHBOUR.acts` went from 8 to 24 so the wrongs
+  since the last amends are all still kept to price them.
+- The town sheet's "why" is left out while there is trouble, as the trouble line says it;
+  closed, the Teaching line says "They will show you once amends are made."
+- The amends act's delta is what it takes to reach `friendly`, so the Standing list shows
+  the rise. No shut awning on the market: the drawing is unchanged (40 draw calls,
+  599,977 triangles).
+- `smoke.spec` "the clock runs" is flaky on this machine, at the base commit too: alone it
+  can take more than its three real seconds to open and dismiss the intro, yet it passed in
+  the full run. Firefox's "people walk to work" failed once in a full run and passed alone.
+  Both left as they were.

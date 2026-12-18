@@ -57,6 +57,11 @@ export function AwayModal({
       {report.discovered.map((e) => (
         <p key={`${e.x},${e.y}`}>{foundLine(land, e)}</p>
       ))}
+      {report.complaints.map((line) => (
+        <p key={line} class="trouble">
+          {line} Make amends at their hall.
+        </p>
+      ))}
       {INSIGHTS.filter((i) => report.learned.includes(i.id)).map((i) => (
         <p key={i.id} class="hint">
           {i.toast} {effectText(i.effect)}

@@ -100,6 +100,10 @@ Play it at https://miharek.github.io/living-planet/
   from it, but the sheet warns you first, the town hears of it and thinks less of you; a fair
   trade wins it back. The world panel's Standing section says how each town sees you and
   the last three reasons why, each with its day.
+- Wrong a town often enough and it complains, and its prices rise by half; keep on and it
+  closes its market and will not teach. The toast, the journal, the town's sheet and the
+  away report say why. Make amends at its hall with the gift it names, priced by the harm,
+  and its market opens again.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

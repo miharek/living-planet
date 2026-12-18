@@ -186,7 +186,102 @@ export function offers(
   return wanted(state, t)
     .filter((l) => !('recipe' in l.loot) || l.loot.recipe !== taught)
     .slice(0, NEIGHBOUR.holds)
-    .map((l) => ({ loot: l.loot, price: TOWNS[t]!.price[l.level]! }));
+    .map((l) => ({ loot: l.loot, price: dearer(state, t, TOWNS[t]!.price[l.level]!) }));
+}
+
+/** A price as town `t` asks it now: dearer while it complains (run 2, cycle 2). */
+function dearer(state: State, t: number, price: Partial<Record<Resource, number>>) {
+  if (troubleOf(state, t) !== 'complaint') return price;
+  return Object.fromEntries(
+    Object.entries(price).map(([res, n]) => [res, Math.ceil(n * NEIGHBOUR.complaintPrice)]),
+  ) as Partial<Record<Resource, number>>;
+}
+
+const TROUBLE = ['none', 'complaint', 'closed'] as const;
+export type Trouble = (typeof TROUBLE)[number];
+
+/** How far trouble with town `t` has gone: 0 none, 1 a complaint, 2 closed. */
+function stepOf(state: State, t: number): number {
+  const { standing } = bondOf(state, t);
+  const at = NEIGHBOUR.standing;
+  return standing < at.cold ? 2 : standing < at.wary ? 1 : 0;
+}
+
+/** Whether town `t` complains of the player or has closed its market to them, from standing. */
+export const troubleOf = (state: State, t = 0): Trouble => TROUBLE[stepOf(state, t)]!;
+
+/** The latest wrong done to town `t`, as it says it: "you felled trees in the Alder Wood". */
+function grievance(state: State, t: number): string {
+  const cause = bondOf(state, t).acts.findLast((a) => a.delta < 0)?.cause ?? 'You wronged them.';
+  return `${cause[0]!.toLowerCase()}${cause.slice(1)}`.replace(/\.$/, '');
+}
+
+/** The reason town `t` will not trade or teach while its market is closed. */
+const closedWhy = (state: State, t: number) =>
+  `${townName(state, t)}'s market is closed to you: ${grievance(state, t)}`;
+
+/** What town `t` says of the trouble it is in with the player, or null if none. */
+export function troubleLine(state: State, t = 0): string | null {
+  const step = troubleOf(state, t);
+  if (step === 'none') return null;
+  return step === 'closed'
+    ? `${closedWhy(state, t)}.`
+    : `${townName(state, t)} complains: ${grievance(state, t)}.`;
+}
+
+/**
+ * Each town's step of trouble said once, as it is reached: kept as one of its acts, so the
+ * toast, the journal and the away report all have it. A step back down is noted silently.
+ */
+export function tell(state: State): State {
+  let s = state;
+  TOWNS.forEach((_, t) => {
+    const n = bondOf(s, t);
+    const step = stepOf(s, t);
+    if (step === n.told) return;
+    const said = step > n.told ? remember(s, n, troubleLine(s, t)!, 0) : n;
+    s = withBond(s, t, { ...said, told: step });
+  });
+  return s;
+}
+
+/** The stores asked for, or the first one still short: "Still to get: 20 more wood". */
+function stillToGet(state: State, price: Partial<Record<Resource, number>>): string | null {
+  const short = RESOURCES.find((res) => state.resources[res] < (price[res] ?? 0));
+  return short ? `Still to get: ${price[short]! - state.resources[short]} more ${short}` : null;
+}
+
+const AMENDS = 'Amends made.';
+
+/** The amends town `t` asks: stores per point of standing lost to wrongs since the last. */
+export function amendsOf(state: State, t = 0): Partial<Record<Resource, number>> {
+  const { acts } = bondOf(state, t);
+  const since = acts.slice(acts.findLastIndex((a) => a.cause === AMENDS) + 1);
+  const harm = since.reduce((sum, a) => sum + Math.max(0, -a.delta), 0);
+  return Object.fromEntries(
+    Object.entries(NEIGHBOUR.amends).map(([res, per]) => [
+      res,
+      // Rounded first, so 9 wrongs of 0.05 ask 90, not 91.
+      Math.ceil(Math.round(harm * per * 1e6) / 1e6),
+    ]),
+  ) as Partial<Record<Resource, number>>;
+}
+
+/** Null if the player can make amends to town `t` now, otherwise the one reason not. */
+export function cannotAmend(state: State, t = 0): string | null {
+  if (!atTown(state, t)) return `Go to ${townName(state, t)} to make amends`;
+  if (troubleOf(state, t) === 'none') return 'They hold nothing against you';
+  return stillToGet(state, amendsOf(state, t));
+}
+
+/** Gives the gift town `t` asked: its standing back to friendly, and the amends kept. */
+export function amend(state: State, t = 0): State {
+  const price = amendsOf(state, t);
+  const resources = { ...state.resources };
+  for (const [res, n] of Object.entries(price) as [Resource, number][]) resources[res] -= n;
+  const n = bondOf(state, t);
+  const up = Math.max(0, NEIGHBOUR.standing.friendly - n.standing);
+  return withBond({ ...state, resources }, t, { ...remember(state, n, AMENDS, up), told: 0 });
 }
 
 /** How far the explorer is from the town's centre, in cells. */
@@ -219,12 +314,10 @@ const same = (a: Loot, b: Loot) => JSON.stringify(a) === JSON.stringify(b);
 /** Null if the town will trade `loot` now, otherwise the one reason it will not. */
 export function cannotTrade(state: State, loot: Loot, t = 0): string | null {
   if (!atTown(state, t)) return `Go to ${townName(state, t)} to trade`;
+  if (troubleOf(state, t) === 'closed') return closedWhy(state, t);
   const offer = offers(state, t).find((o) => same(o.loot, loot));
   if (!offer) return 'They have nothing like that to trade';
-  const short = RESOURCES.find((res) => state.resources[res] < (offer.price[res] ?? 0));
-  return short
-    ? `Still to get: ${offer.price[short]! - state.resources[short]} more ${short}`
-    : null;
+  return stillToGet(state, offer.price);
 }
 
 /** The bond with its standing moved by `delta` and the cause kept, newest last. */
@@ -254,6 +347,7 @@ export function trade(state: State, loot: Loot, t = 0): State {
 /** Null if the town will teach its recipe now, otherwise the one reason it will not. */
 export function cannotLearn(state: State, t = 0): string | null {
   if (!atTown(state, t)) return `Go to ${townName(state, t)} to learn from them`;
+  if (troubleOf(state, t) === 'closed') return closedWhy(state, t);
   if (bondOf(state, t).taught) return 'They have taught you already';
   if (!teaches(state, t)) return 'They know nothing you do not';
   if (bondOf(state, t).standing < TOWNS[t]!.teach)

@@ -1,5 +1,13 @@
 import { TOWNS } from '../balance';
-import { bondOf, standingOf, townLevel, townLine, townName, townWay } from '../sim/neighbour';
+import {
+  bondOf,
+  standingOf,
+  townLevel,
+  townLine,
+  townName,
+  townWay,
+  troubleLine,
+} from '../sim/neighbour';
 import { townAt } from '../sim/town';
 import type { Signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
@@ -168,6 +176,7 @@ function Journal({ state: s, show }: Props) {
         <span class="note">
           Met on day {clock({ time: met }).day}. They are {standingOf(s, t).word} with you.
         </span>
+        {troubleLine(s, t) && <span class="note">{troubleLine(s, t)}</span>}
         <button class="secondary" onClick={() => show(townAt(s, t))}>
           Show
         </button>
