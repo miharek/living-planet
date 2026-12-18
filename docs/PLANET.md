@@ -662,6 +662,8 @@ Discovery:
 - A record of firsts: first to cross the sea, first into a cave, with the day.
 - Whales that pass the coast in one season, on a route the seed draws. Follow
   them and they lead to their feeding grounds, far out at sea.
+- Bats that pour out of a cave mouth at dusk in a long dark ribbon, seen from
+  far off: a sign of a cave, as clouds and birds were signs of land.
 
 Society:
 
@@ -688,6 +690,12 @@ Learning:
   up the sea bed, sand, shell or mud, and marks it on the chart.
 - Tally sticks: a debt or a promise notched on a stick split in two, one half
   for each side, so neither can change it alone. The standing page shows them.
+- Rock in layers: each cave level's walls show a real stratum, sandstone,
+  limestone, a coal seam, granite, with a card on how it was laid down. Coal
+  burns hotter than wood in the furnace.
+- Gossan: a rust-red crust on the ground where water has weathered the ore
+  below. Prospectors read it to know where to sink a shaft, and so can the
+  player.
 
 Conflict:
 
@@ -719,6 +727,8 @@ Nature:
 - Tides set by the moon. At low water a causeway or a wreck's ribs show on
   the flats, to be reached on foot before the sea comes back.
 - A reef that gives fish and shell, and fades if it is fished too hard.
+- A cave lake with blind white fish and pale crickets, things that live only
+  in the dark, for the field guide.
 
 Trade:
 
@@ -737,6 +747,8 @@ Making:
 - A home of the character's own to furnish.
 - Canals and tunnels dug along a line the player draws.
 - A monument the player designs from pieces, which the town remembers.
+- A pump for the flooded deep levels. The first steam engines, Newcomen's of
+  1712, were built to pump water out of mines; one here does the same.
 
 Travel:
 
@@ -746,6 +758,8 @@ Travel:
 - An airship that drifts with the wind.
 - Currents and trade winds the seed lays across the seas. A boat going with
   them goes faster; a bottle dropped in one comes ashore where it leads.
+- An underground river, followed through the dark, that comes out at a
+  spring on the far side of a mountain: a way through, not over.
 
 Mystery:
 
