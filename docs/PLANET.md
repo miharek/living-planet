@@ -766,6 +766,11 @@ Run 1, the seas (18 December 2026):
 - Try on a phone: make the boat at a shipyard, row to a gold marker over a wreck, then make the ship and sail the way the compass sign points until the Landfall toast shows.
 - Next: a Conflict run (section 13): standing with each town, and what follows when it falls.
 
+Run 2, conflict (18 December 2026):
+- New: each town has its own named ground inside boundary stones, a standing with you that moves with what you do and always names the cause, complaints and a closed market when you wrong it, amends to win it back, each helper's own standing, and a watchtower with a guard as a job.
+- Try on a phone: ride to the neighbour town, chop a tree inside its stones and read the toast, open the World panel's Standing, then tap Visit and Make amends.
+- Next: a Discovery run: a field guide, rare sights and a record of firsts.
+
 ## 21. Log
 
 One line for each shipped step or cycle, newest last, in this form:
@@ -787,3 +792,7 @@ One line for each shipped step or cycle, newest last, in this form:
 - [shipped] 2026-12-18 · Run 1 seas, cycle 2 · row to a gold marker over a broken hull or a pale reef and tap Look closer for a part found only at sea · 95fe74a
 - [shipped] 2026-12-18 · Run 1 seas, cycle 3 · make the ship, sail the way the sign under the title card points until the Landfall toast shows · 9f5e228
 - [shipped] 2026-12-18 · Run 1 seas, cycle 4, with the end-of-run fixes · walk inland on the new land to the white town, tap Visit and trade for the spring steel · 629a169, 25c1986
+- [shipped] 2026-12-18 · Run 2 conflict, cycle 1 · ride to the neighbour town, chop a tree inside its ring of grey stones, read the toast, then open the World panel's Standing · 58b6564
+- [shipped] 2026-12-18 · Run 2 conflict, cycle 2 · keep chopping in its ground until its market closes, then tap Visit, read why and tap Make amends · 6ff97ae
+- [shipped] 2026-12-18 · Run 2 conflict, cycle 3 · raise a hut, then pull down the woodcutter, and read who turned warm or restless and why on their cards · 010762b
+- [shipped] 2026-12-18 · Run 2 conflict, cycle 4, with the end-of-run fixes · find the lookout platform and ladder, set down a watchtower and post a guard on it · af54242, b05eda5
