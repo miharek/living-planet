@@ -747,7 +747,10 @@ Beauty:
 
 ## 20. For the owner
 
-Nothing yet.
+Run 1, the seas (18 December 2026):
+- New: a shipyard, a boat on the shallows, wrecks and reefs with parts found only at sea, a ship for deep water, signs of land to sail by, landfalls, and a second people across the sea.
+- Try on a phone: make the boat at a shipyard, row to a gold marker over a wreck, then make the ship and sail the way the compass sign points until the Landfall toast shows.
+- Next: a Conflict run (section 13): standing with each town, and what follows when it falls.
 
 ## 21. Log
 
@@ -766,3 +769,7 @@ One line for each shipped step or cycle, newest last, in this form:
 - [shipped] 2026-12-17 · P3a, the bike · make the bike at a workshop, tap Ride and feel the speed, get off at a mountain and walk on · bc73a94
 - [shipped] 2026-12-17 · P3b, car, van, roads · make a garage and a car, tap Lay road while driving, then load the van and drive it to a far plan · 0d23446
 - [shipped] 2026-12-17 · P3c, the first neighbour town, with review fixes · ride the way the smoke rises until a toast names the town, tap Visit and trade twice · 9092e39, 4a05fa0
+- [shipped] 2026-12-18 · Run 1 seas, cycle 1 · set down a shipyard on the shore, make the boat, tap Ride the boat and row out until the water turns dark · 0bd7c33
+- [shipped] 2026-12-18 · Run 1 seas, cycle 2 · row to a gold marker over a broken hull or a pale reef and tap Look closer for a part found only at sea · 95fe74a
+- [shipped] 2026-12-18 · Run 1 seas, cycle 3 · make the ship, sail the way the sign under the title card points until the Landfall toast shows · 9f5e228
+- [shipped] 2026-12-18 · Run 1 seas, cycle 4, with the end-of-run fixes · walk inland on the new land to the white town, tap Visit and trade for the spring steel · 629a169, 25c1986
