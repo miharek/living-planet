@@ -62,6 +62,7 @@ import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
 import { landfallHere } from './sea';
 import { cannotGuard, guard } from './watch';
+import { cannotGoIn, cannotGoOut, depthOf, goIn, goOut, openAt } from './caves';
 
 export { raiseCost };
 
@@ -95,6 +96,9 @@ export type Action =
   | { type: 'amends'; town?: number }
   /** Posts a guard on the watchtower on (x, y), or calls them down (run 2, cycle 4). */
   | { type: 'guard'; x: number; y: number }
+  /** Goes down into the cave at a mouth in reach, or up out of it (run 3, caves). */
+  | { type: 'go-in' }
+  | { type: 'go-out' }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -113,7 +117,13 @@ export function apply(state: State, action: Action): Result {
   return result.ok ? { ok: true, state: settle(deliver(improve(scout(result.state)))) } : result;
 }
 
+/** Moves that need the explorer on the surface: what they reach for lies up there. */
+const ABOVE: readonly Action['type'][] = ['gather', 'search', 'clear', 'ride', 'haul'];
+
 function move(state: State, action: Action): Result {
+  // A craft that sets something down sets it beside the explorer, up on the surface.
+  const above = ABOVE.includes(action.type) || (action.type === 'craft' && action.x !== undefined);
+  if (above && depthOf(state) > 0) return fail('Go out first');
   switch (action.type) {
     case 'build':
       return build(state, action.building, action.x, action.y);
@@ -175,6 +185,14 @@ function move(state: State, action: Action): Result {
     case 'guard': {
       const why = cannotGuard(state, action.x, action.y);
       return why ? fail(why) : { ok: true, state: guard(state, action.x, action.y) };
+    }
+    case 'go-in': {
+      const why = cannotGoIn(state);
+      return why ? fail(why) : { ok: true, state: goIn(state) };
+    }
+    case 'go-out': {
+      const why = cannotGoOut(state);
+      return why ? fail(why) : { ok: true, state: goOut(state) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -461,6 +479,7 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
   const len = Math.hypot(dx, dy);
   if (len === 0) return { ok: true, state };
   const [ux, uy] = len > 1 ? [dx / len, dy / len] : [dx, dy];
+  if (depthOf(state) > 0) return { ok: true, state: walkBelow(state, ux, uy, len, seconds) };
   // On a vehicle they go faster, and more land stops them (P3a).
   const vehicle = state.riding ? VEHICLES[state.riding] : null;
   const barred: readonly Terrain[] = vehicle ? [...BARRIER, ...vehicle.barred] : BARRIER;
@@ -523,6 +542,23 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
       mapped: seen.length ? [...state.mapped, ...seen] : state.mapped,
     },
   };
+}
+
+/** Walks in a cave (run 3, caves): only open floor carries them; nothing above is seen. */
+function walkBelow(state: State, ux: number, uy: number, len: number, seconds: number): State {
+  const depth = depthOf(state);
+  const open = (nx: number, ny: number) => openAt(state, depth, Math.round(nx), Math.round(ny));
+  let { x, y } = state.me;
+  let left = stride(seconds) * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
+  while (left > 1e-9) {
+    const d = Math.min(STEP, left) / Math.min(len, 1);
+    left -= Math.min(STEP, left);
+    if (open(x + ux * d, y + uy * d)) [x, y] = [x + ux * d, y + uy * d];
+    else if (ux && open(x + ux * d, y)) x += ux * d;
+    else if (uy && open(x, y + uy * d)) y += uy * d;
+    else break;
+  }
+  return { ...state, me: { ...state.me, x, y, facing: Math.atan2(ux, uy) } };
 }
 
 /**

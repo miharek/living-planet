@@ -97,7 +97,8 @@ export function live(world: State, seconds: number): State {
       .sort(
         (a, b) => Math.hypot(a.x - s.me.x, a.y - s.me.y) - Math.hypot(b.x - s.me.x, b.y - s.me.y),
       )[0];
-    const me = { ...s.me, x: fire?.x ?? 0, y: fire?.y ?? 0 };
+    // Up from any cave, too (run 3, caves).
+    const me = { x: fire?.x ?? 0, y: fire?.y ?? 0, facing: s.me.facing };
     // A rider comes home on their bike (P3a); a boat is left afloat where it was.
     const afloat = s.riding !== null && VEHICLES[s.riding].on !== null;
     s = {

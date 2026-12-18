@@ -187,7 +187,7 @@ const PLACES: Record<FindId | SightId, { nouns: string[]; lines: string[] }> = {
     nouns: ['Cave', 'Hollow'],
     lines: [
       'A dark opening in the rock. Cold air breathes out of it. It goes deeper.',
-      'A cave mouth, too deep to see the end of. Your scouts did not go in.',
+      'A cave mouth: cold air breathes out of a crack in the hill.',
     ],
   },
 };

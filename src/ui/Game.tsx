@@ -44,6 +44,8 @@ interface Props {
   lay: ReadonlySignal<{ x: number; y: number } | null>;
   /** The neighbouring town the explorer is in, by index and name, or null (P3c). */
   visit: ReadonlySignal<{ town: number; name: string } | null>;
+  /** Go in at a cave mouth in reach, or Go out at it from below, or null (run 3, caves). */
+  cave: ReadonlySignal<'Go in' | 'Go out' | null>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -98,13 +100,17 @@ export function Game(props: Props) {
   const visit = props.visit.value;
   const boarding = props.ride.value?.startsWith('Ride') ? props.ride.value : null;
   const near = props.nearest.value;
-  const lead = visit ? 'visit' : boarding ? 'ride' : 'near';
+  // A cave mouth in reach is the way on: it beats the vehicle and the nearest cell.
+  const cave = props.cave.value;
+  const lead = visit ? 'visit' : cave ? 'cave' : boarding ? 'ride' : 'near';
   const main =
     lead === 'visit'
       ? { verb: `Visit ${visit!.name}`, go: () => (panel.value = 'town') }
-      : lead === 'ride'
-        ? { verb: boarding!, go: () => act({ type: 'ride' }) }
-        : near && { verb: near.verb, go: props.doNearest };
+      : lead === 'cave'
+        ? { verb: cave!, go: () => act({ type: cave === 'Go in' ? 'go-in' : 'go-out' }) }
+        : lead === 'ride'
+          ? { verb: boarding!, go: () => act({ type: 'ride' }) }
+          : near && { verb: near.verb, go: props.doNearest };
   const free = !selected.value && props.who.value === null && !modal;
   return (
     <>

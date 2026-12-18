@@ -727,6 +727,27 @@ section 6):
   forgiven you: you felled trees in the Alder Wood.". A toast and the journal say
   it. Amends end it, as the market opens. Nothing is taken while away, so the
   away report never has one.
+- Caves (run 3, cycle 1): every cave sight with walkable ground beside it whose
+  seeded roll falls under `CAVES.mouth` (1: all of them) is a cave mouth, drawn
+  as a dark arch in its mound of rock; its sentence is one of "A cave mouth: cold
+  air breathes out of a crack in the hill." or "A dark opening in the rock. Cold
+  air breathes out of it. It goes deeper.". Every seed has one a bike reaches in
+  the level 2 band. `openAt(land, depth, x, y)` says from the seed alone whether
+  a cave cell is open: within `CAVES.core` (2.5) of a mouth always, and out to
+  `CAVES.window` (10) where value noise of `CAVES.scale` cells, less `CAVES.fade`
+  toward the rim, is over `CAVES.threshold`; at least `CAVES.minOpen` (20) joined
+  cells round each mouth. Nothing of a cave is stored but `me.depth` (save
+  version 19; absent on the surface). `go-in`, within `CAVES.reach` (1.6) of a
+  mouth on the surface, sets the explorer on the mouth's cell at depth 1, and a
+  vehicle ridden is left where it stood; `go-out`, within reach of a mouth below,
+  sets them on its cell on the surface. Below, walking keeps to open cells and
+  explores nothing above; gathering, searching, clearing, riding, hauling and
+  crafting something set down say "Go out first". A worn-out night still wakes
+  them at dawn by the fire or at home, up on the surface. The big button says
+  "Go in" or "Go out", before a vehicle; the title card says "The Heron Cave:
+  below the hill, depth 1". The cave is drawn instead of the surface: overlapping
+  round floor stones on a dark bed, low round rock lumps on closed cells, a warm
+  lantern on the explorer that is gone in a few cells, and daylight at the mouth.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

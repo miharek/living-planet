@@ -8,7 +8,9 @@ import { BASICS, known, RESOURCES, type Resource, type State } from '../sim/stat
 import { clock, phaseAt, season } from '../sim/time';
 import { cold, nearWarmth, worn } from '../sim/night';
 import { signOf } from '../sim/sea';
-import { VEHICLES } from '../balance';
+import { CAVES, VEHICLES } from '../balance';
+import { depthOf, mouthNear } from '../sim/caves';
+import { placeName } from '../sim/names';
 import { Icon } from './Cost';
 import { capital, num, short } from './text';
 
@@ -35,6 +37,9 @@ export function TopBar(props: {
   const idle = idleOf(s).filter(Boolean).length;
   const study = PROJECTS.find((p) => p.id === s.studying);
   const sign = s.riding && VEHICLES[s.riding].on ? signOf(s) : null;
+  // Below, the card names the cave and how deep the explorer is (run 3, caves).
+  const depth = depthOf(s);
+  const mouth = depth ? mouthNear(s, s.me.x, s.me.y, CAVES.window) : null;
   const cell = (res: Resource) => {
     const amount = Math.floor(s.resources[res]);
     // An empty store that plans are taking from is filling them, not idle: say so.
@@ -101,6 +106,12 @@ export function TopBar(props: {
           // Out on the water, the sea tells where land lies (run 1, the seas).
           <span class="sign" data-testid="title-sign">
             Land lies to the {sign.way}. {sign.line}.
+          </span>
+        )}
+        {depth > 0 && (
+          <span class="sign" data-testid="title-cave">
+            {mouth ? `${placeName(s, 'cave', mouth.x, mouth.y)}: below` : 'Below'} the hill, depth{' '}
+            {depth}
           </span>
         )}
         <Body state={s} />

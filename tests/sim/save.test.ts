@@ -256,6 +256,16 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 18 world with the explorer on the surface, and keeps a version 19 cave', () => {
+    const { state } = fromSave(sample(18));
+    expect(state.me).toEqual(sample(18).me);
+    expect(state.me.depth ?? 0).toBe(0);
+    expect(fromSave(sample(19)).state.me.depth).toBe(1);
+    const odd = sample(19);
+    odd.me.depth = 0.5;
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

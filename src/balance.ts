@@ -854,3 +854,23 @@ export const WATCH = {
   share: 0.1,
   kept: 12,
 };
+
+/**
+ * Caves (run 3, cycle 1). A cave sight with walkable ground beside it is a mouth if its roll
+ * falls under `mouth`; the rest stay sights. The explorer goes in or out within `reach` cells
+ * of one. Below, cells within `core` of a mouth are open, and out to `window` a cell is open
+ * where noise of `scale` cells, less `fade` at the window's rim, is over `threshold`. The open
+ * area round a mouth is at least `minOpen` cells. The cave is drawn `view` cells round the
+ * explorer.
+ */
+export const CAVES = {
+  mouth: 1,
+  reach: 1.6,
+  core: 2.5,
+  window: 10,
+  scale: 3.5,
+  threshold: 0.36,
+  fade: 0.3,
+  minOpen: 20,
+  view: 11,
+};

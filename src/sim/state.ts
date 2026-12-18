@@ -95,6 +95,8 @@ export interface Me {
   x: number;
   y: number;
   facing: number;
+  /** How far below the surface they stand, in levels: absent on the surface (run 3, caves). */
+  depth?: number;
 }
 
 /** The whole game state: one plain, serializable object. */

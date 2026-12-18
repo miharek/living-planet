@@ -114,6 +114,10 @@ Play it at https://miharek.github.io/living-planet/
   on it: they see far, so more of the planet is mapped, but make nothing. A town whose
   market is closed to you may take a tenth of one store at night, after you have been
   home a full day, and says why; a guard on a tower, or amends, stops it.
+- Cave mouths: a dark arch in a hill, out where the bike goes. Stand beside one and tap Go
+  in: you stand in a cave below, lit by your own lantern, and walk its open floor. Tap Go
+  out at the mouth and you are back on the surface where you went in; a bike is left
+  outside.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

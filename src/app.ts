@@ -6,6 +6,7 @@ import {
   AUTOSAVE_SECONDS,
   AWAY_CAP_SECONDS,
   AWAY_REPORT_MIN_SECONDS,
+  CAVES,
   DAY_SECONDS,
   START_HOUR,
   LOW_FOOD_MINUTES,
@@ -41,6 +42,7 @@ import { findAt, findHere, placeAt, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, kindAt, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { craftSpot, lootAt, lootLine, missing, RECIPES, type RecipeId } from './sim/recipes';
 import { haulVerb } from './sim/roads';
+import { cannotGoIn, cannotGoOut, depthOf, mouthNear, openAt } from './sim/caves';
 import {
   bondOf,
   homesOf,
@@ -373,7 +375,7 @@ effect(() => {
 /** The town the explorer is in, for the Visit button, or null (P3c). */
 const visit = computed(() => {
   const s = state.value;
-  const t = visiting(s);
+  const t = depthOf(s) ? null : visiting(s);
   return t === null ? null : { town: t, name: townName(s, t) };
 });
 
@@ -605,19 +607,46 @@ effect(() => {
   void parked.value;
   view.setVehicles(state.peek().vehicles, riding.value);
 });
+// Below, the cave is drawn round the explorer instead of the surface, moved on in steps as
+// they walk (run 3, caves).
+const caveAt = computed(() => {
+  const s = state.value;
+  const d = depthOf(s);
+  if (!d) return '';
+  const { x, y } = s.me;
+  return `${d} ${Math.round(x / VIEW.step) * VIEW.step} ${Math.round(y / VIEW.step) * VIEW.step}`;
+});
+effect(() => {
+  if (!caveAt.value) return view.setCave(null);
+  const [d, cx, cy] = caveAt.value.split(' ').map(Number) as [number, number, number];
+  const s = state.peek();
+  const cells = disc(cx, cy, CAVES.view + VIEW.step);
+  const open = new Set(cells.filter(([x, y]) => openAt(s, d, x, y)));
+  view.setCave({
+    open: [...open],
+    rock: cells.filter((c) => !open.has(c)),
+    mouth: mouthNear(s, s.me.x, s.me.y, CAVES.window),
+  });
+});
+/** Go in at a cave mouth, or Go out of the cave, for the big button, or null (run 3, caves). */
+const cave = computed(() => {
+  const s = state.value;
+  if (!cannotGoIn(s)) return 'Go in';
+  return cannotGoOut(s) ? null : 'Go out';
+});
 /** Load the van or Unload, for its button, or null (P3b). */
-const haulWord = computed(() => haulVerb(state.value));
+const haulWord = computed(() => (depthOf(state.value) ? null : haulVerb(state.value)));
 /** Lay road, while on a vehicle where a road can be laid underfoot, or null (P3b). */
 const lay = computed(() => {
   const s = state.value;
-  if (!s.riding || missing(s, 'road').length) return null;
+  if (!s.riding || depthOf(s) || missing(s, 'road').length) return null;
   const at = craftSpot(s, 'road');
   return at && at.x === Math.round(s.me.x) && at.y === Math.round(s.me.y) ? at : null;
 });
 /** Ride or Get off, for the button, or null when neither can be done here. */
 const ride = computed(() => {
   const s = state.value;
-  if (cannotRide(s)) return null;
+  if (depthOf(s) || cannotRide(s)) return null;
   return s.riding ? 'Get off' : `Ride the ${vehicleNear(s)}`;
 });
 const mapped = computed(() => state.value.mapped);
@@ -635,6 +664,8 @@ effect(() => {
  */
 const nearest = computed((): { x: number; y: number; verb: string; gather: boolean } | null => {
   const s = state.value;
+  // Below, what lies in reach is up on the surface.
+  if (depthOf(s)) return null;
   const { x, y } = s.me;
   const inReach = (t: { x: number; y: number }) => Math.hypot(t.x - x, t.y - y) <= VIEW.reach;
   const closest = (list: { x: number; y: number }[]) =>
@@ -696,8 +727,12 @@ setInterval(() => {
 }, VIEW.tick * 1000);
 effect(() => view.setHour(clock(state.value).hour));
 // The dark closes in around the explorer at night, by the hour where they stand.
+// Below, it is night at every hour (run 3, caves).
 effect(() =>
-  document.documentElement.style.setProperty('--night', glowAt(localHour(state.value)).toFixed(2)),
+  document.documentElement.style.setProperty(
+    '--night',
+    (depthOf(state.value) ? 1 : glowAt(localHour(state.value))).toFixed(2),
+  ),
 );
 /** Whether the explorer can eat a meal now, for the Eat button. */
 const canEat = computed(() => cannotEat(state.value) === null);
@@ -792,6 +827,7 @@ render(
     haul: haulWord,
     lay,
     visit,
+    cave,
   }),
   document.getElementById('ui')!,
 );

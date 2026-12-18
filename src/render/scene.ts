@@ -4,7 +4,9 @@ import {
   BufferGeometry,
   Group,
   CanvasTexture,
+  AmbientLight,
   Color,
+  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Fog,
@@ -21,6 +23,7 @@ import {
   OctahedronGeometry,
   PCFSoftShadowMap,
   PlaneGeometry,
+  PointLight,
   Points,
   PointsMaterial,
   ReplaceStencilOp,
@@ -38,7 +41,7 @@ import { noResources, RESOURCES, type Placed, type Resource } from '../sim/state
 import type { Season } from '../sim/time';
 import { key, type Terrain, type Tile } from '../sim/world';
 import { W } from '../sim/planet';
-import { bendAll, bendAt } from './bend';
+import { bend, bendAll, bendAt } from './bend';
 import { createCamera, START_YAW, viewDir } from './camera';
 import { createGlobe } from './globe';
 import { attachInput } from './input';
@@ -296,12 +299,30 @@ export interface WorldView {
   setTown(towns: TownView[]): void;
   /** The game time now: scouts and people walk on from it between calls. */
   setTime(time: number): void;
+  /**
+   * Draws the cave the explorer stands in instead of the surface, or the surface again for
+   * null (run 3, caves): its open floor, the rock round it, and the mouth's cell.
+   */
+  setCave(cave: CaveView | null): void;
   /** Highlights a tile, or nothing. */
   select(tile: { x: number; y: number } | null): void;
   /** Where the ground at a tile's centre shows on the canvas, in CSS pixels. */
   /** Where a cell's ground, or a point `lift` above it, shows on screen. */
   screenOf(x: number, y: number, lift?: number): { x: number; y: number };
 }
+
+/** A cave as drawn: open cells, rock cells, and the mouth, in game cells (run 3, caves). */
+export interface CaveView {
+  open: [number, number][];
+  rock: [number, number][];
+  mouth: { x: number; y: number } | null;
+}
+
+/** The cave's light: the explorer's lantern, warm, gone in a few cells, and the dark past it. */
+const LANTERN = { color: '#FFB46A', intensity: 2.4, reach: 4.5, decay: 1.2, height: 0.5 };
+const CAVE_FOG = { near: 2.5, far: 7 };
+/** The most cells a cave view draws: a disc of balance.ts CAVES.view. */
+const CAVE_CELLS = 1024;
 
 /** The neighbouring town as drawn (P3c): its hall and homes, and its people by their doors. */
 export interface TownView {
@@ -514,7 +535,8 @@ export function createScene(
         if (child instanceof InstancedMesh) child.visible = child.count > 0 && !child.userData.off;
       if (!reduced()) time.value = t / 1000;
       bendAll(scene);
-      renderer.render(globeOpen ? globe.scene : scene, globeOpen ? globe.camera : camera);
+      const drawn = globeOpen ? globe.scene : below ? cave : scene;
+      renderer.render(drawn, globeOpen ? globe.camera : camera);
       // North on screen, turned clockwise from up by the view's turn: the compass reads it.
       document.documentElement.style.setProperty('--north', `${view.yaw.toFixed(3)}rad`);
       // Lets end-to-end tests wait for a fresh frame.
@@ -550,7 +572,8 @@ export function createScene(
 
   /** The revealed or frontier cell under a pixel, or null. */
   function cellAt(px: number, py: number): { x: number; y: number } | null {
-    if (!land) return null;
+    // Below, nothing on the surface can be tapped.
+    if (!land || below) return null;
     const { from, dir } = view.rayAt(px, py);
     const hit = pick(land, from, dir);
     const ok = (x: number, y: number) => land!.revealed(x, y) || frontierSet.has(key(x, y));
@@ -634,6 +657,12 @@ export function createScene(
     doubleTap(px, py) {
       if (globeOpen || !land) return;
       const { from, dir } = view.rayAt(px, py);
+      // Below, the floor is level: walk to where the ray meets it.
+      if (below && dir.y < 0) {
+        const t = -from.y / dir.y;
+        walkTo = { x: from.x + dir.x * t, y: from.z + dir.z * t };
+        return;
+      }
       const hit = pick(land, from, dir);
       if (hit.land) walkTo = { x: hit.x, y: hit.z };
     },
@@ -1112,6 +1141,27 @@ export function createScene(
   poseLimbs(0);
   let stride = 0;
   scene.add(character);
+  // The cave below (run 3, caves): a scene of its own, drawn instead of the surface while the
+  // explorer is below. No roof, and the rock cut low, as a room's walls are; the explorer's
+  // lantern is its only warm light, with daylight falling in at the mouth.
+  const cave = new Scene();
+  cave.background = new Color('#07070A');
+  cave.fog = new Fog('#07070A', CAVE_FOG.near, CAVE_FOG.far);
+  const lantern = new PointLight(LANTERN.color, LANTERN.intensity, LANTERN.reach, LANTERN.decay);
+  const daylight = new PointLight('#BFD4F0', 1.6, 3, 1.2);
+  const caveMaterial = new MeshLambertMaterial();
+  // Bent as the land is, so the dark is measured from the explorer, not the camera.
+  bend(caveMaterial);
+  // Floor stones overlap into one rounded floor; the rock is round lumps (screen rule 1).
+  const caveFloor = new InstancedMesh(
+    new CylinderGeometry(0.7, 0.72, 0.02, 14).translate(0, -0.01, 0),
+    caveMaterial,
+    CAVE_CELLS,
+  );
+  const caveRock = new InstancedMesh(new IcosahedronGeometry(0.5, 1), caveMaterial, CAVE_CELLS);
+  caveFloor.frustumCulled = caveRock.frustumCulled = false;
+  cave.add(new AmbientLight('#6B5E52', 0.35), lantern, daylight, caveFloor, caveRock);
+  let below = false;
   // Vehicles (P3a, P3b), drawn with the animals so they cost no draw of their own: under the
   // character while ridden, the bike's wheels turning with the ground, or standing where left.
   const wheels = {
@@ -1192,7 +1242,8 @@ export function createScene(
       Math.cos(meTarget.facing - meDrawn.facing),
     );
     meDrawn.facing += turnBy * k;
-    const h = land ? groundAt(meDrawn.x, meDrawn.y) : 0;
+    const h = land && !below ? groundAt(meDrawn.x, meDrawn.y) : 0;
+    lantern.position.set(meDrawn.x, h + LANTERN.height, meDrawn.y);
     const moving = Math.hypot(dx, dy) > 0.002;
     // Legs and arms swing while walking and settle when standing; a little bob with each step.
     // On the bike the legs pedal, the arms hold the bars and the wheels turn with the ground.
@@ -1675,6 +1726,58 @@ export function createScene(
       wheels.at = at;
       wheels.riding = riding;
       placeLife();
+      requestRender();
+    },
+    setCave(view) {
+      below = view !== null;
+      (below ? cave : scene).add(character);
+      if (view) {
+        const floorColor = new Color();
+        // The first stone is the dark bed under the whole view, so no gap shows the void.
+        const mid = view.open[0] ?? view.rock[0] ?? [0, 0];
+        dummy.position.set(mid[0], -0.02, mid[1]);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(40, 1, 40);
+        dummy.updateMatrix();
+        caveFloor.setMatrixAt(0, dummy.matrix);
+        caveFloor.setColorAt(0, floorColor.set('#2A231E'));
+        const floor = view.open.slice(0, CAVE_CELLS - 1);
+        floor.forEach(([x, y], n) => {
+          const i = n + 1;
+          const h = hash2(seed + 211, x, y);
+          // A hair apart in height, so overlapping stones never flicker.
+          dummy.position.set(x, h * 0.004, y);
+          dummy.rotation.set(0, h * Math.PI, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          caveFloor.setMatrixAt(i, dummy.matrix);
+          const mouth = view.mouth && view.mouth.x === x && view.mouth.y === y;
+          caveFloor.setColorAt(
+            i,
+            floorColor.set(mouth ? '#E2DACA' : '#B09A80').offsetHSL(0, 0, h * 0.05),
+          );
+        });
+        caveFloor.count = floor.length + 1;
+        view.rock.slice(0, CAVE_CELLS).forEach(([x, y], i) => {
+          const h = hash2(seed + 223, x, y);
+          const k = hash2(seed + 227, y, x);
+          dummy.position.set(x + (h - 0.5) * 0.3, 0.02, y + (k - 0.5) * 0.3);
+          dummy.rotation.set(h * 3, k * 6, 0);
+          // Cut low, so the floor shows over it from the camera (step 5's rooms, roof off).
+          dummy.scale.set(0.9 + h * 0.25, 0.6 + k * 0.4, 0.9 + k * 0.25);
+          dummy.updateMatrix();
+          caveRock.setMatrixAt(i, dummy.matrix);
+          caveRock.setColorAt(i, floorColor.set('#3A302A').offsetHSL(0, 0, (h - 0.5) * 0.08));
+        });
+        caveRock.count = Math.min(view.rock.length, CAVE_CELLS);
+        for (const m of [caveFloor, caveRock]) {
+          m.instanceMatrix.needsUpdate = true;
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        }
+        daylight.visible = view.mouth !== null;
+        if (view.mouth) daylight.position.set(view.mouth.x, 1.2, view.mouth.y);
+      }
+      renderer.domElement.dataset.below = String(below);
       requestRender();
     },
     setMap(mapped, at, landfalls = []) {

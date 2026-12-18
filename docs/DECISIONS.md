@@ -1049,3 +1049,44 @@ Findings left, and why:
   grown town cost 670,406 triangles, over the 600,000 bar (the budget test had measured the
   town with home's trees). Trees now stand 21 cells out, not 24, still inside the haze
   (whole at 28): home 40 draw calls and 527,424 triangles, the town 34 and 567,638.
+
+## Run 3, cycle 1: cave mouths and the cave below (18 December 2026)
+
+Plan:
+
+1. `sim/caves.ts`: a mouth is a cave sight with walkable ground beside it (share `CAVES.mouth`);
+   `openAt(land, depth, x, y)` opens a disc round each mouth and noise out to a window.
+2. `me.depth` (save 19, absent on the surface); `go-in` and `go-out` within `CAVES.reach` of a
+   mouth; walking below keeps to open cells; moves that reach the surface say "Go out first".
+3. A cave scene drawn instead of the surface: round floor stones, rock lumps, a lantern light.
+4. The big button says Go in / Go out; the title card names the cave and its depth.
+
+Tests that prove it: `tests/sim/caves.test.ts` (a bike-reachable mouth in the level 2 band on
+40 seeds; same cave for the same seed, another for another; a joined open area of at least
+`CAVES.minOpen`; go-in only at a mouth, open floor only, out onto the mouth cell; a ridden bike
+left outside), `save.test` (v18 loads with the explorer on the surface, v19 keeps the depth),
+e2e `caves.spec` (Go in, the cave drawn with far fewer draw calls, Go out).
+
+Decided along the way:
+
+- The mouth is the cave sight the world already had (on rock, 30 cells out), not a new kind:
+  every seed has some 80 in the level 2 band, so no seed lacks one, its name and sentence
+  were already there and the journal already records it. `CAVES.mouth` is 1, so every cave
+  sight with walkable ground beside it opens: a cave you see but cannot enter would puzzle.
+  The sentence "Your scouts did not go in." became "A cave mouth: cold air breathes out of a
+  crack in the hill." (same place in the list, so each cave keeps its line).
+- `openAt` takes the land, not only the seed: the mouths depend on where home is. It is
+  recomputed, not stored: a mouth search over the window is a few hundred hashes, as each
+  cell's first check is the sight's own roll.
+- Below, the explorer sees nothing above and meets no town; the dawn after a worn-out night
+  still brings them up to the fire or home. A vehicle is left where its rider stood, as
+  getting off does; riding, hauling and laying road are not offered below.
+- Drawing: the cave is its own scene, so the surface costs nothing while below: 4 draw calls
+  (floor, rock, the explorer's body and limbs) and 68,496 triangles. Beside a mouth on the
+  surface: 29 draw calls and 489,496 triangles. The arch is part of the cave sight's model,
+  so no new draw call; the drawing budget world is unchanged at 40 and 527,424. The cave's
+  material is bent like the land, so its dark is measured from the explorer, not the camera.
+- Review at 390 px and desktop, midday and night: the floor stones first flickered where they
+  overlapped (now a hair apart in height), gaps showed the void (now a dark bed under all),
+  and lit rock tops read as floor (now darker and lower). The surface's own night shade is at
+  full in the cave at any hour.

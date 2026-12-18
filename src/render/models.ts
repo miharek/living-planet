@@ -1189,7 +1189,7 @@ export const findModels = {
       pebble(0.06, 0.22, 0, 0.1, P.rock),
       pebble(0.05, -0.2, 0, -0.12, P.rockShade),
     ),
-  // A dark opening in a mound of rock.
+  // A dark arch in a mound of rock: a cave mouth to go in at (run 3, caves).
   cave: () =>
     merge(
       paint(
@@ -1197,6 +1197,12 @@ export const findModels = {
         P.rock,
         P.rockShade,
       ),
-      box(0.18, 0.16, 0.04, 0, 0.02, 0.18, P.cave),
+      paint(
+        new CylinderGeometry(0.12, 0.12, 0.06, 12, 1, false, Math.PI / 2, Math.PI)
+          .rotateX(Math.PI / 2)
+          .scale(1, 1.4, 1)
+          .translate(0, 0.01, 0.17),
+        P.cave,
+      ),
     ),
 } as const;
