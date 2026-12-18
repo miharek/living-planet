@@ -664,6 +664,13 @@ Discovery:
   them and they lead to their feeding grounds, far out at sea.
 - Bats that pour out of a cave mouth at dusk in a long dark ribbon, seen from
   far off: a sign of a cave, as clouds and birds were signs of land.
+- A cairn that points: as the Inuit built inuksuit, a stone figure whose arm
+  shows the way to the next one, and the last to water, a pass or a cave.
+- Fossil beds where rock meets the sea: an ammonite, a trilobite, a fern
+  pressed in coal, each told as what it was on Earth, on a field guide page
+  for things long gone.
+- Lights in the sky on clear winter nights, seen only past the cold forest:
+  the walk north is the way to see them.
 
 Society:
 
@@ -693,6 +700,8 @@ Learning:
 - Rock in layers: each cave level's walls show a real stratum, sandstone,
   limestone, a coal seam, granite, with a card on how it was laid down. Coal
   burns hotter than wood in the furnace.
+- Stars by latitude: walk south and the pole star sinks and new stars rise,
+  as sailors read how far north they were from its height.
 - Gossan: a rust-red crust on the ground where water has weathered the ore
   below. Prospectors read it to know where to sink a shaft, and so can the
   player.
@@ -766,12 +775,16 @@ Mystery:
 - An older people left traces on many planets. Each planet adds a piece.
 - A signal that repeats in the night sky, traced to its source.
 - Cave paintings that show a place the player has not found yet.
+- A song a neighbour town sings that names three places in order. Walk them
+  in that order and a fourth, on no map, is there.
 
 Beauty:
 
 - A way to take a picture of the world as a postcard to keep or share.
 - Weather with moods: a low golden evening, a clear night after rain.
 - A garden that changes through the year.
+- A glory from a lookout: with the sun low behind and cloud below, the
+  player's own shadow stands in a ring of colour, the Brocken spectre.
 
 ## 20. For the owner
 
