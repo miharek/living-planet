@@ -37,6 +37,8 @@ import { Cost } from './Cost';
 import { exploreCost } from '../sim/explore';
 import { cannotSend, scoutFor, tripTo } from '../sim/scouts';
 import { personAt, placeLine, placeName } from '../sim/names';
+import { groundNote } from '../sim/neighbour';
+import { kindAt } from '../sim/gather';
 import { paceOf, workAt, type Pace } from '../sim/works';
 import { boost, learnedWhen, unlocked } from '../sim/insights';
 import { teachesAt } from '../sim/research';
@@ -399,6 +401,10 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
       </>
     );
   }
+  // A town's own ground is said before anything is done in it (run 2, cycle 1).
+  const open = land.has(key(t.x, t.y)) && planned < 0 && index < 0;
+  const ground =
+    open && groundNote(s, t.x, t.y, findHere(s, t.x, t.y) ? 'search' : kindAt(s, t.x, t.y));
   return (
     <section class="card tile-sheet" aria-label={title} data-tile={key(t.x, t.y)}>
       <header>
@@ -407,6 +413,11 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
           ×
         </button>
       </header>
+      {ground && (
+        <p class="note" data-testid="ground">
+          {ground}
+        </p>
+      )}
       {body}
       <p class="note" aria-live="polite">
         {notice.value}

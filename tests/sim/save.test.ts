@@ -175,7 +175,13 @@ describe('save', () => {
 
   it('opens a version 10 world unmet by its neighbour, friendly, at the level its bike gives', () => {
     const { state } = fromSave(sample(10));
-    expect(state.neighbour).toEqual({ met: null, standing: 0.5, trades: 0, taught: false });
+    expect(state.neighbour).toEqual({
+      met: null,
+      standing: 0.5,
+      trades: 0,
+      taught: false,
+      acts: [],
+    });
     // The sample made its bike before it was saved: level 2 was reached by then.
     expect(state.reached).toEqual([960]);
     const none = sample(10);
@@ -187,7 +193,7 @@ describe('save', () => {
 
   it('keeps a version 11 neighbour as it was, and refuses a standing past 1', () => {
     const { state } = fromSave(sample(11));
-    expect(state.neighbour).toEqual({ met: 700, standing: 0.7, trades: 2, taught: true });
+    expect(state.neighbour).toEqual({ met: 700, standing: 0.7, trades: 2, taught: true, acts: [] });
     expect(state.reached).toEqual([600]);
     const odd = sample(11);
     odd.neighbour.standing = 1.5;
@@ -196,19 +202,29 @@ describe('save', () => {
 
   it('opens a version 13 world with the people across the sea unmet and friendly', () => {
     const { state } = fromSave(sample(13));
-    expect(state.towns).toEqual([{ met: null, standing: 0.5, trades: 0, taught: false }]);
-    expect(state.neighbour).toEqual(sample(13).neighbour);
+    expect(state.towns).toEqual([{ met: null, standing: 0.5, trades: 0, taught: false, acts: [] }]);
+    expect(state.neighbour).toEqual({ ...sample(13).neighbour, acts: [] });
   });
 
   it('keeps a version 14 far town as it was, and refuses one missing or past 1', () => {
     const { state } = fromSave(sample(14));
-    expect(state.towns).toEqual([{ met: 3600, standing: 0.6, trades: 1, taught: false }]);
+    expect(state.towns).toEqual([{ met: 3600, standing: 0.6, trades: 1, taught: false, acts: [] }]);
     const odd = sample(14);
     odd.towns[0].standing = 1.5;
     expect(() => fromSave(odd)).toThrow('This save could not be read');
     const none = sample(14);
     none.towns = [];
     expect(() => fromSave(none)).toThrow('This save could not be read');
+  });
+
+  it('opens a version 14 world with no causes yet, and keeps a version 15 one as it was', () => {
+    const { state } = fromSave(sample(14));
+    expect(state.neighbour.acts).toEqual([]);
+    expect(state.towns[0]!.acts).toEqual([]);
+    expect(fromSave(sample(15)).state.neighbour.acts).toEqual(sample(15).neighbour.acts);
+    const odd = sample(15);
+    odd.neighbour.acts = [{ day: 1, cause: 7, delta: 0 }];
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
   it('refuses a character with no place, or a map that is not chunks', () => {

@@ -172,6 +172,8 @@ export interface Neighbour {
   trades: number;
   /** Whether it has taught the player its recipe. */
   taught: boolean;
+  /** What raised or lowered its standing, newest last, at most NEIGHBOUR.acts (run 2, cycle 1). */
+  acts: { day: number; cause: string; delta: number }[];
 }
 
 export const noResources = (): Resources =>
@@ -224,8 +226,14 @@ export function newWorld(seed: number): State {
     riding: null,
     cargo: {},
     reached: [],
-    neighbour: { met: null, standing: NEIGHBOUR.standing.start, trades: 0, taught: false },
-    towns: [{ met: null, standing: NEIGHBOUR.standing.start, trades: 0, taught: false }],
+    neighbour: {
+      met: null,
+      standing: NEIGHBOUR.standing.start,
+      trades: 0,
+      taught: false,
+      acts: [],
+    },
+    towns: [{ met: null, standing: NEIGHBOUR.standing.start, trades: 0, taught: false, acts: [] }],
     landfalls: [],
   };
 }

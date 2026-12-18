@@ -213,7 +213,9 @@ describe('the first neighbouring town (P3c)', () => {
     expect(apply(s, { type: 'learn' }).ok).toBe(false);
     expect(standingOf(s).word).toBe('friendly');
     for (let i = 0; i < 2; i++) s = move(s, { type: 'trade', loot: offers(s)[0]!.loot });
-    expect(standingOf(s).why).toContain('twice');
+    // Its why is now the newest cause (run 2, cycle 1), and both trades are kept.
+    expect(standingOf(s).why).toBe('A fair trade.');
+    expect(s.neighbour.acts.map((a) => a.cause)).toEqual(['A fair trade.', 'A fair trade.']);
     s = move(s, { type: 'learn' });
     expect(s.recipes).toContain(taught);
     expect(s.neighbour.taught).toBe(true);

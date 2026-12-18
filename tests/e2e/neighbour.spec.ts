@@ -102,7 +102,7 @@ test('the explorer rides into the neighbouring town, meets it and trades for a p
     .getByRole('button', { name: 'Trade' })
     .click();
   await expect.poll(async () => (await world(page)).pack).toContain(part);
-  await expect(panel).toContainText('You have traded fairly with them once.');
+  await expect(panel).toContainText('A fair trade.');
   // The list keeps its order: the offer stays in its place, said traded, so the next Trade
   // button does not slide under the finger.
   await expect(panel.locator('li', { hasText: PARTS[part].name })).toContainText('Traded');

@@ -1,6 +1,8 @@
 import { DAY_SECONDS, NEIGHBOUR, TOWNS } from '../balance';
 import { hash2 } from './hash';
-import { namesAt, townName as nameOfTown } from './names';
+import { namesAt, placeName, townName as nameOfTown, woodName } from './names';
+import { findAt } from './finds';
+import { clock } from './time';
 import { nearX } from './planet';
 import {
   carried,
@@ -15,7 +17,7 @@ import {
 import { RESOURCES, type Neighbour, type Resource, type State } from './state';
 import { covered } from './rooms';
 import { openAround, townAt } from './town';
-import { type Land } from './world';
+import { natural, type Land } from './world';
 
 /**
  * The neighbouring towns (P3c, docs/PLANET.md sections 10 and 13; run 1, cycle 4): each one's
@@ -225,9 +227,15 @@ export function cannotTrade(state: State, loot: Loot, t = 0): string | null {
     : null;
 }
 
-const raise = (n: Neighbour): Neighbour => ({
+/** The bond with its standing moved by `delta` and the cause kept, newest last. */
+const remember = (state: State, n: Neighbour, cause: string, delta: number): Neighbour => ({
   ...n,
-  standing: Math.min(1, Math.round((n.standing + NEIGHBOUR.standing.trade) * 1e6) / 1e6),
+  standing: Math.min(1, Math.max(0, Math.round((n.standing + delta) * 1e6) / 1e6)),
+  acts: [...n.acts, { day: clock(state).day, cause, delta }].slice(-NEIGHBOUR.acts),
+});
+
+const raise = (state: State, n: Neighbour): Neighbour => ({
+  ...remember(state, n, 'A fair trade.', NEIGHBOUR.standing.trade),
   trades: n.trades + 1,
 });
 
@@ -240,7 +248,7 @@ export function trade(state: State, loot: Loot, t = 0): State {
     'part' in loot
       ? { pack: [...state.pack, loot.part] }
       : { recipes: [...state.recipes, loot.recipe] };
-  return withBond({ ...state, ...got, resources }, t, raise(bondOf(state, t)));
+  return withBond({ ...state, ...got, resources }, t, raise(state, bondOf(state, t)));
 }
 
 /** Null if the town will teach its recipe now, otherwise the one reason it will not. */
@@ -260,11 +268,9 @@ export const learn = (state: State, t = 0): State =>
     taught: true,
   });
 
-const TIMES = ['', 'once', 'twice'];
-
 /** How the town sees the player, in a word, and why (docs/PLANET.md section 13). */
 export function standingOf(state: State, t = 0): { word: string; why: string } {
-  const { standing, trades } = bondOf(state, t);
+  const { standing, acts } = bondOf(state, t);
   const at = NEIGHBOUR.standing;
   const word =
     standing >= at.close
@@ -276,14 +282,80 @@ export function standingOf(state: State, t = 0): { word: string; why: string } {
           : standing >= at.wary
             ? 'wary'
             : 'cold';
-  const why = trades
-    ? `You have traded fairly with them ${TIMES[trades] ?? `${trades} times`}.`
-    : 'You have not traded with them yet. Every people starts out friendly.';
-  return { word, why };
+  return { word, why: acts.at(-1)?.cause ?? 'Every people starts out friendly.' };
 }
 
 /** Where the town lies from the explorer, said plainly: "far to the north-east". */
 export function townWay(state: State, t = 0): string {
   const at = townAt(state, t);
   return wayOf(nearX(at.x - state.me.x), at.y - state.me.y);
+}
+
+/** Town `t`'s own ground (run 2, cycle 1): within `r` cells of its hall. */
+export function groundOf(land: Land, t = 0): { x: number; y: number; r: number } {
+  return { ...townAt(land, t), r: NEIGHBOUR.ground };
+}
+
+/** The name of town `t`'s ground: "the Alder Wood of Hazelwick". */
+export function groundName(land: Land, t = 0): string {
+  const at = townAt(land, t);
+  return `${woodName(land.seed, at.x, at.y)} of ${townName(land, t)}`;
+}
+
+/** The town whose ground (x, y) lies in, or null. */
+export function groundAt(land: Land, x: number, y: number): number | null {
+  const t = TOWNS.findIndex((_, i) => {
+    const g = groundOf(land, i);
+    return Math.hypot(nearX(x - g.x), y - g.y) <= g.r;
+  });
+  return t < 0 ? null : t;
+}
+
+/** Each wrong done in a town's ground: what the player did, and what the town would not like. */
+const WRONGS: Record<string, { did: string; done: string }> = {
+  forest: { did: 'felled trees in', done: 'felled' },
+  rock: { did: 'broke stone in', done: 'broken' },
+  ore: { did: 'mined ore in', done: 'mined' },
+  water: { did: 'fished in', done: 'fished' },
+  grass: { did: 'picked food in', done: 'picked' },
+  clear: { did: 'cleared land in', done: 'cleared' },
+  search: { did: 'searched', done: 'searched' },
+};
+
+/** A town's ground with the wrong `cause` done at (x, y) (a terrain gathered, clear or search). */
+export function wrongAt(state: State, x: number, y: number, cause: string): State {
+  const t = groundAt(state, x, y);
+  const wrong = WRONGS[cause];
+  if (t === null || !wrong) return state;
+  const at = townAt(state, t);
+  const wood = woodName(state.seed, at.x, at.y);
+  const find = findAt(state, x, y);
+  const did =
+    cause === 'search' && find
+      ? `searched ${placeName(state, find, x, y).replace(/^The /, 'the ')} in`
+      : wrong.did;
+  const n = remember(state, bondOf(state, t), `You ${did} ${wood}.`, -NEIGHBOUR.standing.wrong);
+  return withBond(state, t, n);
+}
+
+/** What the tile sheet says before a wrong is done at (x, y), or null outside any ground. */
+export function groundNote(state: State, x: number, y: number, cause: string): string | null {
+  const t = groundAt(state, x, y);
+  const wrong = WRONGS[cause];
+  if (t === null || !wrong) return null;
+  const name = groundName(state, t);
+  return `This is ${name}. They will not like it ${wrong.done}.`;
+}
+
+const STONE_SALT = 0x2c71e5a3;
+
+/** Boundary stones round town `t`'s ground, on land, each a little off the ring. */
+export function stonesOf(land: Land, t = 0): { x: number; y: number }[] {
+  const { x, y, r } = groundOf(land, t);
+  const n = NEIGHBOUR.stones;
+  return Array.from({ length: n }, (_, i) => {
+    const a = ((i + hash2(land.seed ^ STONE_SALT, i, t) * 0.5) / n) * 2 * Math.PI;
+    const d = r + 0.2 + hash2(land.seed ^ STONE_SALT, t, i) * 0.4;
+    return { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d };
+  }).filter((p) => natural(land, Math.round(p.x), Math.round(p.y)) !== 'water');
 }

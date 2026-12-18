@@ -775,6 +775,14 @@ export const farMarket = () =>
     box(0.1, 0.12, 0.1, 0, 0, 0, FAR.shade, FAR.wall),
   );
 
+/** A boundary stone at the edge of a town's own ground (run 2, cycle 1): grey, standing. */
+export const boundaryStone = () =>
+  paint(
+    rough(new IcosahedronGeometry(0.09, 0), 0.2, 5).scale(1, 2.4, 0.8).translate(0, 0.16, 0),
+    P.rock,
+    P.rockShade,
+  );
+
 /** Each town's look by its index (balance.ts TOWNS): its home, its middle and its people. */
 export const TOWN_LOOKS = [
   { home: () => townHome(), hall: () => townHall(), shirt: TOWN.shirt },

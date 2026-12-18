@@ -877,3 +877,30 @@ Findings left, and why:
   walking out, with the choice of which recipe first; a late world offers chopping, the
   shipyard in the book, rowing out to the wrecks, and the choice of which way to sail.
 - Drawing budget unchanged: 40 draw calls, 599,977 triangles.
+
+## Run 2, cycle 1: standing with a cause, and each town's own ground (18 December 2026)
+
+Plan:
+
+1. Each town keeps `acts` (day, cause, delta), the last `NEIGHBOUR.acts`; save 15 gives `[]`.
+2. A ground of `NEIGHBOUR.ground` cells round each hall, named "the Beech Wood of Elderwick".
+3. Gather, clear or search inside it: allowed, standing down `wrong`, the cause kept and
+   toasted; a trade keeps "A fair trade."; the sheet warns first; boundary stones in the town mesh.
+4. Standing's why is the newest cause; the world panel lists each met town's last three.
+
+Tests that prove it: `tests/sim/standing.test.ts` (seeds 1 to 20: no start cell in a ground,
+every home inside; a wrong lowers only that town and names cause and day; outside changes
+nothing; clear and search are wrongs; a trade is kept; the list is capped; the why is the
+newest cause), `save.test.ts` (a v14 save opens with no causes; v15 keeps them), and e2e
+`standing.spec` (walk into the ground, see the sheet's line, chop, see the toast and the
+Standing entry).
+
+Decided along the way:
+
+- A wrong counts whether or not the town has been met: the stones and the sheet say whose
+  ground it is either way.
+- Fishing, picking and mining in the ground are wrongs too, each with its own words; a
+  search names the find ("You searched the Heron Walls in the Beech Wood.").
+- The old why ("You have traded fairly with them once.") gave way to the newest cause, so
+  the e2e checks in `neighbour.spec` and `fartown.spec` now look for "A fair trade.", and
+  `neighbour.test` checks both trades are kept rather than the word "twice".

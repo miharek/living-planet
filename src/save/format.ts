@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -90,6 +90,16 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     version: 14,
     towns: [{ met: null, standing: 0.5, trades: 0, taught: false }],
   }),
+  // Version 15 keeps what raised or lowered each town's standing (run 2, cycle 1): nothing yet.
+  14: (old) => {
+    const fresh = (n: unknown) => (isObj(n) ? { ...n, acts: [] } : n);
+    return {
+      ...old,
+      version: 15,
+      neighbour: fresh(old.neighbour),
+      towns: Array.isArray(old.towns) ? old.towns.map(fresh) : old.towns,
+    };
+  },
 };
 
 /**
@@ -127,7 +137,9 @@ const bond = (n: unknown) =>
   n.standing <= 1 &&
   isInt(n.trades) &&
   (n.trades as number) >= 0 &&
-  typeof n.taught === 'boolean';
+  typeof n.taught === 'boolean' &&
+  Array.isArray(n.acts) &&
+  n.acts.every((a) => isObj(a) && isInt(a.day) && typeof a.cause === 'string' && isNum(a.delta));
 
 /** Reads a save of any version so far, or throws an error that can be shown to the player. */
 export function fromSave(raw: unknown): { state: State; savedAt: number } {

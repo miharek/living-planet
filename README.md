@@ -96,6 +96,10 @@ Play it at https://miharek.github.io/living-planet/
   under red and blue awnings. Its people bargain hard (level 3 and 4 things, at higher
   prices) but teach after one fair trade. Only they hold the spring steel and the recipe
   of the bow saw, which doubles your wood again. Its standing with you is its own.
+- Each town has its own ground, a named wood ringed by grey boundary stones. You may take
+  from it, but the sheet warns you first, the town hears of it and thinks less of you; a fair
+  trade wins it back. The world panel's Standing section says how each town sees you and
+  the last three reasons why, each with its day.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

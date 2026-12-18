@@ -243,6 +243,36 @@ function Overview({ state: s }: Props) {
           </p>
         ))}
       </div>
+      {TOWNS.some((_, t) => bondOf(s, t).met !== null) && (
+        <>
+          <h3>Standing</h3>
+          <ul class="standing" data-testid="standing">
+            {TOWNS.map((_, t) => {
+              const { met, acts } = bondOf(s, t);
+              if (met === null) return null;
+              return (
+                <li key={t}>
+                  <strong>
+                    {townName(s, t)}: {standingOf(s, t).word}
+                  </strong>
+                  {acts.length ? (
+                    acts
+                      .slice(-3)
+                      .reverse()
+                      .map((a, i) => (
+                        <span key={i} class="note">
+                          Day {a.day}: {a.cause}
+                        </span>
+                      ))
+                  ) : (
+                    <span class="note">{standingOf(s, t).why}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
       <h3>What your world leans to</h3>
       <ul class="leans">
         {LEANS.map(([kind, label]) => (

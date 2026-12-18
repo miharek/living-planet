@@ -681,7 +681,22 @@ export const NEIGHBOUR = {
     2: { wood: 60, stone: 40, food: 30 },
   } as Record<1 | 2, Partial<Record<'wood' | 'stone' | 'food' | 'metal', number>>>,
   /** From `close` they are close friends, from `teach` warm, then friendly, wary, cold. */
-  standing: { start: 0.5, trade: 0.1, teach: 0.7, close: 0.85, friendly: 0.4, wary: 0.2 },
+  standing: {
+    start: 0.5,
+    trade: 0.1,
+    /** What each wrong in a town's ground takes off (run 2, cycle 1). */
+    wrong: 0.05,
+    teach: 0.7,
+    close: 0.85,
+    friendly: 0.4,
+    wary: 0.2,
+  },
+  /** How far from its hall a town's own ground reaches, in cells (run 2, cycle 1). */
+  ground: 9,
+  /** Boundary stones round the ground's edge, at most, on land. */
+  stones: 16,
+  /** The causes of its standing each town keeps, newest last. */
+  acts: 8,
   /** The player's level each vehicle opens, when it is made (docs/PLANET.md section 6). */
   opens: { bike: 2 } as Partial<Record<string, number>>,
 };

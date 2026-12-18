@@ -92,7 +92,7 @@ test('the explorer lands by the far town, meets its people and trades once', asy
   await expect(steel).toContainText('It goes into a bow saw.');
   await steel.getByRole('button', { name: 'Trade' }).click();
   await expect.poll(async () => (await world(page)).pack).toContain('spring-steel');
-  await expect(panel).toContainText('You have traded fairly with them once.');
+  await expect(panel).toContainText('A fair trade.');
   // One fair trade and they will teach.
   await expect(panel.getByRole('button', { name: /^Learn the / })).toBeVisible();
   expect((await world(page)).neighbour.trades).toBe(0);

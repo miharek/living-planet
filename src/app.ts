@@ -43,6 +43,8 @@ import { haulVerb } from './sim/roads';
 import {
   bondOf,
   homesOf,
+  standingOf,
+  stonesOf,
   townLevel,
   townLine,
   townName,
@@ -192,6 +194,14 @@ function act(action: Action) {
     const line = `${where} held ${told[0]!.toLowerCase()}${told.slice(1)}`;
     toasts.value = [line, ...toasts.peek().filter((t) => t !== line)];
   }
+  // A wrong done in a town's ground is said with its cause, once a move (run 2, cycle 1).
+  if (result.ok)
+    TOWNS.forEach((_, t) => {
+      const act = bondOf(result.state, t).acts.at(-1);
+      if (!act || act === bondOf(before, t).acts.at(-1) || act.delta >= 0) return;
+      const line = `${act.cause} ${townName(before, t)} will hear of it. They are ${standingOf(result.state, t).word} with you now.`;
+      toasts.value = [line, ...toasts.peek().filter((l) => l !== line)];
+    });
   // Big moments are said in words, not only by a section going (end-of-run review).
   const said = result.ok && bigMoment(before, result.state, action);
   if (said) toasts.value = [said, ...toasts.peek()];
@@ -319,7 +329,14 @@ effect(() => {
   );
   if (news.length) toasts.value = [...toasts.peek(), ...news];
   grownBefore = grown;
-  view.setTown(TOWNS.map((_, t) => ({ look: t, homes: homesOf(s, t), folk: townsfolk(s, t) })));
+  view.setTown(
+    TOWNS.map((_, t) => ({
+      look: t,
+      homes: homesOf(s, t),
+      folk: townsfolk(s, t),
+      stones: stonesOf(s, t),
+    })),
+  );
 });
 /** The town the explorer is in, for the Visit button, or null (P3c). */
 const visit = computed(() => {

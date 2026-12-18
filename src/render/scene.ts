@@ -308,6 +308,8 @@ export interface TownView {
   look: number;
   homes: { x: number; y: number; hall: boolean }[];
   folk: { x: number; y: number }[];
+  /** The boundary stones round its own ground (run 2, cycle 1). */
+  stones: { x: number; y: number }[];
 }
 
 /**
@@ -1300,6 +1302,15 @@ export function createScene(
         ...town.folk
           .filter((f) => shown(f.x, f.y))
           .map((f) => person.clone().translate(f.x, groundAt(f.x, f.y), f.y)),
+        // Merged in with the town, so the stones cost no draw call of their own.
+        ...town.stones
+          .filter((p) => shown(p.x, p.y))
+          .map((p, i) =>
+            stone
+              .clone()
+              .rotateY(i * 2.4)
+              .translate(p.x, groundAt(p.x, p.y), p.y),
+          ),
       ];
     });
     if (!parts.length) return;
@@ -1309,6 +1320,7 @@ export function createScene(
     scene.add(townMesh);
   }
   const townsfolkOf = new Map<number, BufferGeometry>();
+  const stone = models.boundaryStone();
 
   const oneMesh = new Set<string>([...Object.keys(SIGHTS), 'wreck', 'reef']);
   function placeFinds() {

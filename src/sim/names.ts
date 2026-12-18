@@ -257,6 +257,13 @@ export function townName(seed: number, x: number, y: number): string {
   return word + pick(TOWN_ENDS, hash2(seed ^ TOWN_NAME_SALT, y, x));
 }
 
+const TREES = ['Alder', 'Ash', 'Birch', 'Oak', 'Rowan', 'Yew', 'Elm', 'Beech', 'Holly', 'Pine'];
+const WOOD_SALT = 0x4e3a91c7;
+
+/** A town's own ground, named for its trees: "the Alder Wood" (run 2, cycle 1). */
+export const woodName = (seed: number, x: number, y: number) =>
+  `the ${pick(TREES, hash2(seed ^ WOOD_SALT, x, y))} Wood`;
+
 /** `n` different names for the people of a place, fixed by the seed and the place. */
 export function namesAt(seed: number, x: number, y: number, n: number): string[] {
   const first = Math.floor(hash2(seed ^ PERSON_SALT, x, y) * PEOPLE.length);

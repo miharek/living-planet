@@ -652,6 +652,20 @@ section 6):
   Trade and learn name it: `{ type: 'trade', loot, town: 1 }`, `{ type: 'learn',
   town: 1 }`. Meeting it is told in a toast and kept in the journal; the world
   panel tells of it, before it is met, as a market people across the sea.
+- Each town's own ground (run 2, cycle 1): within `NEIGHBOUR.ground` (9) cells
+  of its hall, named for its trees, "the Beech Wood of Elderwick" (`groundName`).
+  A ring of up to `NEIGHBOUR.stones` (16) small grey boundary stones stands just
+  outside it, on land, merged into the town mesh. Gathering, clearing or
+  searching a find inside it is allowed, but lowers that town's standing by
+  `NEIGHBOUR.standing.wrong` (0.05, never below 0) and keeps the cause with its
+  day: "You felled trees in the Beech Wood.", "You searched the Heron Walls in
+  the Beech Wood.". A fair trade keeps "A fair trade.". Each town keeps its last
+  `NEIGHBOUR.acts` (8) causes in `acts` (save version 15; older saves have none).
+  The tile sheet says "This is the Beech Wood of Elderwick. They will not like it
+  felled." before anything is done; a wrong is said in a toast with the town's
+  word for the player now. How a town sees the player and why is its newest
+  cause, or "Every people starts out friendly."; the world panel's Standing
+  section lists each met town's word and its last three causes, each with its day.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

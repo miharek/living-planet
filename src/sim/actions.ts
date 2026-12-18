@@ -28,7 +28,7 @@ import { addCapped, caps } from './economy';
 import { callOff, cannotSend, scout, send, tripTo } from './scouts';
 import { findAt, findGifts, findHere, placeAt } from './finds';
 import { settle } from './progress';
-import { cannotGather, gather } from './gather';
+import { cannotGather, gather, kindAt } from './gather';
 import { RESOURCES, type Resource, type State } from './state';
 import {
   AROUND,
@@ -44,7 +44,7 @@ import {
 import { clock } from './time';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
-import { cannotLearn, cannotTrade, intoTown, learn, meet, trade } from './neighbour';
+import { cannotLearn, cannotTrade, intoTown, learn, meet, trade, wrongAt } from './neighbour';
 import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
@@ -104,7 +104,9 @@ function move(state: State, action: Action): Result {
       return remove(state, action.x, action.y);
     case 'gather': {
       const why = cannotGather(state, action.x, action.y);
-      return why ? fail(why) : { ok: true, state: gather(state, action.x, action.y) };
+      if (why) return fail(why);
+      const { x, y } = action;
+      return { ok: true, state: wrongAt(gather(state, x, y), x, y, kindAt(state, x, y)) };
     }
     case 'search':
       return search(state, action.x, action.y);
@@ -266,7 +268,10 @@ function search(state: State, x: number, y: number): Result {
   const reason = cannotSearch(state, x, y);
   if (reason) return fail(reason);
   const after = takeLoot(addCapped(state, findGifts(findAt(state, x, y)!, x, y)), x, y);
-  return { ok: true, state: { ...after, found: [...state.found, key(x, y)] } };
+  return {
+    ok: true,
+    state: wrongAt({ ...after, found: [...state.found, key(x, y)] }, x, y, 'search'),
+  };
 }
 
 /** Null if (x, y) can be searched now, otherwise the one reason it cannot. */
@@ -302,7 +307,10 @@ function clear(state: State, x: number, y: number): Result {
   const paid = { ...state.resources };
   for (const [res, n] of Object.entries(cost) as [Resource, number][]) paid[res] -= n;
   const after = addCapped({ ...state, resources: paid }, gives);
-  return { ok: true, state: { ...after, cleared: [...state.cleared, key(x, y)] } };
+  return {
+    ok: true,
+    state: wrongAt({ ...after, cleared: [...state.cleared, key(x, y)] }, x, y, 'clear'),
+  };
 }
 
 /** Null if (x, y) can be cleared now, otherwise the one reason it cannot. */
