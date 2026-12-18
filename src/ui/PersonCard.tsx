@@ -49,6 +49,11 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
       >
         {p.name} is {word} with you{why ? `: ${why[0]!.toLowerCase()}${why.slice(1)}` : '.'}
       </p>
+      {(word === 'restless' || word === 'unhappy') && (
+        <p class="why" data-testid="person-mend">
+          Upgrading their home or workplace wins them back.
+        </p>
+      )}
       {work && (
         <p class="status">
           Rebuilding the {nameOf(work[0]).toLowerCase()} as{' '}

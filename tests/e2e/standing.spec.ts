@@ -35,6 +35,11 @@ test('felling trees in a town’s own ground is said, and kept in its standing',
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
+  // The trees round a saved explorer far from home draw as the game opens (end-of-run fix).
+  const triangles = async () =>
+    Number((await page.locator('#scene canvas').getAttribute('data-calls'))!.split(' ')[1]);
+  await page.waitForTimeout(300);
+  const opened = await triangles();
 
   // Walk north into the ground.
   for (let i = 0; i < 20 && (await world(page)).me.y > ty + 1.5; i++)
@@ -60,7 +65,12 @@ test('felling trees in a town’s own ground is said, and kept in its standing',
   const wood = name.replace(/ of .*/, '');
   const cause = `You felled trees in ${wood}.`;
   await expect(page.getByRole('status')).toContainText(cause);
-  await expect(page.getByRole('status')).toContainText(`${townName(base, 0)} will hear of it.`);
+  await expect(page.getByRole('status')).toContainText(
+    `${townName(base, 0)} will hear of it. They are still friendly with you.`,
+  );
+  // A felled tree redraws the land round where the explorer stands: about the same trees.
+  await page.waitForTimeout(300);
+  expect(opened).toBeGreaterThan((await triangles()) * 0.6);
 
   await page.getByRole('button', { name: 'Close' }).click();
   await page.locator('.title-card').click();

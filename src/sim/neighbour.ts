@@ -248,7 +248,9 @@ export function tell(state: State): State {
 /** The stores asked for, or the first one still short: "Still to get: 20 more wood". */
 function stillToGet(state: State, price: Partial<Record<Resource, number>>): string | null {
   const short = RESOURCES.find((res) => state.resources[res] < (price[res] ?? 0));
-  return short ? `Still to get: ${price[short]! - state.resources[short]} more ${short}` : null;
+  return short
+    ? `Still to get: ${Math.ceil(price[short]! - state.resources[short])} more ${short}`
+    : null;
 }
 
 const AMENDS = 'Amends made.';

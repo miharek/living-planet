@@ -137,6 +137,10 @@ describe('trouble with a town, and amends (run 2, cycle 2)', () => {
     const r = apply(s, { type: 'amends' });
     expect(r.ok).toBe(false);
     expect(!r.ok && r.reason).toMatch(/^Still to get: \d+ more \w+$/);
+    // Stores grow by fractions; the shortfall is said in whole units.
+    const odd = { ...s, resources: { ...s.resources, wood: 0.3, food: 0.3 } };
+    const r2 = apply(odd, { type: 'amends' });
+    expect(!r2.ok && r2.reason).toMatch(/^Still to get: \d+ more \w+$/);
     expect(apply(atHall(start), { type: 'amends' })).toEqual({
       ok: false,
       reason: 'They hold nothing against you',

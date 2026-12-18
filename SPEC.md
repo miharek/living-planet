@@ -663,7 +663,8 @@ section 6):
   `NEIGHBOUR.acts` (24 since run 2, cycle 2) causes in `acts` (save version 15; older saves have none).
   The tile sheet says "This is the Beech Wood of Elderwick. They will not like it
   felled." before anything is done; a wrong is said in a toast with the town's
-  word for the player now. How a town sees the player and why is its newest
+  word for the player: "They are still friendly with you." while the word holds,
+  "Now they are wary with you." when it changes. How a town sees the player and why is its newest
   cause, or "Every people starts out friendly."; the world panel's Standing
   section lists each met town's word and its last three causes, each with its day.
 - Trouble and amends (run 2, cycle 2): `troubleOf` is derived from standing:
@@ -679,7 +680,7 @@ section 6):
   way back. While there is trouble the sheet's Make amends section shows the
   gift the town names (`TOWNS[t].gift`) priced at `NEIGHBOUR.amends` (200 wood
   and 100 food) per point of standing lost to wrongs since the last amends,
-  rounded up, with what is still to get. The `amends` action, at the town, takes
+  rounded up, with what is still to get in whole units ("Still to get: 30 more wood"). The `amends` action, at the town, takes
   it, lifts standing to at least `friendly` and keeps "Amends made.".
 - Each person's standing (run 2, cycle 3): `people` (save version 17, older saves
   `{}`) keeps a standing 0 to 1 with its causes, by the cell "x,y" of the building
@@ -696,7 +697,8 @@ section 6):
   lowest kept for their home and their work; its word is warm from `warm` (0.6),
   content from `content` (0.4), restless from `restless` (0.2), else unhappy.
   Their card says "Mira is restless with you: you stopped the work on their
-  home."; restless or unhappy people stand about by their door by day instead of
+  home." and, restless or unhappy, "Upgrading their home or workplace wins them
+  back."; restless or unhappy people stand about by their door by day instead of
   going to work (drawing only: what they make is unchanged). A toast says each
   change of word with its cause; the world panel's Standing section lists people
   moved, lowest first, with the newest cause and its day; the ledger counts

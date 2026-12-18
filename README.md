@@ -106,8 +106,10 @@ Play it at https://miharek.github.io/living-planet/
   and its market opens again.
 - Each helper has a standing with you too. Put their work first or raise their home and
   they warm to you; stop their work or pull their home down and they grow restless, stand
-  about by their door, and their card, a toast and the Standing section say why. The
-  ledger counts who is content, restless and unhappy.
+  about by their door, and their card, a toast and the Standing section say why; the card
+  says an upgrade wins them back. The ledger counts who is content, restless and unhappy.
+- A place you come upon is toasted with its name and its sentence. A game opened far from
+  home draws the trees around you at once.
 - Make a watchtower from a lookout platform and a ladder found nearby, and post a guard
   on it: they see far, so more of the planet is mapped, but make nothing. A town whose
   market is closed to you may take a tenth of one store at night, after you have been

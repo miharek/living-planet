@@ -85,7 +85,7 @@ test('tapping the centre opens the tile sheet, and a hut adds two helpers', asyn
 
   await sheet(page).getByRole('button', { name: /^Hut/ }).click();
   await expect(sheet(page).getByRole('heading')).toHaveText('Hut');
-  await expect(sheet(page)).toContainText('A small home where two helpers live.');
+  await expect(sheet(page)).toContainText('A small home where your helpers live.');
 
   // The ledger counts what the world shows.
   await page.locator('.title-card').click();
@@ -565,6 +565,7 @@ test('a world of 2,000 tiles and 100 buildings stays within the drawing budget',
     reached: [0],
     time: world.time + 10 * DAY_SECONDS,
   });
+  console.log(`drawing budget in the town: ${townCalls} draw calls, ${townTriangles} triangles`);
   expect(townCalls).toBeLessThanOrEqual(40);
   expect(townTriangles).toBeLessThanOrEqual(600_000);
 });

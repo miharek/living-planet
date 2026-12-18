@@ -42,7 +42,7 @@ interface Rules {
 }
 
 const RULES: Record<BuildingId, Rules> = {
-  hut: { name: 'Hut', does: 'A small home where two helpers live.', placedOn: ['grass', 'sand'] },
+  hut: { name: 'Hut', does: 'A small home where your helpers live.', placedOn: ['grass', 'sand'] },
   woodcutter: {
     name: 'Woodcutter',
     does: 'Cuts wood in the forest beside it.',

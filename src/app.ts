@@ -37,7 +37,7 @@ import {
 } from './sim/world';
 import { article, BUILDINGS, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
-import { findAt, findHere, sightAt, siteOf } from './sim/finds';
+import { findAt, findHere, placeAt, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, kindAt, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { craftSpot, lootAt, lootLine, missing, RECIPES, type RecipeId } from './sim/recipes';
 import { haulVerb } from './sim/roads';
@@ -52,7 +52,7 @@ import {
   townsfolk,
   visiting,
 } from './sim/neighbour';
-import { foundLine, landName, personAt, placeName } from './sim/names';
+import { foundLine, landName, personAt, placeLine, placeName } from './sim/names';
 import { wordOf } from './sim/people';
 import { landmassOf } from './sim/sea';
 import { INSIGHTS, unlocked } from './sim/insights';
@@ -206,7 +206,10 @@ function act(action: Action) {
       const wrong = fresh.findLast((a) => a.delta < 0);
       const lines = [
         ...(wrong
-          ? [`${wrong.cause} ${name} will hear of it. They are ${word} with you now.`]
+          ? [
+              // "Still" when the wrong did not change their word, so it never reads as a reward.
+              `${wrong.cause} ${name} will hear of it. ${standingOf(before, t).word === word ? `They are still ${word} with you.` : `Now they are ${word} with you.`}`,
+            ]
           : []),
         ...fresh.filter((a) => a.delta === 0).map((a) => a.cause),
         ...fresh
@@ -410,7 +413,11 @@ effect(() => {
   if (!fresh.length) return;
   // Places seen on the way stand aside: one not yet shown gives way to newer ones, and a line
   // already waiting is not queued twice, so a long ride leaves no backlog.
-  const lines = fresh.slice(-3).map((e) => foundLine(state.peek(), e));
+  const s = state.peek();
+  // Every find has a name and a sentence (docs/PLANET.md section 16).
+  const lines = fresh
+    .slice(-3)
+    .map((e) => `${foundLine(s, e)} ${placeLine(s, placeAt(s, e.x, e.y)!, e.x, e.y)}`);
   const queue = toasts.peek().filter((t, i) => i === 0 || !passing.has(t));
   lines.forEach((l) => passing.add(l));
   toasts.value = [...queue, ...new Set(lines.filter((l) => !queue.includes(l)))];
@@ -570,6 +577,8 @@ effect(() => {
     Object.fromEntries(RESOURCES.map((res, i) => [res, sizes[i]!])) as Record<Resource, number>,
   );
 });
+// Where the character stands comes first: the land's trees are laid out around it.
+effect(() => view.setMe(state.value.me));
 // The land is drawn in a disc around the character, moved on in steps as they walk; the town
 // can build on what it has explored (docs/PLANET.md, P1a).
 const windowAt = computed(() => {
@@ -584,7 +593,6 @@ effect(() => {
   const tiles = disc(cx, cy, VIEW.radius).map(([x, y]) => ({ x, y, terrain: terrain(land, x, y) }));
   view.setLand(tiles, frontier(land, known), now.value, known, new Set(spent.value.split(' ')));
 });
-effect(() => view.setMe(state.value.me));
 // Vehicles where they stand; the one ridden goes with the character, so only getting on or
 // off, or making one, redraws them (P3a, P3b).
 const riding = computed(() => state.value.riding);

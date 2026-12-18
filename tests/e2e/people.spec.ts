@@ -58,6 +58,8 @@ test('a helper put out with the player stands about, says why, and turns with wh
   await expect(card.getByTestId('person-standing')).toHaveText(
     /^\w+ is restless with you: you stopped the work on their home\.$/,
   );
+  // And it points to what wins them back.
+  await expect(card.getByTestId('person-mend')).toContainText('Upgrading their home');
   await card.getByRole('button', { name: 'Close' }).click();
 
   // The world panel lists them, worst first, and the ledger counts them.

@@ -29,7 +29,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NIGHT, SCOUT, SIGHTS, VEHICLES, type VehicleId } from '../balance';
+import { NIGHT, SCOUT, SIGHTS, VEHICLES, VIEW, type VehicleId } from '../balance';
 import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
 import { cellsOf, quarterOf, roomAt, roomOf, rooms, walled, type Room } from '../sim/rooms';
@@ -118,7 +118,7 @@ const NEAR_RADIUS = 12;
 export const FOG_NEAR = 16;
 export const FOG_FAR = 28;
 /** Trees and rocks stand this far from the character when the land is drawn, in cells. */
-const PROPS_RADIUS = 24;
+const PROPS_RADIUS = 21;
 
 export type Find = {
   x: number;
@@ -1253,7 +1253,9 @@ export function createScene(
     const water = new Mesh(meshes.water, waterMaterial(time));
     water.receiveShadow = true;
     // Trees and rocks stand only inside the haze: past it they would cost triangles unseen.
-    const [mx, my] = [meTarget.x, meTarget.y];
+    // Round the drawn window's centre, so the same trees stand until the window moves on.
+    const snap = (v: number) => Math.round(v / VIEW.step) * VIEW.step;
+    const [mx, my] = [snap(meTarget.x), snap(meTarget.y)];
     const near = tilesNow.filter((t) => Math.hypot(t.x - mx, t.y - my) <= PROPS_RADIUS);
     const built = new Set(padKey.split(' '));
     const props = layout(seed, land, near, frontierNow, seasonNow, swaying, spentNow, built);

@@ -1011,3 +1011,41 @@ Decided along the way:
   with a guarded tower is 40 draw calls and 592,992 triangles, down from 599,977.
 - A pilfer that happened this night as the game opened is toasted too; one from an earlier
   night is only in the journal.
+
+## Run 2, end-of-run fix: what a new reader found (18 December 2026)
+
+Plan:
+
+1. Trees round a saved explorer far from home drew only after the first chop: the land was
+   laid out before the view knew where the explorer stood. Set the explorer first, and lay
+   trees round the drawn window's centre so they stay put until it moves on.
+2. A wrong's toast says "They are still friendly with you." while the word holds, so it
+   never reads as a reward; "Now they are wary with you." when it changes.
+3. "Still to get" is said in whole units (it showed 29.685694444444444 more wood).
+4. Small: a restless helper's card says an upgrade wins them back; a place found is toasted
+   with its sentence too; the hut's line no longer says "two helpers" beside a cottage's 4.
+
+Tests that prove it: `trouble.test` (a shortfall on fractional stores is whole); e2e
+`standing.spec` (the triangles as a far save opens are near those after a tree is felled,
+and the toast says "still friendly"); `people.spec` (the card's way back).
+
+Findings left, and why:
+
+- "Fed bar full while food is 0": Fed is the explorer's own fullness, not the town's stores.
+  Stores over their caps and "48k next to +47850" come from the review script's world,
+  given stores past its caps.
+- "Elderwick panel says cold the same day": that shot is a different world the script set
+  up already wary; the toast wording (2) was the real fault. "Make amends has no button":
+  by screen rule 2 it shows what is still to get instead.
+- "2 restless with 1 helper": a hut keeps two places; the ledger counts both. Left.
+- Toasts lingering across shots: the shots are under a second apart; a toast shows 6
+  seconds. Watchtower placement feedback, camera angles, the away report's length, the
+  build sheet's sideways scroll (the cut card is the cue; "Still to learn" is a closed
+  disclosure) and the intro's first pointer are left for a later cycle.
+- Section 16 check: a new world offers fishing, chopping the trees in sight and the book
+  (campfire or axe), with the choice of which first; a late world in Elderwick's wood offers
+  chopping, the book and visiting, with the choice of felling their wood or trading.
+- Drawing: laying trees round the explorer, not round home, showed that standing in the
+  grown town cost 670,406 triangles, over the 600,000 bar (the budget test had measured the
+  town with home's trees). Trees now stand 21 cells out, not 24, still inside the haze
+  (whole at 28): home 40 draw calls and 527,424 triangles, the town 34 and 567,638.
