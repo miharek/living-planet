@@ -2,6 +2,8 @@ import { BUILDINGS, caps, idle, type BuildingId } from './buildings';
 import { effectiveRates, hunger, rates, warmth, wellFed } from './economy';
 import { EXPLORE, TOWNS } from '../balance';
 import { bondOf } from './neighbour';
+import { linked, makesOf, outletOf } from './machines';
+import { placeName } from './names';
 import {
   noResources,
   RESOURCES,
@@ -59,6 +61,8 @@ export interface AwayReport {
   machined: Partial<Resources>;
   /** Ore the furnaces smelted in the meantime. */
   smelted: number;
+  /** What each cave's mines sent up in the meantime, by the cave's name (run 3, cycle 3). */
+  mined: { cave: string; res: Resource; n: number }[];
 }
 
 function wintersBetween(from: number, to: number): number {
@@ -115,14 +119,42 @@ export function awayReport(before: State, after: State): AwayReport {
         .map((a) => a.cause),
     ),
     smelted: Math.max(0, before.resources.ore + gained.ore - after.resources.ore),
+    mined: minedBy(after, gained),
+    // Mines are said by their cave instead.
     machined: Object.fromEntries(
       [
         ...new Set(
-          after.buildings.flatMap((b) => Object.keys(BUILDINGS[b.type].machine?.makes ?? {})),
+          after.buildings
+            .filter((b) => BUILDINGS[b.type].machine && !BUILDINGS[b.type].onSeam)
+            .flatMap((b) => Object.keys(makesOf(after, b))),
         ),
       ]
         .filter((res) => gained[res as Resource] >= 1)
         .map((res) => [res, gained[res as Resource]]),
     ),
   };
+}
+
+/**
+ * What the mines of each cave sent up: of all that linked machines made of a thing, the
+ * share their rates make. Linked is as of coming back.
+ */
+function minedBy(after: State, gained: Resources): AwayReport['mined'] {
+  const on = linked(after);
+  const rate = noResources();
+  const caves = new Map<string, { cave: string; res: Resource; rate: number }>();
+  after.buildings.forEach((b, i) => {
+    if (!on[i]) return;
+    for (const [res, n] of Object.entries(makesOf(after, b)) as [Resource, number][]) {
+      rate[res] += n;
+      const mouth = outletOf(after, b);
+      if (!mouth) continue;
+      const cave = placeName(after, 'cave', mouth.x, mouth.y);
+      const k = `${cave} ${res}`;
+      caves.set(k, { cave, res, rate: (caves.get(k)?.rate ?? 0) + n });
+    }
+  });
+  return [...caves.values()]
+    .map(({ cave, res, rate: r }) => ({ cave, res, n: (gained[res] * r) / rate[res] }))
+    .filter((m) => m.n >= 1);
 }

@@ -3,8 +3,9 @@ import { planAt } from './plans';
 import { toolFactor } from './recipes';
 import { addCapped, caps } from './economy';
 import { veinAt } from './ore';
-import { below, depthOf, openBelow, seamAt } from './caves';
+import { below, depthOf, openBelow, seamAt, seamGives } from './caves';
 import { covered } from './rooms';
+import { builtAt } from './buildings';
 import type { Resource, State } from './state';
 import { disc, key, terrain } from './world';
 
@@ -31,7 +32,7 @@ export function kindAt(state: State, x: number, y: number, depth = depthOf(state
   if (depth > 0) {
     if (!state.pack.includes('pickaxe') || openBelow(state, depth, x, y)) return 'nothing';
     const seam = seamAt(state, depth, x, y);
-    return seam === 'tin' ? 'tin' : seam ? 'ore' : 'nothing';
+    return seam ? seamGives(seam) : 'nothing';
   }
   const kind = terrain(state, x, y);
   return kind === 'rock' && state.pack.includes('pickaxe') && veinAt(state, x, y) ? 'ore' : kind;
@@ -67,6 +68,8 @@ export function cannotGather(state: State, x: number, y: number): string | null 
   // What stands on the surface does not reach down into a cave.
   if (!depthOf(state) && covered(state.seed, state.buildings, x, y))
     return 'Something is built here';
+  // A mine's seam is its own to dig (run 3, cycle 3).
+  if (depthOf(state) && builtAt(state, x, y) >= 0) return 'A mine digs here';
   if (!depthOf(state) && planAt(state, x, y) >= 0) return 'Something is planned here';
   if (isSpent(state, x, y)) return 'It grows back soon';
   const full = (Object.keys(GATHER[kind]) as Resource[]).find(

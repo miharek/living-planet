@@ -93,6 +93,11 @@ export function AwayModal({
             : '.'}
         </p>
       )}
+      {report.mined.map((m) => (
+        <p key={`${m.cave} ${m.res}`}>
+          The mine in {m.cave.replace(/^The /, 'the ')} sent up {Math.floor(m.n)} {m.res}.
+        </p>
+      ))}
       {machined.length > 0 && (
         <p>
           Your machines made {listOf(machined.map(([res, n]) => `${Math.floor(n)} ${res}`))}, with

@@ -11,6 +11,7 @@ import {
 } from '../sim/actions';
 import {
   BUILDINGS,
+  builtAt,
   canBuild,
   costOf,
   article,
@@ -58,7 +59,7 @@ import {
 import { season, type Season } from '../sim/time';
 import { RESOURCES, type Resource, type State } from '../sim/state';
 import { key, revealed, terrain } from '../sim/world';
-import { linked, machineWhy, veinAt, VEINS } from '../sim/machines';
+import { linked, machineWhy, makesOf, veinAt, VEINS } from '../sim/machines';
 import {
   amounts,
   capital,
@@ -93,11 +94,13 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
   if (!t) return null;
   const s = state.value;
   const land = revealed(s);
-  const index = s.buildings.findIndex((b) => b.x === t.x && b.y === t.y);
+  const index = builtAt(s, t.x, t.y);
   const planned = planAt(s, t.x, t.y);
   let title: string;
   let body;
-  if (!land.has(key(t.x, t.y))) {
+  // A mine below is shown whatever lies over it (run 3, cycle 3).
+  const below = index >= 0 && !!s.buildings[index]!.depth;
+  if (!below && !land.has(key(t.x, t.y))) {
     title = 'Unknown land';
     const cost = { supplies: exploreCost(t.x, t.y) };
     // Short of supplies is said as when it will be ready, never as a refusal (REWORK R2).
@@ -150,7 +153,7 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
         </>
       );
     }
-  } else if (planned >= 0) {
+  } else if (!below && planned >= 0) {
     const plan = s.plans[planned]!;
     title = `${BUILDINGS[plan.type].name}, planned`;
     const need = needOf(s, planned);
@@ -441,7 +444,12 @@ function machineLine(s: State, index: number): string | null {
       : `Not linked yet: lay it within ${MACHINES.reach} cells of home, a storehouse or a linked belt`;
   const m = BUILDINGS[type].machine;
   if (!m) return null;
-  return machineWhy(s, index) ?? `Working · ${amounts(m.makes)} a minute, using ${amounts(m.uses)}`;
+  const makes = makesOf(s, s.buildings[index]!);
+  // A mine sends what it digs up the mouth (run 3, cycle 3).
+  const up = BUILDINGS[type].onSeam ? ' up the mouth to the stores' : '';
+  return (
+    machineWhy(s, index) ?? `Working · ${amounts(makes)} a minute${up}, using ${amounts(m.uses)}`
+  );
 }
 
 /** What a building that makes nothing is for, said on its card: "Home for 2". */

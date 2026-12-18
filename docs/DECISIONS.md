@@ -1125,3 +1125,44 @@ Decided along the way:
   72,000 triangles; the drawing budget world is unchanged at 40 and 527,424.
 - Review at 390 px and desktop, midday and night: a pale tin lump lit by the lantern read as
   floor, so tin is a darker grey.
+
+## Run 3, cycle 3: the mine, which works while you are away (18 December 2026)
+
+Plan:
+
+1. `mine` in the buildings table, crafted, `onSeam`: set down below on a seam cell in reach;
+   `Placed.depth` (absent is the surface), save version 21. It digs its seam's ore or tin.
+2. `linked()`: a mine is linked when open or dug floor joins it to a mouth, and that mouth on
+   the surface is within reach of home, a store or a linked belt; its sheet says which is not.
+3. The away report names the cave: "The mine in the Grey Hollow sent up 40 tin."
+4. Drawn: props, windlass and cart in the cave's merged mesh; a headframe over a mouth with a
+   linked mine, in the sights' merged mesh.
+
+Tests that prove it: `mine.test` (placed only on a seam below; linked through the floor with
+the mouth by a store makes ore a minute; cut off by rock makes nothing and says why; digging
+the gap links it; 8 hours away adds ore, names the cave, loses nothing), `save.test` (v20
+loads with no depth, v21 keeps it), e2e `mine.spec`.
+
+Decided along the way:
+
+- The mine is known from the start with no parts: it lets the player do something new (work
+  a seam below while away), so it counts by section 6, and finding a cave and a seam is the
+  search. It is a producer, the first since the drill, well inside one in five.
+- A mine's table makes `ore: 2`; `makesOf` gives its seam's own thing (ore from copper or
+  iron, tin from tin) at that rate, so the table stays the one place for the number.
+- Mouths that share a cave all count: a mine is linked if any mouth its way reaches lies
+  within reach of the stores, and the headframe and the report's name go to the nearest
+  such mouth. With only the first mouth, a storehouse by the mouth the player came in at
+  could fail to link, and the headframe stood over a different arch.
+- `Placed.depth` follows the explorer's own `me.depth`: save version 21 with a migration that
+  changes nothing, as version 19 did, and a v21 sample with a mine below. A mine covers no
+  surface cell; building lookups by cell (remove, rest, raise, the sheet) match the depth.
+- Old tests that list every building and every known recipe now list the mine too, and the
+  away report's expected shape has `mined: []`; none weakened.
+- Drawing: the mine is merged into the cave's things mesh (cave still 5 draw calls, about
+  71,600 triangles); the headframe is a sight kind in the sights' merged mesh, so a mouth with
+  one costs the same draw calls as without (36 beside it). The drawing budget world is
+  unchanged at 40 and 527,424.
+- Review at 390 px and desktop, midday, dusk and night: the headframe reads over the arch at
+  dusk; the book's line for the mine was too long and was cut; the sheet's working line now
+  says the mine sends up the mouth to the stores.

@@ -648,6 +648,35 @@ export const buildingModels = {
         .rotateX(-0.22)
         .translate(0, 0, 0.4),
     ),
+  // A mine on a seam below (run 3, cycle 3): props round the seam, a windlass and a small cart
+  // of ore in front, toward the open floor (+z). Drawn only in the cave.
+  mine: () =>
+    merge(
+      box(0.07, 0.66, 0.07, -0.42, 0, 0.08, '#5E4128', '#7A5636'),
+      box(0.07, 0.66, 0.07, 0.42, 0, 0.08, '#5E4128', '#7A5636'),
+      box(0.94, 0.08, 0.1, 0, 0.66, 0.08, '#6B4A2E', '#8A6440'),
+      box(0.04, 0.3, 0.04, -0.2, 0, 0.42, P.trunk),
+      box(0.04, 0.3, 0.04, 0.2, 0, 0.42, P.trunk),
+      paint(
+        new CylinderGeometry(0.06, 0.06, 0.36, 10).rotateZ(Math.PI / 2).translate(0, 0.3, 0.42),
+        '#8A6440',
+        '#6B4A2E',
+      ),
+      box(0.02, 0.1, 0.02, 0.24, 0.24, 0.42, SLATE),
+      box(0.24, 0.12, 0.16, 0.22, 0.05, 0.74, '#6B4A2E', '#5E4128'),
+      paint(new DodecahedronGeometry(0.07, 0).translate(0.2, 0.19, 0.74), ORE_RED, ORE_RED),
+      ...[
+        [0.13, 0.68],
+        [0.31, 0.68],
+        [0.13, 0.8],
+        [0.31, 0.8],
+      ].map(([x, z]) =>
+        paint(
+          new CylinderGeometry(0.035, 0.035, 0.02, 8).rotateZ(Math.PI / 2).translate(x!, 0.035, z!),
+          SLATE,
+        ),
+      ),
+    ),
 } satisfies Record<string, () => BufferGeometry>;
 
 /** A watchtower with its guard standing on the platform (run 2, cycle 4). */
@@ -1239,5 +1268,30 @@ export const findModels = {
           .translate(0, 0.01, 0.17),
         P.cave,
       ),
+    ),
+  // A cave mouth with a working mine below: a timber headframe over the arch, its wheel on top
+  // (run 3, cycle 3). Not a find: drawn in the sights' merged mesh.
+  headframe: () =>
+    merge(
+      findModels.cave(),
+      ...[-1, 1].map((sx) =>
+        paint(
+          new BoxGeometry(0.03, 0.62, 0.03)
+            .translate(0, 0.31, 0)
+            .rotateZ(sx * 0.22)
+            .translate(sx * 0.2, 0, 0.2),
+          P.trunk,
+        ),
+      ),
+      paint(
+        new BoxGeometry(0.03, 0.66, 0.03).translate(0, 0.33, 0).rotateX(0.5).translate(0, 0, -0.12),
+        P.trunk,
+      ),
+      box(0.3, 0.03, 0.04, 0, 0.58, 0.2, P.plank, P.trunk),
+      paint(
+        new CylinderGeometry(0.09, 0.09, 0.025, 14).rotateZ(Math.PI / 2).translate(0, 0.66, 0.2),
+        SLATE,
+      ),
+      box(0.008, 0.36, 0.008, 0, 0.24, 0.29, '#3A302A'),
     ),
 } as const;

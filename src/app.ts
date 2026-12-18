@@ -43,12 +43,13 @@ import {
   terrain,
   worldName,
 } from './sim/world';
-import { article, BUILDINGS, caps, idle, nameOf } from './sim/buildings';
+import { article, BUILDINGS, builtAt, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, placeAt, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, kindAt, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { craftSpot, lootAt, lootLine, missing, RECIPES, type RecipeId } from './sim/recipes';
 import { haulVerb } from './sim/roads';
+import { outletOf } from './sim/machines';
 import {
   below,
   cannotDig,
@@ -583,9 +584,12 @@ effect(() => {
       const [type, x, y, progress] = line.split(' ');
       return { type: type as Placed['type'], x: +x!, y: +y!, progress: +progress! };
     });
+  // A mine below is drawn in the cave, not up here (run 3, cycle 3).
+  const off = idle(state.peek());
+  const up = buildings.value.flatMap((b, i) => (b.depth ? [] : [[b, off[i]!] as const]));
   view.setBuildings(
-    buildings.value,
-    idle(state.peek()),
+    up.map(([b]) => b),
+    up.map(([, i]) => i),
     list,
     guards.value.split(' ').filter(Boolean),
   );
@@ -642,8 +646,9 @@ const caveAt = computed(() => {
   const d = depthOf(s);
   if (!d) return '';
   const { x, y } = s.me;
-  // What is dug redraws it too (run 3, cycle 2).
-  return `${d} ${Math.round(x / VIEW.step) * VIEW.step} ${Math.round(y / VIEW.step) * VIEW.step} ${s.dug.length}`;
+  // What is dug, and a mine set down, redraws it too (run 3, cycles 2 and 3).
+  const mines = s.buildings.filter((b) => b.depth).length;
+  return `${d} ${Math.round(x / VIEW.step) * VIEW.step} ${Math.round(y / VIEW.step) * VIEW.step} ${s.dug.length} ${mines}`;
 });
 effect(() => {
   if (!caveAt.value) return view.setCave(null);
@@ -660,12 +665,25 @@ effect(() => {
       ([x, y]) => openAt(s, d, x, y) || s.dug.includes(below(d, x, y)) || works.has(key(x, y)),
     ),
   );
+  const floor = new Set([...open].map(([x, y]) => key(x, y)));
   view.setCave({
     open: [...open],
     rock: cells.filter((c) => !open.has(c)).map(([x, y]) => [x, y, seamAt(s, d, x, y)]),
     mouth: mouthNear(s, s.me.x, s.me.y, CAVES.window),
     sights: caves.flatMap((c) => (c.sight ? [c.sight] : [])),
     workings,
+    // Each mine faces the open floor beside it (run 3, cycle 3).
+    mines: s.buildings
+      .filter((b) => b.depth === d && Math.hypot(b.x - cx, b.y - cy) <= r)
+      .map((b) => {
+        const [dx, dy] = [
+          [0, 1],
+          [1, 0],
+          [-1, 0],
+          [0, -1],
+        ].find(([dx, dy]) => floor.has(key(b.x + dx!, b.y + dy!))) ?? [0, 1];
+        return { x: b.x, y: b.y, turn: Math.atan2(dx!, dy!) };
+      }),
   });
 });
 /** Go in at a cave mouth, or Go out of the cave, for the big button, or null (run 3, caves). */
@@ -766,13 +784,16 @@ function nearBelow(s: State): Near | null {
     .find((w) => w && !cannotSearchBelow(s, w.x, w.y));
   if (working)
     return { ...working, verb: 'Look closer', gather: false, act: { type: 'search', ...working } };
-  if (!s.pack.includes('pickaxe')) return null;
   const [ax, ay] = [x + Math.sin(facing) * 0.8, y + Math.cos(facing) * 0.8];
+  // A mine in reach opens its sheet (run 3, cycle 3).
+  const mine = (cx: number, cy: number) =>
+    builtAt(s, cx, cy) >= 0 && Math.hypot(cx - x, cy - y) <= VIEW.reach;
   const [cell] = disc(Math.round(x), Math.round(y), 2)
-    .filter(([cx, cy]) => !cannotGather(s, cx, cy) || !cannotDig(s, cx, cy))
+    .filter(([cx, cy]) => mine(cx, cy) || !cannotGather(s, cx, cy) || !cannotDig(s, cx, cy))
     .sort((a, b) => Math.hypot(a[0] - ax, a[1] - ay) - Math.hypot(b[0] - ax, b[1] - ay));
   if (!cell) return null;
   const [cx, cy] = cell;
+  if (mine(cx, cy)) return { x: cx, y: cy, verb: 'Look closer', gather: false };
   if (!cannotGather(s, cx, cy))
     return {
       x: cx,
@@ -826,11 +847,21 @@ const canEat = computed(() => cannotEat(state.value) === null);
 // Finds still to search on explored land, and searched springs not yet built on; changes only
 // when land is explored, a find searched or something built.
 const found = computed(() => state.value.found);
+// The mouths a linked mine sends up through, as "x,y": a headframe stands over each (run 3).
+const headframes = computed(() => {
+  const s = state.value;
+  if (!s.buildings.some((b) => b.depth)) return '';
+  return s.buildings
+    .map((b) => outletOf(s, b))
+    .flatMap((m) => (m ? [key(m.x, m.y)] : []))
+    .join(' ');
+});
 effect(() => {
   const { seed, origin } = state.peek();
   const land = { seed, origin, reveals: reveals.value, found: found.value };
+  const frames = new Set(headframes.value.split(' '));
   // An older save may hold a building where a spring now lies: the building wins.
-  const taken = new Set(buildings.value.map((b) => key(b.x, b.y)));
+  const taken = new Set(buildings.value.filter((b) => !b.depth).map((b) => key(b.x, b.y)));
   const tiles = revealed(land);
   const list = revealedTiles(land, tiles).flatMap((t): Find[] => {
     if (taken.has(key(t.x, t.y))) return [];
@@ -844,7 +875,8 @@ effect(() => {
       return [{ x: t.x, y: t.y, kind: sea, searched: true }];
     // A sight has nothing to search, so no marker.
     const sight = sightAt(land, t.x, t.y);
-    return sight ? [{ x: t.x, y: t.y, kind: sight, searched: true }] : [];
+    const shown = sight === 'cave' && frames.has(key(t.x, t.y)) ? 'headframe' : sight;
+    return shown ? [{ x: t.x, y: t.y, kind: shown, searched: true }] : [];
   });
   // Far sights show faintly through the mist near the edge, something to walk towards.
   const glimpsed = new Set<string>();

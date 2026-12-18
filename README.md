@@ -124,6 +124,11 @@ Play it at https://miharek.github.io/living-planet/
   timber props showing; dig through and Look closer for wire gauze or an oil font, the
   parts of the safety lamp.
 
+- The mine, from the book, set down below on a seam: it digs ore or tin on its own, burning
+  wood, and sends it up the mouth to the stores while you are anywhere, even away, if the
+  way to the mouth is open and a storehouse or belt stands near the mouth. A timber
+  headframe stands over the mouth, and the away report names the cave.
+
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:
 

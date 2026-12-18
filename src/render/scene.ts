@@ -321,6 +321,8 @@ export interface CaveView {
   /** The caves' sights and old workings in view (run 3, cycle 2). */
   sights: { x: number; y: number }[];
   workings: { x: number; y: number }[];
+  /** The mines in view, each turned to face the open floor (run 3, cycle 3). */
+  mines: { x: number; y: number; turn: number }[];
 }
 
 /** A seam glints in its lump of wall in its ore's colour (run 3, cycle 2). */
@@ -1171,7 +1173,11 @@ export function createScene(
   const thingsMaterial = new MeshLambertMaterial({ vertexColors: true });
   bend(thingsMaterial);
   const caveThings = new Mesh(new BufferGeometry(), thingsMaterial);
-  const [sightModel, propsModel] = [models.caveSight(), models.timberProps()];
+  const [sightModel, propsModel, mineModel] = [
+    models.caveSight(),
+    models.timberProps(),
+    models.buildingModels.mine(),
+  ];
   caveFloor.frustumCulled = caveRock.frustumCulled = caveThings.frustumCulled = false;
   cave.add(new AmbientLight('#6B5E52', 0.35), lantern, daylight, caveFloor, caveRock, caveThings);
   let below = false;
@@ -1391,7 +1397,7 @@ export function createScene(
   const townsfolkOf = new Map<number, BufferGeometry>();
   const stone = models.boundaryStone();
 
-  const oneMesh = new Set<string>([...Object.keys(SIGHTS), 'wreck', 'reef']);
+  const oneMesh = new Set<string>([...Object.keys(SIGHTS), 'wreck', 'reef', 'headframe']);
   function placeFinds() {
     for (const mesh of findMeshes) {
       scene.remove(mesh);
@@ -1793,6 +1799,7 @@ export function createScene(
               .rotateY(hash2(seed + 229, t.x, t.y) * Math.PI)
               .translate(t.x, 0, t.y),
           ),
+          ...view.mines.map((m) => mineModel.clone().rotateY(m.turn).translate(m.x, 0, m.y)),
         ];
         caveThings.geometry.dispose();
         caveThings.geometry = (things.length && mergeGeometries(things)) || new BufferGeometry();

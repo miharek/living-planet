@@ -10,6 +10,7 @@ import {
 import { RESOURCES, type Placed, type Resource, type State } from './state';
 import { findHere } from './finds';
 import { veinAt } from './ore';
+import { depthOf, openBelow, seamAt } from './caves';
 import { inTown } from './town';
 import { covered, growsWide, nextCell } from './rooms';
 import { unlocked } from './insights';
@@ -39,6 +40,8 @@ interface Rules {
   laid?: true;
   /** A guard may be posted on it (run 2, cycle 4). */
   watch?: true;
+  /** Stands below, only on a seam in a cave wall, and digs it (run 3, cycle 3). */
+  onSeam?: true;
 }
 
 const RULES: Record<BuildingId, Rules> = {
@@ -217,6 +220,13 @@ const RULES: Record<BuildingId, Rules> = {
     crafted: true,
     watch: true,
   },
+  mine: {
+    name: 'Mine',
+    does: 'Pit props, a windlass and a cart on a seam below: it digs the seam on its own, burning wood for props, and sends it up the mouth to the stores.',
+    placedOn: [],
+    crafted: true,
+    onSeam: true,
+  },
 };
 
 export interface BuildingDef extends Rules {
@@ -257,6 +267,10 @@ export const BUILDINGS = Object.fromEntries(
   ]),
 ) as Record<BuildingId, BuildingDef>;
 
+/** The index of the building on (x, y) at the explorer's depth, or -1 (run 3, cycle 3). */
+export const builtAt = (state: State, x: number, y: number) =>
+  state.buildings.findIndex((b) => b.x === x && b.y === y && (b.depth ?? 0) === depthOf(state));
+
 /** "A farm", "An orchard": a building named in a sentence. */
 export const aName = (type: BuildingId) =>
   `${/^[AEIOU]/.test(BUILDINGS[type].name) ? 'An' : 'A'} ${BUILDINGS[type].name.toLowerCase()}`;
@@ -286,6 +300,16 @@ export function canPlace(
 ): string | null {
   const def = BUILDINGS[type];
   if (!unlocked(state, type)) return 'Not discovered yet';
+  // Below, only a mine is set down, and only on a seam no mine stands on (run 3, cycle 3).
+  // Plans are made for the surface wherever the explorer stands.
+  const depth = depthOf(state);
+  if (def.onSeam || (depth && def.crafted)) {
+    if (!def.onSeam) return 'Set it down up on the surface';
+    const free = !state.buildings.some((b) => b.x === x && b.y === y && b.depth === depth);
+    return depth && free && seamAt(state, depth, x, y) && !openBelow(state, depth, x, y)
+      ? null
+      : `${aName(type)} goes on a seam in a cave wall`;
+  }
   if (def.unique && [...state.buildings, ...state.plans].some((b) => b.type === type))
     return 'Only one can be built';
   if (!land.has(key(x, y))) return 'Explore this land first';

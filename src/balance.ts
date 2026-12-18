@@ -194,6 +194,8 @@ export const RECIPE_NUMBERS = {
   watchtower: { wood: 30, stone: 6 },
   // Run 3, cycle 2: its parts lie only in old workings below.
   'safety-lamp': { wood: 2, metal: 4 },
+  // Run 3, cycle 3: pit props and a windlass, set on a seam below.
+  mine: { wood: 30, stone: 10, metal: 6 },
 };
 
 /**
@@ -348,6 +350,9 @@ export const BUILDING_NUMBERS = {
   garage: { cost: RECIPE_NUMBERS.garage },
   shipyard: { cost: RECIPE_NUMBERS.shipyard },
   watchtower: { cost: RECIPE_NUMBERS.watchtower },
+  // Run 3, cycle 3: a mine on a seam below burns wood for pit props. `ore` stands for what its
+  // seam gives: ore from copper or iron, tin from tin (sim/machines.ts, makesOf).
+  mine: { cost: RECIPE_NUMBERS.mine, machine: { uses: { wood: 1 }, makes: { ore: 2 } } },
 };
 
 /**

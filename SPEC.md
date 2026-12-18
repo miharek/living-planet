@@ -773,6 +773,24 @@ section 6):
   sold; the recipe is learned with the first part found. The book's hint for its
   parts: "in an old working, under a hill". The bow saw's level 4 things stay in
   the market across the sea.
+- The mine (run 3, cycle 3; a producer, the first since the drill; known from
+  the start, no parts; 30 wood, 10 stone, 6 metal, by hand): set down from the
+  book only below, on a seam cell in reach that no mine stands on (`onSeam`;
+  `Placed.depth`, absent on the surface, save version 21). Up on the surface no
+  crafted thing is set down from below. A mine is a machine: it burns 1 wood a
+  minute for props and digs 2 a minute of its seam's ore (copper, iron) or tin.
+  It is linked when open or dug floor joins it to a cave mouth (any it reaches)
+  and that mouth lies within `MACHINES.reach` of home, a store or a linked belt.
+  Its sheet says "Working · 2 tin a minute up the mouth to the stores, using 1
+  wood", or why not: "Solid rock lies between it and the cave mouth: dig a way
+  through." or "The mouth is too far from your stores: set a store or a belt near
+  it." It runs while away in the machines' 30-second steps; the away report says
+  "The mine in the Willow Cave sent up 40 tin." (its share of what linked
+  machines made, by the mouth it sends up through). A timber headframe stands
+  over that mouth on the surface, in the sights' merged mesh; the mine is drawn
+  in the cave as props, a windlass and a cart, in the cave's merged mesh. Below,
+  the button says Look closer at a mine in reach, and its seam is not mined by
+  hand.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

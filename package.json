@@ -9,7 +9,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "e2e": "playwright test smoke walk.spec rooms planet.spec boat.spec wrecks.spec ship.spec fartown.spec standing.spec trouble.spec people.spec watch.spec caves.spec dig.spec review.spec",
+    "e2e": "playwright test smoke walk.spec rooms planet.spec boat.spec wrecks.spec ship.spec fartown.spec standing.spec trouble.spec people.spec watch.spec caves.spec dig.spec mine.spec review.spec",
     "shots": "playwright test shots",
     "build": "vite build",
     "preview": "vite preview"

@@ -36,6 +36,8 @@ export interface Placed {
   wide?: true;
   /** Its helper was told to leave it as it is: they never improve it (P2). Absent means they may. */
   asIs?: true;
+  /** How deep it stands: a mine below (run 3, cycle 3). Absent means on the surface. */
+  depth?: number;
 }
 
 /**

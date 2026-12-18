@@ -4,8 +4,8 @@ import { noResources, newWorld, type State } from '../../src/sim/state';
 import { findHere } from '../../src/sim/finds';
 import { cellsOf } from '../../src/sim/rooms';
 import { AROUND, disc, key, revealed, terrain, type Land, type Terrain } from '../../src/sim/world';
-import { openAt, type Cave } from '../../src/sim/caves';
-import { CAVES } from '../../src/balance';
+import { caveMouthAt, caveOf, openAt, openBelow, seamAt, type Cave } from '../../src/sim/caves';
+import { CAVES, LEVELS } from '../../src/balance';
 
 /** The insights that unlock buildings, and nothing else. */
 export const UNLOCKING = [
@@ -174,4 +174,34 @@ export function searchWorking(state: State, cave: Cave): State {
   }
   s = { ...s, me: { x: at[0], y: at[1], facing: 0, depth: 1 } };
   return must(s, { type: 'search', ...cave.working! });
+}
+
+/**
+ * On the first seed from 1 that has one, the cave under the nearest mouth to home in the level
+ * 2 band, a seam in its wall beside its floor, and that floor cell (run 3, cycle 3).
+ */
+export function seamBeside(): {
+  seed: number;
+  cave: Cave;
+  seam: [number, number];
+  from: [number, number];
+} {
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = newWorld(seed);
+    const { from, to } = LEVELS[2];
+    let mouth: { x: number; y: number; d: number } | null = null;
+    for (const [x, y] of disc(0, 0, to)) {
+      const d = Math.hypot(x, y);
+      if (d >= from && (!mouth || d < mouth.d) && caveMouthAt(s, x, y)) mouth = { x, y, d };
+    }
+    if (!mouth) continue;
+    const cave = caveOf(s, 1, { x: mouth.x, y: mouth.y });
+    for (const k of cave.open) {
+      const [x, y] = k.split(',').map(Number) as [number, number];
+      for (const [dx, dy] of AROUND.filter(([dx, dy]) => !dx || !dy))
+        if (seamAt(s, 1, x + dx!, y + dy!) && !openBelow(s, 1, x + dx!, y + dy!))
+          return { seed, cave, seam: [x + dx!, y + dy!], from: [x, y] };
+    }
+  }
+  throw new Error('No seam beside a cave floor');
 }

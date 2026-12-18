@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -131,6 +131,9 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     resources: { ...(old.resources as object), tin: 0 },
     produced: { ...(old.produced as object), tin: 0 },
   }),
+  // Version 21 has mines (run 3, cycle 3): a building may stand below, at a depth; every one
+  // built before stands on the surface, where no depth is kept, so nothing changes.
+  20: (old) => ({ ...old, version: 21 }),
 };
 
 /**
@@ -229,7 +232,8 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
         (b.resting === undefined || b.resting === true) &&
         (b.level === undefined || (Number.isInteger(b.level) && (b.level as number) >= 2)) &&
         (b.wide === undefined || b.wide === true) &&
-        (b.asIs === undefined || b.asIs === true),
+        (b.asIs === undefined || b.asIs === true) &&
+        (b.depth === undefined || (isInt(b.depth) && (b.depth as number) >= 1)),
     ) &&
     Array.isArray(s.plans) &&
     s.plans.every(

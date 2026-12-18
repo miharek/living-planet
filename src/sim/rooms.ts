@@ -55,7 +55,8 @@ export const cellsOf = (seed: number, b: Placed): [number, number][] =>
 
 /** Whether any building covers (x, y). */
 export const covered = (seed: number, buildings: readonly Placed[], x: number, y: number) =>
-  buildings.some((b) => cellsOf(seed, b).some(([cx, cy]) => cx === x && cy === y));
+  // A mine below covers nothing up here (run 3, cycle 3).
+  buildings.some((b) => !b.depth && cellsOf(seed, b).some(([cx, cy]) => cx === x && cy === y));
 
 /** A building's room, or null if it has none. */
 export function roomOf(seed: number, b: Placed): Room | null {

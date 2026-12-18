@@ -401,6 +401,16 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     level: 4,
     foundWith: true,
   },
+  // Run 3, cycle 3: a producer, the first since the drill, known so a seam is worth finding.
+  mine: {
+    name: 'Mine',
+    does: `Set on a seam below, it digs on its own, burning wood, and sends it up the mouth to the stores. Keep the way to the mouth open, and the mouth within ${MACHINES.reach} cells of home, a storehouse or a belt.`,
+    how: 'Miners held up the roof with timber props and wound ore up the shaft in a bucket on a rope, round a windlass turned by hand. Above the shaft stood a headframe, a tall timber frame with a wheel on top, so the rope ran straight down. Pit props were cut from young trees, and a mine used up whole woods of them.',
+    makes: { building: 'mine' },
+    parts: [],
+    at: null,
+    known: true,
+  },
 };
 
 /** What a find may hold besides its stores: a part, or a recipe. */
@@ -728,7 +738,9 @@ export function missing(state: State, id: RecipeId): string[] {
     out.push(
       BUILDINGS[r.makes.building].onVein
         ? 'A copper or iron vein within reach'
-        : `Open ground within reach for ${aName(r.makes.building).toLowerCase()}`,
+        : BUILDINGS[r.makes.building].onSeam
+          ? 'A seam in a cave wall within reach'
+          : `Open ground within reach for ${aName(r.makes.building).toLowerCase()}`,
     );
   return out;
 }
@@ -770,6 +782,7 @@ export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
   }
   if ('grow' in r.makes)
     return { ...state, resources, pack, made: { ...state.made, [id]: state.time } };
-  const buildings = [...state.buildings, { type: r.makes.building, x, y }];
+  const depth = depthOf(state);
+  const buildings = [...state.buildings, { type: r.makes.building, x, y, ...(depth && { depth }) }];
   return { ...state, resources, pack, buildings };
 }

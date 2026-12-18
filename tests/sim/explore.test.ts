@@ -96,6 +96,7 @@ describe('away report', () => {
       complaints: [],
       machined: {},
       smelted: 0,
+      mined: [],
     });
   });
 

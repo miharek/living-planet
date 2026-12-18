@@ -279,6 +279,21 @@ describe('save', () => {
     expect(() => fromSave(noted)).toThrow('This save could not be read');
   });
 
+  it('opens a version 20 world at 21 with every building on the surface, and keeps a mine below', () => {
+    expect(fromSave(sample(20)).state.buildings.some((b) => 'depth' in b)).toBe(false);
+    expect(fromSave(sample(21)).state.buildings[2]).toEqual({
+      type: 'mine',
+      x: 4,
+      y: -6,
+      depth: 1,
+    });
+    for (const bad of [0, 1.5, '1']) {
+      const odd = sample(21);
+      odd.buildings[2].depth = bad;
+      expect(() => fromSave(odd), String(bad)).toThrow('This save could not be read');
+    }
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

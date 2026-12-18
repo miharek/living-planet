@@ -289,3 +289,38 @@ export function sightBelowAt(land: Land, depth: number, x: number, y: number) {
   );
   return cave ? SIGHTS_BELOW[cave.sight!.id] : null;
 }
+
+/* Run 3, cycle 3: the mine. */
+
+/** What a seam gives, by hand or to a mine: tin, or ore from copper or iron. */
+export const seamGives = (seam: SeamId) => (seam === 'tin' ? 'tin' : 'ore');
+
+const ways = new Map<string, { x: number; y: number }[]>();
+
+/**
+ * The mouths that open or dug floor leads to from the cave cell (x, y) at `depth`, the nearest
+ * by the way first; none if solid rock cuts it off. Worked out once for each cell and dug
+ * count: the dug list only grows.
+ */
+export function mouthsFrom(state: State, depth: number, x: number, y: number) {
+  const id = `${state.seed} ${below(depth, x, y)} ${state.dug.length}`;
+  const known = ways.get(id);
+  if (known) return known;
+  const seen = new Set([key(x, y)]);
+  const queue: [number, number][] = [[x, y]];
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < queue.length; i++) {
+    const [cx, cy] = queue[i]!;
+    for (const [dx, dy] of STEPS) {
+      const [nx, ny] = [cx + dx, cy + dy];
+      // Open floor lies within a cave's window of its mouth, so the way does too.
+      if (seen.has(key(nx, ny)) || Math.hypot(nx - x, ny - y) > 2 * CAVES.window) continue;
+      if (!openBelow(state, depth, nx, ny)) continue;
+      if (caveMouthAt(state, nx, ny)) out.push({ x: nx, y: ny });
+      seen.add(key(nx, ny));
+      queue.push([nx, ny]);
+    }
+  }
+  ways.set(id, out);
+  return out;
+}

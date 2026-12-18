@@ -18,6 +18,7 @@ import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
   article,
   BUILDINGS,
+  builtAt,
   canBuild,
   costOf,
   GROWN,
@@ -148,8 +149,9 @@ function move(state: State, action: Action): Result {
     const why = cannotGather(state, action.x, action.y);
     return why ? fail(why) : { ok: true, state: gather(state, action.x, action.y) };
   }
-  // A craft that sets something down sets it beside the explorer, up on the surface.
-  const above = ABOVE.includes(action.type) || (action.type === 'craft' && action.x !== undefined);
+  // A craft that sets something down below is refused by its placement: only a mine stands
+  // there (run 3, cycle 3).
+  const above = ABOVE.includes(action.type);
   if (above && depthOf(state) > 0) return fail('Go out first');
   switch (action.type) {
     case 'build':
@@ -300,7 +302,7 @@ function leaveAsIs(state: State, w: number): State {
  * past the cap.
  */
 function remove(state: State, x: number, y: number): Result {
-  const index = state.buildings.findIndex((b) => b.x === x && b.y === y);
+  const index = builtAt(state, x, y);
   if (index < 0) return fail('Nothing is built here');
   const resources = { ...state.resources };
   const type = state.buildings[index]!.type;
@@ -323,7 +325,7 @@ function remove(state: State, x: number, y: number): Result {
 
 /** Rests a building, freeing its helpers, or sends it back to work (SPEC section 12). */
 function rest(state: State, x: number, y: number): Result {
-  const index = state.buildings.findIndex((b) => b.x === x && b.y === y);
+  const index = builtAt(state, x, y);
   if (index < 0) return fail('Nothing is built here');
   const { resting, ...b } = state.buildings[index]!;
   if (!BUILDINGS[b.type].workers) return fail('Nobody works here');
@@ -335,7 +337,7 @@ function rest(state: State, x: number, y: number): Result {
 
 /** Null if the building on (x, y) can be raised now, otherwise the one reason it cannot. */
 export function cannotRaise(state: State, x: number, y: number): string | null {
-  const b = state.buildings.find((p) => p.x === x && p.y === y);
+  const b = state.buildings[builtAt(state, x, y)];
   if (!b) return 'Nothing is built here';
   if (!BUILDINGS[b.type].unique) {
     if (!GROWN[b.type]) return `${article(nameOf(b))} stays as it is`;
@@ -354,7 +356,7 @@ export function cannotRaise(state: State, x: number, y: number): string | null {
 function raise(state: State, x: number, y: number): Result {
   const reason = cannotRaise(state, x, y);
   if (reason) return fail(reason);
-  const index = state.buildings.findIndex((b) => b.x === x && b.y === y);
+  const index = builtAt(state, x, y);
   const b = state.buildings[index]!;
   const resources = { ...state.resources };
   for (const [res, n] of Object.entries(raiseCost(b)) as [Resource, number][]) resources[res] -= n;
