@@ -1,8 +1,9 @@
 import type { Signal } from '@preact/signals';
-import { people, pose } from '../render/life';
+import { keysOf, people, pose } from '../render/life';
 import { article, BUILDINGS, nameOf } from '../sim/buildings';
 import type { Placed, State } from '../sim/state';
 import { workAt } from '../sim/works';
+import { standingFor } from '../sim/people';
 
 /** A person tapped on the map: who they are, where they live and work, and what they're doing. */
 export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<number | null> }) {
@@ -18,7 +19,9 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
   const doing = {
     asleep: 'Asleep at home.',
     home: 'At home.',
-    idle: 'Sitting by the door. There is no work for them yet.',
+    idle: p.sulk
+      ? 'Standing about by the door instead of going to work.'
+      : 'Sitting by the door. There is no work for them yet.',
     'to work': `Walking to the ${job}.`,
     working: `At work at the ${job}.`,
     carrying: `Carrying ${q.carrying} to the ${store}.`,
@@ -30,6 +33,7 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
   const work = mine
     .map((b) => b && ([b, s.works[workAt(s, b.x, b.y)]?.to] as const))
     .find((w): w is readonly [Placed, number] => !!w && w[1] !== undefined);
+  const { word, why } = standingFor(s, keysOf(s, p));
   return (
     <section class="card tile-sheet" aria-label={p.name} data-person={who.value}>
       <header>
@@ -39,6 +43,12 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
         </button>
       </header>
       <p class="status">{doing}</p>
+      <p
+        class={word === 'restless' || word === 'unhappy' ? 'trouble' : 'status'}
+        data-testid="person-standing"
+      >
+        {p.name} is {word} with you{why ? `: ${why[0]!.toLowerCase()}${why.slice(1)}` : '.'}
+      </p>
       {work && (
         <p class="status">
           Rebuilding the {nameOf(work[0]).toLowerCase()} as{' '}

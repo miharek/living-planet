@@ -681,6 +681,27 @@ section 6):
   and 100 food) per point of standing lost to wrongs since the last amends,
   rounded up, with what is still to get. The `amends` action, at the town, takes
   it, lifts standing to at least `friendly` and keeps "Amends made.".
+- Each person's standing (run 2, cycle 3): `people` (save version 17, older saves
+  `{}`) keeps a standing 0 to 1 with its causes, by the cell "x,y" of the building
+  a helper lives or works in, made when first moved at `PEOPLE.standing.start`
+  (0.5), clamped and capped at `NEIGHBOUR.acts` causes by the same `remember` the
+  towns use. "Do this first" on a helper's own work (the tile sheet's work note;
+  it moves that work to the front of the works) adds `first` (0.05), "You put
+  their work first."; raising their building adds `raise` (0.15), "You raised
+  their home to a cottage." ("workplace" for a building nobody lives in);
+  stopping their own work takes `cancel` (0.15), "You stopped the work on their
+  home."; pulling it down takes `remove` (0.3), "You pulled down their home.". A
+  pulled-down home's standing moves to the first home in build order with none
+  kept yet, or stays on its cell if none is free. A person's standing is the
+  lowest kept for their home and their work; its word is warm from `warm` (0.6),
+  content from `content` (0.4), restless from `restless` (0.2), else unhappy.
+  Their card says "Mira is restless with you: you stopped the work on their
+  home."; restless or unhappy people stand about by their door by day instead of
+  going to work (drawing only: what they make is unchanged). A toast says each
+  change of word with its cause; the world panel's Standing section lists people
+  moved, lowest first, with the newest cause and its day; the ledger counts
+  "People: 3 content, 2 restless, 0 unhappy.". Only the player's acts move it:
+  nothing changes while away.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

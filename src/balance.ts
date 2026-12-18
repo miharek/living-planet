@@ -707,6 +707,29 @@ export const NEIGHBOUR = {
   opens: { bike: 2 } as Partial<Record<string, number>>,
 };
 
+/**
+ * Each helper's standing with the player (run 2, cycle 3; docs/PLANET.md sections 11 and 13),
+ * kept by the building they live or work in. It runs 0 to 1 from `start`; each act moves it
+ * by its own amount. From `warm` they are warm, from `content` content, from `restless`
+ * restless, and below that unhappy. Their causes are kept as many as a town's, NEIGHBOUR.acts.
+ */
+export const PEOPLE = {
+  standing: {
+    start: 0.5,
+    /** "Do this first" on their own work. */
+    first: 0.05,
+    /** Raising their home or workplace. */
+    raise: 0.15,
+    /** Stopping their own work on it. */
+    cancel: 0.15,
+    /** Pulling it down. */
+    remove: 0.3,
+    warm: 0.6,
+    content: 0.4,
+    restless: 0.2,
+  },
+};
+
 type Price = Partial<Record<'wood' | 'stone' | 'food' | 'metal', number>>;
 
 /**

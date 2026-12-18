@@ -160,20 +160,34 @@ export interface State extends Land {
   towns: Neighbour[];
   /** The first step on each land across the sea, where and on which day (run 1, the seas). */
   landfalls: { x: number; y: number; day: number }[];
+  /**
+   * Each helper's standing with the player, by the cell "x,y" of the building they live or
+   * work in; only those the player has moved (run 2, cycle 3).
+   */
+  people: Record<string, Standing>;
+}
+
+/** Something the player did that raised or lowered a standing, and on which day. */
+export interface Act {
+  day: number;
+  cause: string;
+  delta: number;
+}
+
+/** A standing, 0 to 1, and what moved it, newest last, at most NEIGHBOUR.acts. */
+export interface Standing {
+  standing: number;
+  acts: Act[];
 }
 
 /** How the first neighbouring town stands with the player (P3c, docs/PLANET.md section 13). */
-export interface Neighbour {
+export interface Neighbour extends Standing {
   /** The game time the explorer first came to it, or null. */
   met: number | null;
-  /** 0 (cold) to 1 (close friends). */
-  standing: number;
   /** Fair trades made with it. */
   trades: number;
   /** Whether it has taught the player its recipe. */
   taught: boolean;
-  /** What raised or lowered its standing, newest last, at most NEIGHBOUR.acts (run 2, cycle 1). */
-  acts: { day: number; cause: string; delta: number }[];
   /** The step of trouble last said: 0 none, 1 a complaint, 2 closed (run 2, cycle 2). */
   told: number;
 }
@@ -247,5 +261,6 @@ export function newWorld(seed: number): State {
       },
     ],
     landfalls: [],
+    people: {},
   };
 }

@@ -4,6 +4,7 @@ import { clock, season, untilNextSeason } from '../sim/time';
 import type { Tile } from '../sim/world';
 import { BUILDINGS, level, staffed, workersOf, type BuildingId } from '../sim/buildings';
 import { personAt } from '../sim/names';
+import { standingFor } from '../sim/people';
 import { route } from '../sim/scouts';
 import type { Resource, State } from '../sim/state';
 
@@ -46,6 +47,8 @@ export interface Person {
   rest: number;
   /** Seconds from one load to the next. */
   carry: number;
+  /** Restless or worse with the player: by day they stand about by their door (run 2, cycle 3). */
+  sulk?: true;
 }
 
 export type Doing =
@@ -83,9 +86,22 @@ export function people(state: State): Person[] {
     const name = personAt(state.seed + 1 + k, h.x, h.y);
     const rest = ((((h.x * 7 + h.y * 13 + k * 5) % 10) + 10) % 10) / 10;
     const job = jobs[n];
-    if (!job)
-      return { name, home, homeType: h.type, slot: 0, toWork: [home], toStore: [], rest, carry: 0 };
-    const w = state.buildings[job.i]!;
+    const w = job && state.buildings[job.i]!;
+    const keys = [`${h.x},${h.y}`, ...(w ? [`${w.x},${w.y}`] : [])];
+    const word = standingFor(state, keys).word;
+    const sulk = word === 'restless' || word === 'unhappy' ? { sulk: true as const } : {};
+    if (!job || !w)
+      return {
+        name,
+        home,
+        homeType: h.type,
+        slot: 0,
+        toWork: [home],
+        toStore: [],
+        rest,
+        carry: 0,
+        ...sulk,
+      };
     const work: Cell = [w.x, w.y];
     const def = BUILDINGS[w.type];
     const makes = (Object.keys(def.produces) as Resource[]).find((r) => (def.produces[r] ?? 0) > 0);
@@ -113,6 +129,7 @@ export function people(state: State): Person[] {
       makes,
       rest,
       carry,
+      ...sulk,
     };
   });
 }
@@ -132,6 +149,19 @@ function along(path: Cell[], d: number, back = false): { x: number; z: number; f
   };
 }
 
+/** The cells "x,y" of the buildings a person lives and works in, where their standing is kept. */
+export const keysOf = (state: State, p: Person) => [
+  `${p.home[0]},${p.home[1]}`,
+  ...(p.job === undefined ? [] : [`${state.buildings[p.job]!.x},${state.buildings[p.job]!.y}`]),
+];
+
+/** The name of someone who lives or works in the building on cell "x,y", or who lived there. */
+export function whoAt(state: State, at: string): string {
+  const p = people(state).find((o) => keysOf(state, o).includes(at));
+  const [x, y] = at.split(',').map(Number) as [number, number];
+  return p?.name ?? personAt(state.seed + 1, x, y);
+}
+
 /** What a person is doing at game time `time`, and where. */
 export function pose(p: Person, time: number): Pose {
   const H = DAY_SECONDS / 24;
@@ -146,8 +176,8 @@ export function pose(p: Person, time: number): Pose {
     z: hz,
     facing: 0,
   };
-  if (p.job === undefined)
-    // No work yet: by day they sit by their door.
+  if (p.job === undefined || p.sulk)
+    // No work yet, or put out with the player: by day they stay by their door.
     return time >= leave && time < quit
       ? { doing: 'idle', x: hx + 0.32, z: hz + 0.38, facing: 0 }
       : indoors;

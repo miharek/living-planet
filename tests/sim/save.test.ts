@@ -248,6 +248,14 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 16 world with no one moved yet, and keeps a version 17 one as it was', () => {
+    expect(fromSave(sample(16)).state.people).toEqual({});
+    expect(fromSave(sample(17)).state.people).toEqual(sample(17).people);
+    const odd = sample(17);
+    odd.people['1,0'].acts = [{ day: 1, cause: 7, delta: 0 }];
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

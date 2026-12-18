@@ -1,4 +1,4 @@
-import { people } from './render/life';
+import { people, whoAt } from './render/life';
 import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
 import {
@@ -9,6 +9,7 @@ import {
   DAY_SECONDS,
   START_HOUR,
   LOW_FOOD_MINUTES,
+  PEOPLE,
   SIGHT_GLIMPSE,
   TOWNS,
   VEHICLES,
@@ -52,6 +53,7 @@ import {
   visiting,
 } from './sim/neighbour';
 import { foundLine, landName, personAt, placeName } from './sim/names';
+import { wordOf } from './sim/people';
 import { landmassOf } from './sim/sea';
 import { INSIGHTS, unlocked } from './sim/insights';
 import { AGE_NAMES, type Age } from './sim/lean';
@@ -213,6 +215,22 @@ function act(action: Action) {
       ];
       for (const line of lines) toasts.value = [line, ...toasts.peek().filter((l) => l !== line)];
     });
+  // A helper whose word for the player changes says so, with the cause (run 2, cycle 3).
+  if (result.ok) {
+    const after = result.state;
+    // A home pulled down moves its people's standing to their new home.
+    const gone = Object.keys(before.people).find((k) => !after.people[k]);
+    for (const [at, n] of Object.entries(after.people)) {
+      if (n === before.people[at]) continue;
+      const from = before.people[at] || !gone ? at : gone;
+      const was = before.people[from];
+      const word = wordOf(n.standing);
+      if (wordOf(was?.standing ?? PEOPLE.standing.start) === word) continue;
+      const cause = n.acts.at(-1)!.cause;
+      const line = `${whoAt(before, from)} is ${word} with you: ${cause[0]!.toLowerCase()}${cause.slice(1)}`;
+      toasts.value = [line, ...toasts.peek().filter((l) => l !== line)];
+    }
+  }
   // Big moments are said in words, not only by a section going (end-of-run review).
   const said = result.ok && bigMoment(before, result.state, action);
   if (said) toasts.value = [said, ...toasts.peek()];

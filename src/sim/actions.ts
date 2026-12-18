@@ -1,6 +1,7 @@
 import {
   CLEAR,
   NIGHT,
+  PEOPLE,
   PLANET,
   ROADS,
   TOWNS,
@@ -10,6 +11,7 @@ import {
   type VehicleId,
 } from '../balance';
 import { covered, rooms, walls } from './rooms';
+import { moved, placeOf, rehome } from './people';
 import { BARRIER, chunksAround, nearX, stride } from './planet';
 import {
   article,
@@ -183,9 +185,21 @@ function build(state: State, type: BuildingId, x: number, y: number): Result {
   return { ok: true, state: { ...state, plans: [...state.plans, { type, x, y, delivered: {} }] } };
 }
 
-/** Moves a plan to the front, so stock goes to it before any other. */
+/**
+ * Moves a plan to the front, so stock goes to it before any other; a helper's own work the
+ * same, among the works, which raises their standing (run 2, cycle 3).
+ */
 function first(state: State, x: number, y: number): Result {
   const i = planAt(state, x, y);
+  const w = workAt(state, x, y);
+  if (i < 0 && w >= 0) {
+    const works = [state.works[w]!, ...state.works.filter((_, j) => j !== w)];
+    const P = PEOPLE.standing;
+    return {
+      ok: true,
+      state: moved({ ...state, works }, x, y, 'You put their work first.', P.first),
+    };
+  }
   if (i < 0) return fail('Nothing is planned here');
   const plans = [state.plans[i]!, ...state.plans.filter((_, j) => j !== i)];
   return { ok: true, state: { ...state, plans } };
@@ -202,7 +216,10 @@ function cancel(state: State, x: number, y: number): Result {
   }
   // A helper's work is called off the same way, and they leave that building as it is.
   const w = workAt(state, x, y);
-  if (i < 0 && w >= 0) return { ok: true, state: leaveAsIs(state, w) };
+  if (i < 0 && w >= 0) {
+    const cause = `You stopped the work on their ${placeOf(state, x, y)}.`;
+    return { ok: true, state: moved(leaveAsIs(state, w), x, y, cause, -PEOPLE.standing.cancel) };
+  }
   if (i < 0) return fail('Nothing is planned here');
   const resources = { ...state.resources };
   for (const [res, n] of Object.entries(state.plans[i]!.delivered) as [Resource, number][])
@@ -234,7 +251,10 @@ function remove(state: State, x: number, y: number): Result {
   const cost = costOf(state, type, state.buildings.filter((b) => b.type === type).length - 1);
   for (const [res, n] of Object.entries(cost)) resources[res as Resource] += Math.floor(n / 2);
   const buildings = state.buildings.filter((_, i) => i !== index);
-  return { ok: true, state: { ...state, resources, buildings } };
+  // Its people take it hard, and move into the next free home (run 2, cycle 3).
+  const cause = `You pulled down their ${placeOf(state, x, y)}.`;
+  const after = moved({ ...state, resources, buildings }, x, y, cause, -PEOPLE.standing.remove);
+  return { ok: true, state: BUILDINGS[type].homes ? rehome(after, x, y) : after };
 }
 
 /** Rests a building, freeing its helpers, or sends it back to work (SPEC section 12). */
@@ -277,7 +297,10 @@ function raise(state: State, x: number, y: number): Result {
   const buildings = state.buildings.map((old, i) =>
     i === index ? { ...b, level: level(b) + 1 } : old,
   );
-  return { ok: true, state: widen({ ...state, resources, buildings }, index) };
+  const into = article(nameOf(buildings[index]!)).toLowerCase();
+  const cause = `You raised their ${placeOf(state, x, y)} to ${into}.`;
+  const raised = widen({ ...state, resources, buildings }, index);
+  return { ok: true, state: moved(raised, x, y, cause, PEOPLE.standing.raise) };
 }
 
 /** Searches a find once, for what it holds (SPEC section 14a). */

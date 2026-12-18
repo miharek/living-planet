@@ -2,7 +2,6 @@ import { DAY_SECONDS, NEIGHBOUR, TOWNS } from '../balance';
 import { hash2 } from './hash';
 import { namesAt, placeName, townName as nameOfTown, woodName } from './names';
 import { findAt } from './finds';
-import { clock } from './time';
 import { nearX } from './planet';
 import {
   carried,
@@ -15,6 +14,7 @@ import {
   type RecipeId,
 } from './recipes';
 import { RESOURCES, type Neighbour, type Resource, type State } from './state';
+import { remember } from './people';
 import { covered } from './rooms';
 import { openAround, townAt } from './town';
 import { natural, type Land } from './world';
@@ -319,13 +319,6 @@ export function cannotTrade(state: State, loot: Loot, t = 0): string | null {
   if (!offer) return 'They have nothing like that to trade';
   return stillToGet(state, offer.price);
 }
-
-/** The bond with its standing moved by `delta` and the cause kept, newest last. */
-const remember = (state: State, n: Neighbour, cause: string, delta: number): Neighbour => ({
-  ...n,
-  standing: Math.min(1, Math.max(0, Math.round((n.standing + delta) * 1e6) / 1e6)),
-  acts: [...n.acts, { day: clock(state).day, cause, delta }].slice(-NEIGHBOUR.acts),
-});
 
 const raise = (state: State, n: Neighbour): Neighbour => ({
   ...remember(state, n, 'A fair trade.', NEIGHBOUR.standing.trade),

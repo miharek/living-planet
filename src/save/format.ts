@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -111,6 +111,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       towns: Array.isArray(old.towns) ? old.towns.map(fresh) : old.towns,
     };
   },
+  // Version 17 keeps each helper's standing with the player (run 2, cycle 3): nobody's moved yet.
+  16: (old) => ({ ...old, version: 17, people: {} }),
 };
 
 /**
@@ -139,19 +141,22 @@ const UNREADABLE = 'This save could not be read';
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isInt = (v: unknown) => Number.isInteger(v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
-/** How a town stands with the player, as saved. */
-const bond = (n: unknown) =>
+/** A standing, 0 to 1, with its causes, as saved. */
+const standing = (n: unknown): n is Record<string, unknown> =>
   isObj(n) &&
-  (n.met === null || isNum(n.met)) &&
   isNum(n.standing) &&
   n.standing >= 0 &&
   n.standing <= 1 &&
+  Array.isArray(n.acts) &&
+  n.acts.every((a) => isObj(a) && isInt(a.day) && typeof a.cause === 'string' && isNum(a.delta));
+/** How a town stands with the player, as saved. */
+const bond = (n: unknown) =>
+  standing(n) &&
+  (n.met === null || isNum(n.met)) &&
   isInt(n.trades) &&
   (n.trades as number) >= 0 &&
   typeof n.taught === 'boolean' &&
-  (n.told === 0 || n.told === 1 || n.told === 2) &&
-  Array.isArray(n.acts) &&
-  n.acts.every((a) => isObj(a) && isInt(a.day) && typeof a.cause === 'string' && isNum(a.delta));
+  (n.told === 0 || n.told === 1 || n.told === 2);
 
 /** Reads a save of any version so far, or throws an error that can be shown to the player. */
 export function fromSave(raw: unknown): { state: State; savedAt: number } {
@@ -266,6 +271,8 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     Array.isArray(s.towns) &&
     s.towns.length === TOWNS.length - 1 &&
     s.towns.every(bond) &&
+    isObj(s.people) &&
+    Object.values(s.people).every(standing) &&
     Array.isArray(s.landfalls) &&
     s.landfalls.every((l) => point(l) && isObj(l) && isInt(l.day) && (l.day as number) >= 1) &&
     isObj(s.body) &&

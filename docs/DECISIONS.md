@@ -940,3 +940,32 @@ Decided along the way:
   can take more than its three real seconds to open and dismiss the intro, yet it passed in
   the full run. Firefox's "people walk to work" failed once in a full run and passed alone.
   Both left as they were.
+
+## Run 2, cycle 3: each person's standing with the player (18 December 2026)
+
+Plan:
+
+1. `people` on the state (save 17, `{}` before): a standing and its causes by the cell of a
+   helper's home or workplace, moved through the one `remember` the towns use.
+2. "Do this first" on their work, raising, stopping their work and pulling down move it;
+   a pulled-down home's standing moves to the next free home, or stays.
+3. Words from `PEOPLE.standing` thresholds: the card line, a toast on each change of word,
+   the Standing section (lowest first), and a count in the ledger.
+4. Restless or worse stand about by their door by day: drawing only.
+
+Tests that prove it: `tests/sim/people.test.ts` (each act moves only that entry with its
+cause; rehome or stay; thresholds; lowest of home and work; deterministic; nothing while
+away; v16 opens with `{}`), `save.test.ts` (v16 and v17 samples), e2e `people.spec` (tap a
+restless helper at their door, the card, the Standing list, the ledger count, two toasts).
+
+Decided along the way:
+
+- `first` only moved plans; it now also moves a helper's own work to the front of the
+  works, which do take stock in order, and the work note has a "Do this first" button.
+- People sharing a home share its standing; a person's standing is the lowest kept for
+  their home and their workplace. A workplace pulled down keeps its standing on the empty
+  cell, named for whoever would live there (`personAt(seed + 1, x, y)`): the worker has
+  moved on, so it no longer colours their card. Good enough until people have identities.
+- Standing about uses the walkers' existing idle pose for restless and unhappy people
+  (section 11 says restless people stand about); no new mesh, so the drawing budget is
+  unchanged. What they make is unchanged too: no strike until a Society run.

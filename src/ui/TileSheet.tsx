@@ -535,6 +535,14 @@ function WorkNote({ state: s, at, act }: { state: State; at: number; act: (a: Ac
       <p class="note">
         Has <Cost cost={w.delivered} of={raiseCost(b)} />, from what your own plans leave.
       </p>
+      {s.works[0] !== w && (
+        <button
+          class="secondary"
+          onClick={(e) => e.detail < 2 && act({ type: 'first', x: b.x, y: b.y })}
+        >
+          Do this first
+        </button>
+      )}
       <button onClick={() => act({ type: 'cancel', x: b.x, y: b.y })}>Leave it as it is</button>
     </div>
   );

@@ -9,6 +9,8 @@ import {
   troubleLine,
 } from '../sim/neighbour';
 import { townAt } from '../sim/town';
+import { standingFor } from '../sim/people';
+import { keysOf, people, whoAt, type Person } from '../render/life';
 import type { Signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Settings } from '../save/settings';
@@ -252,10 +254,25 @@ function Overview({ state: s }: Props) {
           </p>
         ))}
       </div>
-      {TOWNS.some((_, t) => bondOf(s, t).met !== null) && (
+      {(TOWNS.some((_, t) => bondOf(s, t).met !== null) || Object.keys(s.people).length > 0) && (
         <>
           <h3>Standing</h3>
           <ul class="standing" data-testid="standing">
+            {Object.entries(s.people)
+              .sort(([, a], [, b]) => a.standing - b.standing)
+              .map(([at, n]) => {
+                const { word, why } = standingFor(s, [at]);
+                return (
+                  <li key={at} data-testid="person-standing-row">
+                    <strong>
+                      {whoAt(s, at)}: {word}
+                    </strong>
+                    <span class="note">
+                      Day {n.acts.at(-1)?.day}: {why}
+                    </span>
+                  </li>
+                );
+              })}
             {TOWNS.map((_, t) => {
               const { met, acts } = bondOf(s, t);
               if (met === null) return null;
@@ -319,6 +336,7 @@ function Ledger({ state: s }: Props) {
   const rate = effectiveRates(s);
   const crew = helpers(s);
   const waiting = idle(s).filter(Boolean).length;
+  const folk = people(s);
   return (
     <>
       <table class="ledger">
@@ -347,6 +365,7 @@ function Ledger({ state: s }: Props) {
         Helpers at work <strong data-testid="helpers">{`${crew.used}/${crew.total}`}</strong>
         {waiting > 0 && <span data-testid="idle">{`, ${waiting} idle`}</span>}
       </p>
+      {folk.length > 0 && <p data-testid="moods">People: {moods(s, folk)}</p>}
       {s.plans.length > 0 && (
         <>
           <h3>Plans, in the order they get materials</h3>
@@ -362,6 +381,13 @@ function Ledger({ state: s }: Props) {
       )}
     </>
   );
+}
+
+/** "4 content, 1 restless, 0 unhappy" (docs/PLANET.md section 11). */
+function moods(s: State, folk: Person[]): string {
+  const words = folk.map((p) => standingFor(s, keysOf(s, p)).word);
+  const n = (w: string[]) => words.filter((x) => w.includes(x)).length;
+  return `${n(['warm', 'content'])} content, ${n(['restless'])} restless, ${n(['unhappy'])} unhappy.`;
 }
 
 /** "Stone and supplies 6% faster, from 2 finds." */
