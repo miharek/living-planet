@@ -3,7 +3,9 @@ import { BUILDINGS, type BuildingId } from '../../src/sim/buildings';
 import { noResources, newWorld, type State } from '../../src/sim/state';
 import { findHere } from '../../src/sim/finds';
 import { cellsOf } from '../../src/sim/rooms';
-import { AROUND, disc, key, revealed, terrain, type Terrain } from '../../src/sim/world';
+import { AROUND, disc, key, revealed, terrain, type Land, type Terrain } from '../../src/sim/world';
+import { openAt, type Cave } from '../../src/sim/caves';
+import { CAVES } from '../../src/balance';
 
 /** The insights that unlock buildings, and nothing else. */
 export const UNLOCKING = [
@@ -124,4 +126,52 @@ export function openSeed(): number {
       open = seed;
   }
   return open;
+}
+
+/** The way through rock from a cave's open floor to its working: the solid cells, in order. */
+export function wayIn(l: Land, cave: Cave): [number, number][] {
+  const from = new Map<string, string | null>([...cave.open].map((k) => [k, null]));
+  const queue = [...cave.open].map((k) => k.split(',').map(Number) as [number, number]);
+  const goal = key(cave.working!.x, cave.working!.y);
+  for (let i = 0; i < queue.length && !from.has(goal); i++) {
+    const [x, y] = queue[i]!;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const k = key(x + dx, y + dy);
+      if (from.has(k) || openAt(l, 1, x + dx, y + dy)) continue;
+      if (Math.hypot(x + dx - cave.mouth.x, y + dy - cave.mouth.y) > CAVES.window) continue;
+      from.set(k, key(x, y));
+      queue.push([x + dx, y + dy]);
+    }
+  }
+  const path: [number, number][] = [];
+  for (let k = from.get(goal); k && !cave.open.has(k); k = from.get(k))
+    path.unshift(k.split(',').map(Number) as [number, number]);
+  return path;
+}
+
+/** Digs the way from a cave's floor to its old working and searches it, with a pickaxe. */
+export function searchWorking(state: State, cave: Cave): State {
+  const way = wayIn(state, cave);
+  const beside = ([x, y]: [number, number], ok: (k: string) => boolean) =>
+    AROUND.filter(([dx, dy]) => !dx || !dy)
+      .map(([dx, dy]) => [x + dx!, y + dy!] as [number, number])
+      .find(([nx, ny]) => ok(key(nx, ny)))!;
+  let at = beside(way[0]!, (k) => cave.open.has(k));
+  let s: State = state.pack.includes('pickaxe')
+    ? state
+    : { ...state, pack: [...state.pack, 'pickaxe'] };
+  for (const cell of way) {
+    s = must(
+      { ...s, me: { x: at[0], y: at[1], facing: 0, depth: 1 } },
+      { type: 'dig', x: cell[0], y: cell[1] },
+    );
+    at = cell;
+  }
+  s = { ...s, me: { x: at[0], y: at[1], facing: 0, depth: 1 } };
+  return must(s, { type: 'search', ...cave.working! });
 }

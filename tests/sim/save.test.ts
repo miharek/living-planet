@@ -266,6 +266,19 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 19 world at 20 with nothing dug and no tin, and keeps what is dug', () => {
+    const { state } = fromSave(sample(19));
+    expect(state.dug).toEqual([]);
+    expect(state.resources.tin).toBe(0);
+    expect(state.produced.tin).toBe(0);
+    expect(state.me.depth).toBe(1);
+    const dug = toSave({ ...state, dug: ['1:4,-7'] }, 0);
+    expect(fromSave(dug).state.dug).toEqual(['1:4,-7']);
+    expect(() => fromSave({ ...dug, dug: ['4,-7'] })).toThrow('This save could not be read');
+    const noted = toSave({ ...state, journal: [{ x: 1, y: 2, day: 3, by: 'You', depth: 0 }] }, 0);
+    expect(() => fromSave(noted)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

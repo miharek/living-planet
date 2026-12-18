@@ -717,7 +717,42 @@ export const pieces = {
     across: 0.06,
     up: 0.036,
   },
+  // A lump of tin ore, pale and dull (run 3, cycle 2).
+  tin: {
+    model: () =>
+      paint(new DodecahedronGeometry(0.045, 0).translate(0, 0.04, 0), '#C3CBD0', '#7F8A90'),
+    across: 0.085,
+    up: 0.07,
+  },
 };
+
+/**
+ * A cave's sight (run 3, cycle 2): pale stone icicles grown up from a wet floor, tapered
+ * cones a little over a cell across.
+ */
+export const caveSight = () =>
+  merge(
+    paint(new CylinderGeometry(0.5, 0.54, 0.03, 14).translate(0, 0.015, 0), '#CFC2A6'),
+    ...[
+      [0, 0, 0.8, 0.13],
+      [0.24, 0.12, 0.5, 0.09],
+      [-0.2, 0.16, 0.58, 0.1],
+      [0.06, -0.26, 0.42, 0.08],
+      [-0.28, -0.14, 0.32, 0.07],
+      [0.32, -0.2, 0.26, 0.06],
+      [-0.06, 0.34, 0.22, 0.05],
+    ].map(([x, z, h, r]) =>
+      paint(new ConeGeometry(r!, h!, 7).translate(x!, h! / 2, z!), '#F4EAD4', '#D2C09C'),
+    ),
+  );
+
+/** Timber props holding up an old working's roof: two posts and a cap beam (run 3). */
+export const timberProps = () =>
+  merge(
+    box(0.07, 0.62, 0.07, -0.32, 0, 0, '#5E4128', '#7A5636'),
+    box(0.07, 0.62, 0.07, 0.32, 0, 0, '#5E4128', '#7A5636'),
+    box(0.8, 0.08, 0.1, 0, 0.62, 0, '#6B4A2E', '#8A6440'),
+  );
 
 /** A scaffold pole, half a tile tall, standing on y = 0. */
 export const pole = () => paint(new BoxGeometry(0.024, 0.5, 0.024).translate(0, 0.25, 0), P.plank);

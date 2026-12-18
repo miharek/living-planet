@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, RECIPE_NUMBERS, WALK } from '../../src/balance';
+import { CAVES, LEVELS, RECIPE_NUMBERS, WALK } from '../../src/balance';
 import { apply, type Action } from '../../src/sim/actions';
 import { advance } from '../../src/sim/economy';
 import { findAt } from '../../src/sim/finds';
@@ -7,6 +7,7 @@ import { BARRIER } from '../../src/sim/planet';
 import {
   craftSpot,
   hint,
+  isBelow,
   LEVELLED,
   missing,
   PARTS,
@@ -18,6 +19,8 @@ import {
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, key, natural, revealed } from '../../src/sim/world';
 import { canPlace } from '../../src/sim/buildings';
+import { cavesNear } from '../../src/sim/caves';
+import { searchWorking } from './helpers';
 
 const move = (s: State, a: Action): State => {
   const r = apply(s, a);
@@ -112,8 +115,9 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
           const where = 'building' in makes ? craftSpot(got, makes.building)! : {};
           move(got, { type: 'craft', recipe: id, ...where });
         }
-        // Every thing placed at a find has a find of its own; level 4 is held only in a market.
-        const placed = LEVELLED.filter((l) => l.level in LEVELS);
+        // Every thing placed at a find has a find of its own; level 4 lies below in an old
+        // working, or is held only in a market.
+        const placed = LEVELLED.filter((l) => l.level < 4 || isBelow(l.loot));
         expect(new Set(placed.map((l) => JSON.stringify(whereIs(s, l.loot)))).size).toBe(
           placed.length,
         );
@@ -121,12 +125,55 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
     },
   );
 
+  it(
+    'leaves no dead end below on 40 seeds: level 4 below lies in old workings a bike reaches',
+    { timeout: 120_000 },
+    () => {
+      const below = LEVELLED.filter((l) => isBelow(l.loot));
+      expect(below.map((l) => l.level)).toEqual([4, 4]);
+      // The bow saw's steel stays in the market across the sea.
+      expect(whereIs(newWorld(1), { part: 'spring-steel' })).toBe(null);
+      for (let seed = 1; seed <= 40; seed++) {
+        const s0 = newWorld(seed);
+        const reach = paths(s0, LEVELS[2].to);
+        let s: State = s0;
+        for (const { loot } of below) {
+          const at = whereIs(s0, loot);
+          const what = `seed ${seed}, ${JSON.stringify(loot)}`;
+          expect(at?.depth, what).toBe(1);
+          const cave = cavesNear(s0, 1, at!.x, at!.y, CAVES.workingWithin).find(
+            (c) => c.working?.x === at!.x && c.working.y === at!.y,
+          )!;
+          const d = Math.hypot(cave.mouth.x, cave.mouth.y);
+          expect(reach.has(key(cave.mouth.x, cave.mouth.y)), `${what} on foot`).toBe(true);
+          expect(d, what).toBeGreaterThanOrEqual(LEVELS[4].from);
+          expect(d, what).toBeLessThanOrEqual(LEVELS[4].to);
+          s = searchWorking(s, cave);
+          expect(s.pack, what).toContain('part' in loot && loot.part);
+        }
+        // With both parts, the materials and a workbench, the lamp can be made.
+        s = {
+          ...s,
+          me: { x: 0, y: 0, facing: 0 },
+          reveals: [[0, 0, 12]],
+          resources: { ...s.resources, wood: 150, stone: 150, metal: 150 },
+        };
+        s = move(s, { type: 'craft', recipe: 'workbench', ...craftSpot(s, 'workbench')! });
+        expect(missing(s, 'safety-lamp'), `seed ${seed}`).toEqual([]);
+        expect(move(s, { type: 'craft', recipe: 'safety-lamp' }).pack).toContain('safety-lamp');
+      }
+    },
+  );
+
   it('gives hints of a kind of place and a way to go, never a cell', () => {
     const s = newWorld(1);
-    // Level 4 lies at no find: its hint names the market across the sea (run 1, cycle 4).
-    for (const { loot } of LEVELLED.filter((l) => !(l.level in LEVELS)))
-      expect(hint(s, loot)).toBe('in a market across the sea');
-    for (const { loot } of LEVELLED.filter((l) => l.level in LEVELS)) {
+    // Level 4 lies at no find: its hint names the market across the sea (run 1, cycle 4), or
+    // an old working below (run 3, cycle 2).
+    for (const { loot } of LEVELLED.filter((l) => l.level === 4))
+      expect(hint(s, loot)).toBe(
+        isBelow(loot) ? 'in an old working, under a hill' : 'in a market across the sea',
+      );
+    for (const { loot } of LEVELLED.filter((l) => l.level < 4)) {
       const line = hint(s, loot);
       expect(line).toMatch(
         /^at [a-z ]+(, (a short walk|far|far out) to the (north|south|east|west|north-east|north-west|south-east|south-west)| close by)$/,

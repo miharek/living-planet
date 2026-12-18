@@ -333,6 +333,7 @@ function met(state: State, when: Condition, id: string): boolean {
     );
   if ('searched' in when)
     return state.found.some((t) => {
+      if (t.includes(':')) return false;
       const [x, y] = t.split(',').map(Number) as [number, number];
       return findAt(state, x, y) === when.searched;
     });

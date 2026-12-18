@@ -1090,3 +1090,38 @@ Decided along the way:
   overlapped (now a hair apart in height), gaps showed the void (now a dark bed under all),
   and lit rock tops read as floor (now darker and lower). The surface's own night shade is at
   full in the cave at any hour.
+
+## Run 3, cycle 2: what lies only below, and digging a cell at a time (18 December 2026)
+
+Plan:
+
+1. `sim/caves.ts`: `seamAt` (copper, iron, tin on solid cells), `sightBelow` (one named sight a
+   cave), `oldWorkingAt` (one a cave, 1 to 3 solid cells from its open floor).
+2. `dug` and the `dig` action (pickaxe, below, solid, beside open ground, in reach); tin a new
+   resource; save version 20. Mine works on a seam; searching a working gives its part.
+3. The safety lamp (level 4, wire gauze and an oil font, learned with its first part): level 4
+   below goes only to workings of caves a bike reaches; the bow saw's steel stays traded.
+4. Drawn: seams as coloured lumps, the sight and the props as one merged mesh, dug cells open.
+
+Tests that prove it: `caves.test` (workings 1 to 3 cells from the open floor; a sight with a
+name and a sentence in every cave; dig needs the pickaxe and open ground beside, a dug cell is
+walkable; the working gives wire gauze; Mine on a seam), `levels.test` no-dead-ends over 40
+seeds with level 4 below, `save.test` (v19 loads at 20), e2e `dig.spec`.
+
+Decided along the way:
+
+- A sight's kind comes from its own cell, not its mouth: mouths that share a cave found the
+  same floor cell for it and named it differently, and the journal noted it three times.
+- Searched workings go in `found` as "depth:x,y"; the lasting find bonus and the "searched"
+  insight skip them. Spent seams are kept as "depth:x,y" too, so the surface cell above stays
+  as it was.
+- The dig waits in the UI, not the sim: the button says "Digging" for `CAVES.digTime`, then
+  the `dig` action opens the cell at once, so the sim stays free of timers.
+- Old tests changed for the new resource and parts, none weakened: the starting stores, caps,
+  the away report and the landmark bonus now list tin at 0; the stash test that keeps every
+  earlier part in place lists the lamp's parts as added later; the levels test tells the
+  traded level 4 (market) from level 4 below (old working).
+- Drawing: in a cave, 5 draw calls (the sights and props are one merged mesh) and about
+  72,000 triangles; the drawing budget world is unchanged at 40 and 527,424.
+- Review at 390 px and desktop, midday and night: a pale tin lump lit by the lantern read as
+  floor, so tin is a darker grey.

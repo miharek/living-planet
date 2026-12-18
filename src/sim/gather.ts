@@ -3,6 +3,7 @@ import { planAt } from './plans';
 import { toolFactor } from './recipes';
 import { addCapped, caps } from './economy';
 import { veinAt } from './ore';
+import { below, depthOf, openBelow, seamAt } from './caves';
 import { covered } from './rooms';
 import type { Resource, State } from './state';
 import { disc, key, terrain } from './world';
@@ -17,40 +18,56 @@ export const HAND: Record<Gatherable, string> = {
   water: 'Fish',
   grass: 'Pick',
   ore: 'Mine',
+  tin: 'Mine',
 };
 
-const gatherable = (kind: string): kind is Gatherable => kind in GATHER;
+export const gatherable = (kind: string): kind is Gatherable => kind in GATHER;
 
-/** What a cell gives by hand: its terrain, or ore for a vein when a pickaxe is carried. */
-export function kindAt(state: State, x: number, y: number): string {
+/**
+ * What a cell gives by hand: its terrain, or ore for a vein when a pickaxe is carried. Below,
+ * only a seam in solid rock gives, and only to a pickaxe: tin, or ore (run 3, cycle 2).
+ */
+export function kindAt(state: State, x: number, y: number, depth = depthOf(state)): string {
+  if (depth > 0) {
+    if (!state.pack.includes('pickaxe') || openBelow(state, depth, x, y)) return 'nothing';
+    const seam = seamAt(state, depth, x, y);
+    return seam === 'tin' ? 'tin' : seam ? 'ore' : 'nothing';
+  }
   const kind = terrain(state, x, y);
   return kind === 'rock' && state.pack.includes('pickaxe') && veinAt(state, x, y) ? 'ore' : kind;
 }
 
 /** Whether the cell was gathered and has not grown back yet. */
 export function isSpent(state: State, x: number, y: number): boolean {
-  const k = key(x, y);
+  const k = spot(state, x, y);
   const entry = state.spent.find(([c]) => c === k);
   return !!entry && !grown(state, entry);
 }
 
+/** A spent cell's key: "x,y" on the surface, "depth:x,y" below. */
+const spot = (state: State, x: number, y: number) =>
+  depthOf(state) ? below(depthOf(state), x, y) : key(x, y);
+
 function grown(state: State, [k, at]: [string, number]): boolean {
-  const [x, y] = k.split(',').map(Number) as [number, number];
-  const kind = kindAt(state, x, y);
+  const [d, cell] = k.includes(':') ? k.split(':') : ['0', k];
+  const [x, y] = cell!.split(',').map(Number) as [number, number];
+  const kind = kindAt(state, x, y, Number(d));
   return !gatherable(kind) || state.time - at >= REGROW[kind];
 }
 
-/** The spent cells still spent now, as "x,y", for drawing stumps. */
+/** The spent cells on the surface still spent now, as "x,y", for drawing stumps. */
 export const spentNow = (state: State): string[] =>
-  state.spent.filter((e) => !grown(state, e)).map(([k]) => k);
+  state.spent.filter((e) => !e[0].includes(':') && !grown(state, e)).map(([k]) => k);
 
 /** Null if the explorer can gather (x, y) now, otherwise the one reason they cannot. */
 export function cannotGather(state: State, x: number, y: number): string | null {
   const kind = kindAt(state, x, y);
   if (!gatherable(kind)) return 'Nothing to gather here';
   if (Math.hypot(x - state.me.x, y - state.me.y) > VIEW.reach) return 'Too far to reach';
-  if (covered(state.seed, state.buildings, x, y)) return 'Something is built here';
-  if (planAt(state, x, y) >= 0) return 'Something is planned here';
+  // What stands on the surface does not reach down into a cave.
+  if (!depthOf(state) && covered(state.seed, state.buildings, x, y))
+    return 'Something is built here';
+  if (!depthOf(state) && planAt(state, x, y) >= 0) return 'Something is planned here';
   if (isSpent(state, x, y)) return 'It grows back soon';
   const full = (Object.keys(GATHER[kind]) as Resource[]).find(
     (res) => state.resources[res] >= caps(state)[res],
@@ -71,7 +88,7 @@ export function yieldOf(state: State, x: number, y: number): Partial<Record<Reso
 export function gather(state: State, x: number, y: number): State {
   const after = addCapped(state, yieldOf(state, x, y));
   const kept = state.spent.filter((e) => !grown(state, e)).slice(-(SPENT_MOST - 1));
-  return { ...after, spent: [...kept, [key(x, y), state.time]] };
+  return { ...after, spent: [...kept, [spot(state, x, y), state.time]] };
 }
 
 /**

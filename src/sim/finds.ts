@@ -136,6 +136,8 @@ export const placeAt = (land: Land, x: number, y: number): FindId | SightId | nu
 export function findBonus(state: Land & { found: string[] }): Partial<Record<Resource, number>> {
   const count: Partial<Record<Resource, number>> = {};
   for (const tile of state.found) {
+    // An old working below gives no lasting bonus (run 3, cycle 2).
+    if (tile.includes(':')) continue;
     const [x, y] = tile.split(',').map(Number) as [number, number];
     const find = findAt(state, x, y);
     if (!find) continue;

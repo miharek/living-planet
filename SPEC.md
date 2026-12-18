@@ -748,6 +748,31 @@ section 6):
   below the hill, depth 1". The cave is drawn instead of the surface: overlapping
   round floor stones on a dark bed, low round rock lumps on closed cells, a warm
   lantern on the explorer that is gone in a few cells, and daylight at the mouth.
+- What lies only below (run 3, cycle 2): every solid cave cell is a seam by the
+  seed, by `CAVES.seams` (copper 0.06, iron 0.05, tin 0.05), drawn as its wall lump
+  in the ore's colour; each has a name and a sentence. With the pickaxe the big
+  button says "Mine for ore" or "Mine for tin" on the seam ahead: copper and iron
+  give ore, tin gives tin, a new resource found only below (save version 20). A
+  mined seam is spent as a surface vein is, kept as "depth:x,y". Every cave (one a
+  mouth, by the seed) has a sight on its floor at least `CAVES.sightFrom` from the
+  mouth, one of the Drip Hall, the Organ Pipes and the Frost Throat, each with a
+  sentence, drawn as a cluster of pale stone icicles; coming within `CAVES.sees`
+  notes it in the journal once, with a toast. Every cave has an old working: a
+  sealed cell 1 to 3 solid cells from its open floor (`CAVES.workingFrom` to
+  `workingTo` steps), within `CAVES.workingWithin` of its mouth, drawn with timber
+  props over a patch of floor. `dig` (x, y): with the pickaxe, below, on a solid
+  cell beside open or dug floor, within reach; it opens for good (`dug`, as
+  "depth:x,y", save version 20). The button says "Dig here" on the cell ahead,
+  "Digging" for `CAVES.digTime` (1.2 s) and then it opens. Once a working has open
+  floor beside it, the button says "Look closer": searching it gives
+  `CAVES.workingGives` and what it holds, said "The old working held ...".
+- The safety lamp (level 4, found below): wire gauze and an oil font, made at a
+  workbench; it is carried for a level deeper (next cycle). Its parts lie only in
+  the old workings of caves whose mouths are walked to in the level 4 band
+  (`LEVELS[4]`, 40 to 120 cells: where the bike goes), one each, and are never
+  sold; the recipe is learned with the first part found. The book's hint for its
+  parts: "in an old working, under a hill". The bow saw's level 4 things stay in
+  the market across the sea.
 - The bow saw (level 4, found): a strip of spring steel in a sprung frame, made
   at a workbench; every tree felled gives twice the wood again. Its recipe and
   its spring steel lie at no find: only the people across the sea hold them, and

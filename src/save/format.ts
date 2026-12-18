@@ -6,7 +6,7 @@ import { findStart } from '../sim/world';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -123,6 +123,14 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   // Version 19 has caves (run 3, cycle 1): the explorer stands on the surface, where no depth
   // is kept, so nothing changes.
   18: (old) => ({ ...old, version: 19 }),
+  // Version 20 digs (run 3, cycle 2): nothing dug yet, and tin joins the stores, empty.
+  19: (old) => ({
+    ...old,
+    version: 20,
+    dug: [],
+    resources: { ...(old.resources as object), tin: 0 },
+    produced: { ...(old.produced as object), tin: 0 },
+  }),
 };
 
 /**
@@ -233,12 +241,21 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     isInt(s.explored) &&
     (s.explored as number) >= 0 &&
     Array.isArray(s.journal) &&
-    s.journal.every((e) => point(e) && isObj(e) && isInt(e.day) && typeof e.by === 'string') &&
+    s.journal.every(
+      (e) =>
+        point(e) &&
+        isObj(e) &&
+        isInt(e.day) &&
+        typeof e.by === 'string' &&
+        (e.depth === undefined || (isInt(e.depth) && (e.depth as number) >= 1)),
+    ) &&
     Array.isArray(s.insights) &&
     s.insights.every((i) => typeof i === 'string') &&
     typeof s.age === 'string' &&
     Array.isArray(s.found) &&
     s.found.every((k) => typeof k === 'string') &&
+    Array.isArray(s.dug) &&
+    s.dug.every((k) => typeof k === 'string' && /^[1-9]\d*:-?\d+,-?\d+$/.test(k)) &&
     Array.isArray(s.cleared) &&
     s.cleared.every((k) => typeof k === 'string') &&
     Array.isArray(s.spent) &&

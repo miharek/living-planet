@@ -1,5 +1,7 @@
 import {
+  CAVES,
   CLEAR,
+  VIEW,
   NIGHT,
   PEOPLE,
   PLANET,
@@ -30,7 +32,7 @@ import { addCapped, caps } from './economy';
 import { callOff, cannotSend, scout, send, tripTo } from './scouts';
 import { findAt, findGifts, findHere, placeAt } from './finds';
 import { settle } from './progress';
-import { cannotGather, gather, kindAt } from './gather';
+import { cannotGather, gather, gatherable, kindAt } from './gather';
 import { RESOURCES, type Resource, type State } from './state';
 import {
   AROUND,
@@ -62,7 +64,20 @@ import { improve, workAt } from './works';
 import { cannotHaul, haul, onRoad } from './roads';
 import { landfallHere } from './sea';
 import { cannotGuard, guard } from './watch';
-import { cannotGoIn, cannotGoOut, depthOf, goIn, goOut, openAt } from './caves';
+import {
+  below,
+  besideOpen,
+  cannotDig,
+  cannotGoIn,
+  cannotGoOut,
+  depthOf,
+  dig,
+  goIn,
+  goOut,
+  openBelow,
+  seeBelow,
+  workingAt,
+} from './caves';
 
 export { raiseCost };
 
@@ -99,6 +114,8 @@ export type Action =
   /** Goes down into the cave at a mouth in reach, or up out of it (run 3, caves). */
   | { type: 'go-in' }
   | { type: 'go-out' }
+  /** Digs the solid cave cell (x, y) open, beside open ground, with a pickaxe (run 3). */
+  | { type: 'dig'; x: number; y: number }
   /** Walks the character toward (dx, dy), a length of at most 1, for `seconds`. */
   | { type: 'walk'; dx: number; dy: number; seconds: number };
 
@@ -121,6 +138,16 @@ export function apply(state: State, action: Action): Result {
 const ABOVE: readonly Action['type'][] = ['gather', 'search', 'clear', 'ride', 'haul'];
 
 function move(state: State, action: Action): Result {
+  // Below, a seam is mined and an old working searched as up above (run 3, cycle 2).
+  if (depthOf(state) > 0 && action.type === 'search') return searchBelow(state, action.x, action.y);
+  if (
+    depthOf(state) > 0 &&
+    action.type === 'gather' &&
+    gatherable(kindAt(state, action.x, action.y))
+  ) {
+    const why = cannotGather(state, action.x, action.y);
+    return why ? fail(why) : { ok: true, state: gather(state, action.x, action.y) };
+  }
   // A craft that sets something down sets it beside the explorer, up on the surface.
   const above = ABOVE.includes(action.type) || (action.type === 'craft' && action.x !== undefined);
   if (above && depthOf(state) > 0) return fail('Go out first');
@@ -193,6 +220,10 @@ function move(state: State, action: Action): Result {
     case 'go-out': {
       const why = cannotGoOut(state);
       return why ? fail(why) : { ok: true, state: goOut(state) };
+    }
+    case 'dig': {
+      const why = cannotDig(state, action.x, action.y);
+      return why ? fail(why) : { ok: true, state: dig(state, action.x, action.y) };
     }
     case 'walk':
       return walk(state, action.dx, action.dy, action.seconds);
@@ -345,6 +376,23 @@ function search(state: State, x: number, y: number): Result {
     ok: true,
     state: wrongAt({ ...after, found: [...state.found, key(x, y)] }, x, y, 'search'),
   };
+}
+
+/** Null if the old working on (x, y) below can be searched now, or the one reason not. */
+export function cannotSearchBelow(state: State, x: number, y: number): string | null {
+  const depth = depthOf(state);
+  if (!workingAt(state, depth, x, y)) return 'Nothing to find here';
+  if (state.found.includes(below(depth, x, y))) return 'Already searched';
+  if (!besideOpen(state, depth, x, y)) return 'Dig through to it first';
+  return Math.hypot(x - state.me.x, y - state.me.y) > VIEW.reach ? 'Too far to reach' : null;
+}
+
+/** Searches an old working once: a little stone and ore, and the part it holds (run 3). */
+function searchBelow(state: State, x: number, y: number): Result {
+  const reason = cannotSearchBelow(state, x, y);
+  if (reason) return fail(reason);
+  const after = takeLoot(addCapped(state, CAVES.workingGives), x, y);
+  return { ok: true, state: { ...after, found: [...state.found, below(depthOf(state), x, y)] } };
 }
 
 /** Null if (x, y) can be searched now, otherwise the one reason it cannot. */
@@ -547,7 +595,7 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
 /** Walks in a cave (run 3, caves): only open floor carries them; nothing above is seen. */
 function walkBelow(state: State, ux: number, uy: number, len: number, seconds: number): State {
   const depth = depthOf(state);
-  const open = (nx: number, ny: number) => openAt(state, depth, Math.round(nx), Math.round(ny));
+  const open = (nx: number, ny: number) => openBelow(state, depth, Math.round(nx), Math.round(ny));
   let { x, y } = state.me;
   let left = stride(seconds) * Math.min(len, 1) * (worn(state) ? NIGHT.wornPace : 1);
   while (left > 1e-9) {
@@ -558,7 +606,9 @@ function walkBelow(state: State, ux: number, uy: number, len: number, seconds: n
     else if (uy && open(x, y + uy * d)) y += uy * d;
     else break;
   }
-  return { ...state, me: { ...state.me, x, y, facing: Math.atan2(ux, uy) } };
+  const after = { ...state, me: { ...state.me, x, y, facing: Math.atan2(ux, uy) } };
+  // A cave's sight, come near, goes into the journal once (run 3, cycle 2).
+  return { ...after, journal: seeBelow(after) };
 }
 
 /**

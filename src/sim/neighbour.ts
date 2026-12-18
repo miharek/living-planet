@@ -6,6 +6,7 @@ import { nearX } from './planet';
 import {
   carried,
   knows,
+  isBelow,
   LEVELLED,
   RECIPES,
   wayOf,
@@ -165,7 +166,10 @@ function wanted(state: State, t: number) {
   return (
     LEVELLED.map((l, i) => ({ ...l, at: hash2(seedOf(state, t) ^ OFFER_SALT, i, 0) }))
       // Only levels the town has a price for: the first holds no ship's parts.
-      .filter((l) => l.level <= level && l.level in price && lacks(state, l.loot))
+      // What lies only below is never sold: it is found (run 3, cycle 2).
+      .filter(
+        (l) => l.level <= level && l.level in price && !isBelow(l.loot) && lacks(state, l.loot),
+      )
       .sort((a, b) => a.at - b.at)
   );
 }

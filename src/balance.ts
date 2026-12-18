@@ -134,6 +134,7 @@ export const START_RESOURCES = {
   bricks: 0,
   ore: 0,
   metal: 0,
+  tin: 0,
 };
 
 /** Each raise of a landmark costs this many times the one before, from its building cost. */
@@ -191,6 +192,8 @@ export const RECIPE_NUMBERS = {
   'bow-saw': { wood: 10, metal: 4 },
   // Run 2, cycle 4: the first defence.
   watchtower: { wood: 30, stone: 6 },
+  // Run 3, cycle 2: its parts lie only in old workings below.
+  'safety-lamp': { wood: 2, metal: 4 },
 };
 
 /**
@@ -202,6 +205,9 @@ export const LEVELS = {
   2: { from: 40, to: 120 },
   // Level 3 lies out on the shallows, at wrecks and reefs a boat reaches (run 1, the seas).
   3: { from: 20, to: 160 },
+  // Level 4 below lies in the old workings of caves whose mouths a bike reaches (run 3, cycle
+  // 2); level 4 not below is held only in a market across the sea.
+  4: { from: 40, to: 120 },
 } as const;
 
 /**
@@ -216,10 +222,10 @@ export const HINT_NEAR = 4;
 /** How many times more a gather gives with each tool carried, by terrain; factors multiply. */
 export const TOOLS = {
   'stone-axe': { forest: 2 },
-  pickaxe: { rock: 2, ore: 2 },
+  pickaxe: { rock: 2, ore: 2, tin: 2 },
   'fishing-rod': { water: 2 },
   sickle: { grass: 2 },
-  handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5, ore: 1.5 },
+  handcart: { forest: 1.5, rock: 1.5, water: 1.5, grass: 1.5, ore: 1.5, tin: 1.5 },
   // Ridden, not used to gather: see VEHICLES.
   bike: {},
   car: {},
@@ -228,6 +234,8 @@ export const TOOLS = {
   ship: {},
   // Run 1, cycle 4: held only by the people across the sea.
   'bow-saw': { forest: 2 },
+  // Run 3, cycle 2: carried for the deep air below; it gathers nothing.
+  'safety-lamp': {},
 };
 
 /**
@@ -438,10 +446,12 @@ export const GATHER = {
   grass: { food: 1 },
   // A vein on rock, mined with a pickaxe (step 4). Not a terrain: see sim/gather.ts, kindAt.
   ore: { ore: 2 },
+  // A tin seam in a cave wall (run 3, cycle 2): tin is found only below.
+  tin: { tin: 2 },
 };
 
 /** Game seconds a gathered cell stays spent before it grows back, by its terrain. */
-export const REGROW = { forest: 180, rock: 300, water: 60, grass: 90, ore: 240 };
+export const REGROW = { forest: 180, rock: 300, water: 60, grass: 90, ore: 240, tin: 240 };
 
 /** The most spent cells kept; past this the oldest grows back early. */
 export const SPENT_MOST = 64;
@@ -873,4 +883,19 @@ export const CAVES = {
   fade: 0.3,
   minOpen: 20,
   view: 11,
+  /**
+   * Run 3, cycle 2: each solid cell is a seam by these shares; a dig takes `digTime` real
+   * seconds; a cave's old working lies `workingFrom` to `workingTo` steps through rock from its
+   * open floor (so 1 to 3 solid cells between), within `workingWithin` of its mouth, and gives
+   * `workingGives` with what it holds; its sight lies at least `sightFrom` from the mouth and
+   * is seen from `sees` cells.
+   */
+  seams: { copper: 0.06, iron: 0.05, tin: 0.05 },
+  digTime: 1.2,
+  workingFrom: 2,
+  workingTo: 4,
+  workingWithin: 8,
+  workingGives: { stone: 4, ore: 2 },
+  sightFrom: 3,
+  sees: 3,
 };

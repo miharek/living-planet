@@ -19,7 +19,14 @@ import {
 import { createScene, type Find } from './render/scene';
 import { fromSave, toSave } from './save/format';
 import { keepUnreadable, readSave, writeSave, writeSaveNow } from './save/storage';
-import { apply, cannotRide, cannotSearch, vehicleNear, type Action } from './sim/actions';
+import {
+  apply,
+  cannotRide,
+  cannotSearch,
+  cannotSearchBelow,
+  vehicleNear,
+  type Action,
+} from './sim/actions';
 import { advance, effectiveRates, wellFed } from './sim/economy';
 import { awayReport, type AwayReport } from './sim/explore';
 import { cannotEat, dawnCame, live, localHour, worn } from './sim/night';
@@ -42,7 +49,19 @@ import { findAt, findHere, placeAt, sightAt, siteOf } from './sim/finds';
 import { cannotGather, HAND, kindAt, nearestGather, spentNow, yieldOf } from './sim/gather';
 import { craftSpot, lootAt, lootLine, missing, RECIPES, type RecipeId } from './sim/recipes';
 import { haulVerb } from './sim/roads';
-import { cannotGoIn, cannotGoOut, depthOf, mouthNear, openAt } from './sim/caves';
+import {
+  below,
+  cannotDig,
+  cannotGoIn,
+  cannotGoOut,
+  cavesNear,
+  depthOf,
+  mouthNear,
+  openAt,
+  seamAt,
+  sightBelowAt,
+  WORKING,
+} from './sim/caves';
 import {
   bondOf,
   homesOf,
@@ -193,11 +212,16 @@ function act(action: Action) {
   if (loot) {
     // Said with the place it lay in: "The Heron Wreck held a ship's keel: ...".
     const { x: lx, y: ly } = action as { x: number; y: number };
-    const where = placeName(before, findAt(before, lx, ly)!, lx, ly);
+    const where = depthOf(before)
+      ? 'The old working'
+      : placeName(before, findAt(before, lx, ly)!, lx, ly);
     const told = lootLine(loot);
     const line = `${where} held ${told[0]!.toLowerCase()}${told.slice(1)}`;
     toasts.value = [line, ...toasts.peek().filter((t) => t !== line)];
   }
+  // An old working with nothing more in it is still named and told of (screen rule 3).
+  if (result.ok && action.type === 'search' && depthOf(before) && !loot)
+    toasts.value = [`${WORKING.name}. ${WORKING.said}`, ...toasts.peek()];
   // A wrong done in a town's ground is said with its cause, once a move (run 2, cycle 1), and
   // so is each step of trouble it brings, and amends made (run 2, cycle 2).
   if (result.ok)
@@ -417,9 +441,13 @@ effect(() => {
   // already waiting is not queued twice, so a long ride leaves no backlog.
   const s = state.peek();
   // Every find has a name and a sentence (docs/PLANET.md section 16).
-  const lines = fresh
-    .slice(-3)
-    .map((e) => `${foundLine(s, e)} ${placeLine(s, placeAt(s, e.x, e.y)!, e.x, e.y)}`);
+  const lines = fresh.slice(-3).map((e) => {
+    // A sight below is named from the cave (run 3, cycle 2).
+    const deep = e.depth && sightBelowAt(s, e.depth, e.x, e.y);
+    if (deep)
+      return `You found ${deep.name.replace(/^The /, 'the ')}, deep in the cave. ${deep.said}`;
+    return `${foundLine(s, e)} ${placeLine(s, placeAt(s, e.x, e.y)!, e.x, e.y)}`;
+  });
   const queue = toasts.peek().filter((t, i) => i === 0 || !passing.has(t));
   lines.forEach((l) => passing.add(l));
   toasts.value = [...queue, ...new Set(lines.filter((l) => !queue.includes(l)))];
@@ -614,18 +642,30 @@ const caveAt = computed(() => {
   const d = depthOf(s);
   if (!d) return '';
   const { x, y } = s.me;
-  return `${d} ${Math.round(x / VIEW.step) * VIEW.step} ${Math.round(y / VIEW.step) * VIEW.step}`;
+  // What is dug redraws it too (run 3, cycle 2).
+  return `${d} ${Math.round(x / VIEW.step) * VIEW.step} ${Math.round(y / VIEW.step) * VIEW.step} ${s.dug.length}`;
 });
 effect(() => {
   if (!caveAt.value) return view.setCave(null);
   const [d, cx, cy] = caveAt.value.split(' ').map(Number) as [number, number, number];
   const s = state.peek();
-  const cells = disc(cx, cy, CAVES.view + VIEW.step);
-  const open = new Set(cells.filter(([x, y]) => openAt(s, d, x, y)));
+  const r = CAVES.view + VIEW.step;
+  const cells = disc(cx, cy, r);
+  // Each cave's working and sight in view, and the cells dug (run 3, cycle 2).
+  const caves = cavesNear(s, d, cx, cy, r + CAVES.window);
+  const workings = caves.flatMap((c) => (c.working ? [c.working] : []));
+  const works = new Set(workings.map((w) => key(w.x, w.y)));
+  const open = new Set(
+    cells.filter(
+      ([x, y]) => openAt(s, d, x, y) || s.dug.includes(below(d, x, y)) || works.has(key(x, y)),
+    ),
+  );
   view.setCave({
     open: [...open],
-    rock: cells.filter((c) => !open.has(c)),
+    rock: cells.filter((c) => !open.has(c)).map(([x, y]) => [x, y, seamAt(s, d, x, y)]),
     mouth: mouthNear(s, s.me.x, s.me.y, CAVES.window),
+    sights: caves.flatMap((c) => (c.sight ? [c.sight] : [])),
+    workings,
   });
 });
 /** Go in at a cave mouth, or Go out of the cave, for the big button, or null (run 3, caves). */
@@ -656,16 +696,18 @@ effect(() => {
   view.setMap(mapped.value, origin, falls);
 });
 
+/** The nearest thing, the button's word for it, and the move it makes if not a sheet. */
+type Near = { x: number; y: number; verb: string; gather: boolean; act?: Action };
+
 /**
  * The nearest thing to the character and the button's word for it. A find in reach comes
  * first, then gathering by hand, then a building or a plan; picking grass comes after those,
  * or the grass underfoot would always win. Cells off screen are left out where any are on it,
  * so the button acts on what the player can see.
  */
-const nearest = computed((): { x: number; y: number; verb: string; gather: boolean } | null => {
+const nearest = computed((): Near | null => {
   const s = state.value;
-  // Below, what lies in reach is up on the surface.
-  if (depthOf(s)) return null;
+  if (depthOf(s)) return nearBelow(s);
   const { x, y } = s.me;
   const inReach = (t: { x: number; y: number }) => Math.hypot(t.x - x, t.y - y) <= VIEW.reach;
   const closest = (list: { x: number; y: number }[]) =>
@@ -707,12 +749,57 @@ const nearest = computed((): { x: number; y: number; verb: string; gather: boole
   }
   return null;
 });
+/** A dig under way: the cell, until it opens a short while after the press (run 3). */
+const digging = signal<{ x: number; y: number } | null>(null);
+
+/**
+ * Below, the nearest thing (run 3, cycle 2): an old working dug through to, then the cell
+ * ahead in reach, mined if it is a seam that gives now, or else dug.
+ */
+function nearBelow(s: State): Near | null {
+  const d = depthOf(s);
+  const { x, y, facing } = s.me;
+  const dig = digging.value;
+  if (dig) return { ...dig, verb: 'Digging', gather: false };
+  const working = cavesNear(s, d, x, y, CAVES.workingWithin + VIEW.reach)
+    .map((c) => c.working)
+    .find((w) => w && !cannotSearchBelow(s, w.x, w.y));
+  if (working)
+    return { ...working, verb: 'Look closer', gather: false, act: { type: 'search', ...working } };
+  if (!s.pack.includes('pickaxe')) return null;
+  const [ax, ay] = [x + Math.sin(facing) * 0.8, y + Math.cos(facing) * 0.8];
+  const [cell] = disc(Math.round(x), Math.round(y), 2)
+    .filter(([cx, cy]) => !cannotGather(s, cx, cy) || !cannotDig(s, cx, cy))
+    .sort((a, b) => Math.hypot(a[0] - ax, a[1] - ay) - Math.hypot(b[0] - ax, b[1] - ay));
+  if (!cell) return null;
+  const [cx, cy] = cell;
+  if (!cannotGather(s, cx, cy))
+    return {
+      x: cx,
+      y: cy,
+      verb: `Mine for ${listOf(Object.keys(yieldOf(s, cx, cy)))}`,
+      gather: true,
+    };
+  return { x: cx, y: cy, verb: 'Dig here', gather: false, act: { type: 'dig', x: cx, y: cy } };
+}
+
 /** The one button, or E: does the nearest thing, never under a sheet, a card or a dialog. */
 function doNearest() {
   const t = nearest.peek();
   if (!t || selected.peek() || who.peek() !== null || document.querySelector('[role="dialog"]'))
     return;
   if (t.gather) return act({ type: 'gather', x: t.x, y: t.y });
+  // A dig opens the cell a short while after the press; the button says so meanwhile.
+  if (t.act?.type === 'dig') {
+    const a = t.act;
+    digging.value = { x: a.x, y: a.y };
+    setTimeout(() => {
+      digging.value = null;
+      act(a);
+    }, CAVES.digTime * 1000);
+    return;
+  }
+  if (t.act) return act(t.act);
   selected.value = { x: t.x, y: t.y };
   who.value = null;
 }

@@ -37,6 +37,7 @@ import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
 import { cellsOf, quarterOf, roomAt, roomOf, rooms, walled, type Room } from '../sim/rooms';
 import { veinKind } from '../sim/ore';
+import type { SeamId } from '../sim/caves';
 import { noResources, RESOURCES, type Placed, type Resource } from '../sim/state';
 import type { Season } from '../sim/time';
 import { key, type Terrain, type Tile } from '../sim/world';
@@ -314,9 +315,16 @@ export interface WorldView {
 /** A cave as drawn: open cells, rock cells, and the mouth, in game cells (run 3, caves). */
 export interface CaveView {
   open: [number, number][];
-  rock: [number, number][];
+  /** Each rock cell, with the seam in it, if any (run 3, cycle 2). */
+  rock: [number, number, SeamId | null][];
   mouth: { x: number; y: number } | null;
+  /** The caves' sights and old workings in view (run 3, cycle 2). */
+  sights: { x: number; y: number }[];
+  workings: { x: number; y: number }[];
 }
+
+/** A seam glints in its lump of wall in its ore's colour (run 3, cycle 2). */
+const SEAM_COLORS: Record<SeamId, string> = { copper: '#C27A44', iron: '#9A5234', tin: '#8E9BA4' };
 
 /** The cave's light: the explorer's lantern, warm, gone in a few cells, and the dark past it. */
 const LANTERN = { color: '#FFB46A', intensity: 2.4, reach: 4.5, decay: 1.2, height: 0.5 };
@@ -1159,8 +1167,13 @@ export function createScene(
     CAVE_CELLS,
   );
   const caveRock = new InstancedMesh(new IcosahedronGeometry(0.5, 1), caveMaterial, CAVE_CELLS);
-  caveFloor.frustumCulled = caveRock.frustumCulled = false;
-  cave.add(new AmbientLight('#6B5E52', 0.35), lantern, daylight, caveFloor, caveRock);
+  // The sights and the old workings' props, merged into one mesh as the view moves (run 3).
+  const thingsMaterial = new MeshLambertMaterial({ vertexColors: true });
+  bend(thingsMaterial);
+  const caveThings = new Mesh(new BufferGeometry(), thingsMaterial);
+  const [sightModel, propsModel] = [models.caveSight(), models.timberProps()];
+  caveFloor.frustumCulled = caveRock.frustumCulled = caveThings.frustumCulled = false;
+  cave.add(new AmbientLight('#6B5E52', 0.35), lantern, daylight, caveFloor, caveRock, caveThings);
   let below = false;
   // Vehicles (P3a, P3b), drawn with the animals so they cost no draw of their own: under the
   // character while ridden, the bike's wheels turning with the ground, or standing where left.
@@ -1758,7 +1771,7 @@ export function createScene(
           );
         });
         caveFloor.count = floor.length + 1;
-        view.rock.slice(0, CAVE_CELLS).forEach(([x, y], i) => {
+        view.rock.slice(0, CAVE_CELLS).forEach(([x, y, seam], i) => {
           const h = hash2(seed + 223, x, y);
           const k = hash2(seed + 227, y, x);
           dummy.position.set(x + (h - 0.5) * 0.3, 0.02, y + (k - 0.5) * 0.3);
@@ -1767,8 +1780,23 @@ export function createScene(
           dummy.scale.set(0.9 + h * 0.25, 0.6 + k * 0.4, 0.9 + k * 0.25);
           dummy.updateMatrix();
           caveRock.setMatrixAt(i, dummy.matrix);
-          caveRock.setColorAt(i, floorColor.set('#3A302A').offsetHSL(0, 0, (h - 0.5) * 0.08));
+          caveRock.setColorAt(
+            i,
+            floorColor.set(seam ? SEAM_COLORS[seam] : '#3A302A').offsetHSL(0, 0, (h - 0.5) * 0.08),
+          );
         });
+        const things = [
+          ...view.sights.map((t) => sightModel.clone().translate(t.x, 0, t.y)),
+          ...view.workings.map((t) =>
+            propsModel
+              .clone()
+              .rotateY(hash2(seed + 229, t.x, t.y) * Math.PI)
+              .translate(t.x, 0, t.y),
+          ),
+        ];
+        caveThings.geometry.dispose();
+        caveThings.geometry = (things.length && mergeGeometries(things)) || new BufferGeometry();
+        caveThings.visible = things.length > 0;
         caveRock.count = Math.min(view.rock.length, CAVE_CELLS);
         for (const m of [caveFloor, caveRock]) {
           m.instanceMatrix.needsUpdate = true;

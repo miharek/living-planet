@@ -52,6 +52,7 @@ const MAKERS: Record<Resource, string> = {
   bricks: 'A kiln fires them.',
   ore: 'Mine a vein with a pickaxe, or set a drill on one.',
   metal: 'A furnace smelts it from ore.',
+  tin: 'Mine a tin seam in a cave wall with a pickaxe.',
 };
 
 /**

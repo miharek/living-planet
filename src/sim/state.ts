@@ -8,7 +8,16 @@ import { findStart, type Land } from './world';
  * Every resource, in the order the bar shows them. A material is added here alone: empty
  * stocks, caps and saves are built from this list (docs/LOOP.md, the ladder).
  */
-export const RESOURCES = ['wood', 'stone', 'food', 'supplies', 'bricks', 'ore', 'metal'] as const;
+export const RESOURCES = [
+  'wood',
+  'stone',
+  'food',
+  'supplies',
+  'bricks',
+  'ore',
+  'metal',
+  'tin',
+] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Resources = Record<Resource, number>;
 /** The four every world has from the start; materials join them as the world climbs. */
@@ -84,6 +93,8 @@ export interface Entry {
   day: number;
   /** Who found it. */
   by: string;
+  /** How deep it lies, for a sight below (run 3, cycle 2); absent on the surface. */
+  depth?: number;
 }
 
 /**
@@ -120,8 +131,10 @@ export interface State extends Land {
   journal: Entry[];
   /** The age the world is in; ties between leans keep it (SPEC section 16). */
   age: string;
-  /** Tiles whose find has been searched, as "x,y" (SPEC section 14a). */
+  /** Tiles whose find has been searched, as "x,y"; an old working below as "depth:x,y". */
   found: string[];
+  /** Cave cells the explorer dug open, as "depth:x,y" (run 3, cycle 2). */
+  dug: string[];
   /** Forest and rock tiles cleared to grass, as "x,y" (SPEC section 11a). */
   cleared: string[];
   /** Cells gathered by hand, as "x,y", and the game time each was spent, oldest first. */
@@ -242,6 +255,7 @@ export function newWorld(seed: number): State {
     age: 'first',
     found: [],
     cleared: [],
+    dug: [],
     spent: [],
     knowledge: 0,
     studying: null,

@@ -16,6 +16,7 @@ import { BARRIER, nearX } from './planet';
 import { openSea } from './sea';
 import { RESOURCES, type Resource, type State } from './state';
 import { AROUND, disc, key, natural, revealed, shallowAt, type Land } from './world';
+import { below, caveMouthAt, caveOf, depthOf } from './caves';
 
 /** Recipe ids. They are written into saves and must never change meaning. */
 export type RecipeId = keyof typeof RECIPE_NUMBERS;
@@ -134,7 +135,20 @@ export const PARTS = {
     said: 'Two straight ash poles and twenty rungs, pegged, not nailed.',
     at: ['ruins', 'driftwood'],
   },
-} satisfies Record<string, { name: string; said: string; at: FindId[] }>;
+  // Run 3, cycle 2: the safety lamp's parts lie only in old workings below.
+  'wire-gauze': {
+    name: 'Wire gauze',
+    said: 'A cylinder of fine iron mesh, so close that a flame inside cannot pass through it.',
+    at: [],
+    below: true,
+  },
+  'oil-font': {
+    name: 'An oil font',
+    said: 'A heavy brass cup with a wick tube and a screw lid, made to burn and not spill.',
+    at: [],
+    below: true,
+  },
+} satisfies Record<string, { name: string; said: string; at: FindId[]; below?: true }>;
 export type PartId = keyof typeof PARTS;
 
 /** The place a recipe is made at: a workbench, workshop, garage or shipyard close by, or none. */
@@ -159,6 +173,8 @@ interface Recipe {
   known: boolean;
   /** Where its parts, and the recipe if found, lie (balance.ts LEVELS). None if neither. */
   level?: 1 | 2 | 3 | 4;
+  /** Not found on its own: it is learned when one of its parts is found (run 3, cycle 2). */
+  foundWith?: true;
 }
 
 /** The recipe book (step 2, crafting). Materials are in balance.ts, RECIPE_NUMBERS. */
@@ -373,6 +389,18 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     known: true,
     level: 1,
   },
+  // Run 3, cycle 2: the first level 4 thing found below.
+  'safety-lamp': {
+    name: 'Safety lamp',
+    does: 'A flame inside wire gauze: it burns safe in the bad air of deep places, to light the way a level down.',
+    how: 'Deep in mines the air can hold firedamp, a gas that explodes at a naked flame. In 1815 Humphry Davy found that a flame inside fine wire gauze cannot pass through it: the gauze takes the heat away. Miners carried the lamp for a hundred years, and a flame that burned blue and tall warned them of the gas.',
+    makes: { tool: 'safety-lamp' },
+    parts: ['wire-gauze', 'oil-font'],
+    at: 'workbench',
+    known: false,
+    level: 4,
+    foundWith: true,
+  },
 };
 
 /** What a find may hold besides its stores: a part, or a recipe. */
@@ -390,7 +418,7 @@ export const LEVELLED: { loot: Loot; level: 1 | 2 | 3 | 4 }[] = (Object.keys(REC
     const r = RECIPES[id];
     const level = r.level!;
     return [
-      ...(r.known ? [] : [{ loot: { recipe: id } as Loot, level }]),
+      ...(r.known || r.foundWith ? [] : [{ loot: { recipe: id } as Loot, level }]),
       ...r.parts.map((part) => ({ loot: { part } as Loot, level })),
     ];
   });
@@ -485,9 +513,15 @@ export function stash(land: Land): Map<string, Loot> {
   // Level 3 comes last in the table, so placing it at sea moves nothing placed before.
   const sea = LEVELLED.some((l) => l.level === 3) ? findsOn(land, onBoat(land)) : [];
   const out = new Map<string, Loot>();
+  const deep = workings(land, LEVELLED.filter((l) => isBelow(l.loot)).length);
   LEVELLED.forEach(({ loot, level }, i) => {
-    // Level 4 lies at no find: only a market across the sea holds it (run 1, cycle 4).
-    if (!(level in LEVELS)) return;
+    // Level 4 below lies in an old working, one each (run 3, cycle 2); the rest of level 4 at
+    // no find: only a market across the sea holds it (run 1, cycle 4).
+    if (level === 4) {
+      const w = isBelow(loot) && deep.shift();
+      if (w) out.set(below(1, w.x, w.y), loot);
+      return;
+    }
     const band = LEVELS[level as keyof typeof LEVELS];
     const free = (level === 3 ? sea : finds).filter((f) => !out.has(key(f.x, f.y)));
     const inBand = free.filter((f) => f.d >= band.from && f.d <= band.to);
@@ -504,13 +538,39 @@ export function stash(land: Land): Map<string, Loot> {
   return out;
 }
 
-/** The cell a thing lies at on this seed, or null. */
-export function whereIs(land: Land, loot: Loot): { x: number; y: number } | null {
+/** Whether a thing lies only below, in an old working (run 3, cycle 2). */
+export const isBelow = (loot: Loot) => 'part' in loot && 'below' in PARTS[loot.part];
+
+/**
+ * The old workings of `n` caves whose mouths the explorer walks to in the level 4 band, in
+ * the seed's order: one thing each (run 3, cycle 2).
+ */
+function workings(land: Land, n: number): { x: number; y: number }[] {
+  if (!n) return [];
+  const { from, to } = LEVELS[4];
+  const salt = land.seed ^ STASH_SALT ^ 0x2a;
+  const mouths = [...onFoot(land)]
+    .map(cellOf)
+    .filter(([x, y]) => Math.hypot(x, y) >= from && Math.hypot(x, y) <= to)
+    .filter(([x, y]) => caveMouthAt(land, x, y))
+    .sort((a, b) => hash2(salt, ...a) - hash2(salt, ...b));
+  const out: { x: number; y: number }[] = [];
+  for (const [x, y] of mouths) {
+    const w = caveOf(land, 1, { x, y }).working;
+    if (w && !out.some((o) => o.x === w.x && o.y === w.y)) out.push(w);
+    if (out.length === n) break;
+  }
+  return out;
+}
+
+/** The cell a thing lies at on this seed, with its depth if below, or null. */
+export function whereIs(land: Land, loot: Loot): { x: number; y: number; depth?: number } | null {
   const want = JSON.stringify(loot);
   for (const [k, l] of stash(land))
     if (JSON.stringify(l) === want) {
-      const [x, y] = k.split(',').map(Number) as [number, number];
-      return { x, y };
+      const [d, cell] = k.includes(':') ? k.split(':') : [null, k];
+      const [x, y] = cell!.split(',').map(Number) as [number, number];
+      return d ? { x, y, depth: Number(d) } : { x, y };
     }
   return null;
 }
@@ -537,6 +597,7 @@ export const wayOf = (dx: number, dy: number) =>
 export function hint(state: State, loot: Loot): string {
   const at = whereIs(state, loot);
   if (!at) return 'in a market across the sea';
+  if (at.depth) return 'in an old working, under a hill';
   const place = FIND_NAMES[findAt(state, at.x, at.y)!].toLowerCase();
   const [dx, dy] = [nearX(at.x - state.me.x), at.y - state.me.y];
   const d = Math.hypot(dx, dy);
@@ -552,7 +613,8 @@ export const knows = (state: State, id: RecipeId) =>
 
 /** What searching the find on (x, y) adds to the pack or the book, or null. Fixed by the seed. */
 export function lootAt(state: State, x: number, y: number): Loot | null {
-  const item = stash(state).get(key(x, y));
+  const d = depthOf(state);
+  const item = stash(state).get(d ? below(d, x, y) : key(x, y));
   if (!item || ('recipe' in item && knows(state, item.recipe))) return null;
   return item;
 }
@@ -569,9 +631,12 @@ export function lootLine(loot: Loot): string {
 export function takeLoot(state: State, x: number, y: number): State {
   const loot = lootAt(state, x, y);
   if (!loot) return state;
-  return 'part' in loot
-    ? { ...state, pack: [...state.pack, loot.part] }
-    : { ...state, recipes: [...state.recipes, loot.recipe] };
+  if ('recipe' in loot) return { ...state, recipes: [...state.recipes, loot.recipe] };
+  // A recipe learned with its parts comes with the first of them (run 3, cycle 2).
+  const learned = (Object.keys(RECIPES) as RecipeId[]).filter(
+    (id) => RECIPES[id].foundWith && RECIPES[id].parts.includes(loot.part) && !knows(state, id),
+  );
+  return { ...state, pack: [...state.pack, loot.part], recipes: [...state.recipes, ...learned] };
 }
 
 /** How many of a thing the pack holds. */

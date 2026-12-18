@@ -25,6 +25,7 @@ describe('a new world', () => {
       bricks: 0,
       ore: 0,
       metal: 0,
+      tin: 0,
     });
     expect(state.produced).toEqual({
       wood: 0,
@@ -34,6 +35,7 @@ describe('a new world', () => {
       bricks: 0,
       ore: 0,
       metal: 0,
+      tin: 0,
     });
     expect(state.buildings).toEqual([]);
     expect(clock(state)).toEqual({ day: 1, hour: 8 });
@@ -45,6 +47,7 @@ describe('a new world', () => {
       bricks: 150,
       ore: 150,
       metal: 150,
+      tin: 150,
     });
   });
 });

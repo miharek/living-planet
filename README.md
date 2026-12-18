@@ -118,6 +118,11 @@ Play it at https://miharek.github.io/living-planet/
   in: you stand in a cave below, lit by your own lantern, and walk its open floor. Tap Go
   out at the mouth and you are back on the surface where you went in; a bike is left
   outside.
+- Below, with the pickaxe: walls glint with copper, iron and tin (found only below), and
+  Mine takes from them. Dig here opens a cell of rock beside open floor. Each cave has a
+  named sight to come upon, and an old working sealed behind a few cells of rock, its
+  timber props showing; dig through and Look closer for wire gauze or an oil font, the
+  parts of the safety lamp.
 
 Next: more of the world past the first neighbour. The town below
 is the one this game was copied from, and it shrinks to a home base as that lands:

@@ -61,6 +61,7 @@ describe('raising a landmark', () => {
       bricks: 0,
       ore: 0,
       metal: 0,
+      tin: 0,
     });
     const twice = raise(raise(quarried, at), at);
     expect(raisedBonus(twice).stone).toBeCloseTo(0.2);
@@ -74,6 +75,7 @@ describe('raising a landmark', () => {
       bricks: 0,
       ore: 0,
       metal: 0,
+      tin: 0,
     });
     const light = landmark('lighthouse');
     expect(raisedBonus(raise(light.s, light.at)).supplies).toBeCloseTo(0.1);

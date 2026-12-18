@@ -22,12 +22,13 @@ import { Icon } from './Cost';
 import { findBonus, placeAt } from '../sim/finds';
 import { landName, placeLine, placeName } from '../sim/names';
 import { landmassOf } from '../sim/sea';
+import { sightBelowAt } from '../sim/caves';
 import type { Action } from '../sim/actions';
 import { hunger, warmth } from '../sim/economy';
 import { INSIGHTS, learnedWhen, nextHint, unlocked } from '../sim/insights';
 import { PROJECTS, studyable, teaching } from '../sim/research';
 import { AGE_NAMES, lean, type Age } from '../sim/lean';
-import { known, RESOURCES, type State } from '../sim/state';
+import { known, RESOURCES, type Entry, type State } from '../sim/state';
 import { clock } from '../sim/time';
 import { key, revealedTiles, worldName } from '../sim/world';
 import { Modal } from './Modal';
@@ -162,10 +163,10 @@ function Research({ state: s, act }: Props) {
  * (REWORK R3). Places found before the journal was kept follow, without a day.
  */
 function Journal({ state: s, show }: Props) {
-  const noted = new Set(s.journal.map((e) => key(e.x, e.y)));
+  const noted = new Set(s.journal.filter((e) => !e.depth).map((e) => key(e.x, e.y)));
   const older = revealedTiles(s)
     .filter((t) => !noted.has(key(t.x, t.y)) && placeAt(s, t.x, t.y))
-    .map((t) => ({ x: t.x, y: t.y, day: 0, by: '' }));
+    .map((t): Entry => ({ x: t.x, y: t.y, day: 0, by: '' }));
   const list = [...[...s.journal].reverse(), ...older];
   // The neighbouring towns, once met, head the journal (P3c, run 1 cycle 4).
   const town = TOWNS.flatMap((_, t) => {
@@ -219,6 +220,16 @@ function Journal({ state: s, show }: Props) {
       {taken}
       {lands}
       {list.map((e) => {
+        // A sight below is named from its cave, and is not shown on the map (run 3, cycle 2).
+        const deep = e.depth && sightBelowAt(s, e.depth, e.x, e.y);
+        if (deep)
+          return (
+            <li key={`below ${e.depth}:${e.x},${e.y}`}>
+              <strong>{deep.name}</strong>
+              <span>{deep.said}</span>
+              <span class="note">Found by you on day {e.day}, deep in a cave.</span>
+            </li>
+          );
         const kind = placeAt(s, e.x, e.y)!;
         return (
           <li key={key(e.x, e.y)}>
