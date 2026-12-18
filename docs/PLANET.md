@@ -783,6 +783,11 @@ Run 1, the seas (18 December 2026):
 Run 2, conflict (18 December 2026):
 - New: each town has its own named ground inside boundary stones, a standing with you that moves with what you do and always names the cause, complaints and a closed market when you wrong it, amends to win it back, each helper's own standing, and a watchtower with a guard as a job.
 - Try on a phone: ride to the neighbour town, chop a tree inside its stones and read the toast, open the World panel's Standing, then tap Visit and Make amends.
+- Next: run 3, under the ground, then a Discovery run.
+
+Run 3, under the ground (18 December 2026):
+- New: cave mouths and lantern-lit caves, digging a cell at a time, ore seams and tin found only below, old workings with level 4 parts, a mine that works while you are away, and a safety lamp that opens a deeper level past the firedamp.
+- Try on a phone: ride to a dark arch on a grey hill, tap Go in, dig through to the timber props and Look closer for the wire gauze, then make the safety lamp and go down to the Crystal Hall.
 - Next: a Discovery run: a field guide, rare sights and a record of firsts.
 
 ## 21. Log
@@ -810,3 +815,7 @@ One line for each shipped step or cycle, newest last, in this form:
 - [shipped] 2026-12-18 · Run 2 conflict, cycle 2 · keep chopping in its ground until its market closes, then tap Visit, read why and tap Make amends · 6ff97ae
 - [shipped] 2026-12-18 · Run 2 conflict, cycle 3 · raise a hut, then pull down the woodcutter, and read who turned warm or restless and why on their cards · 010762b
 - [shipped] 2026-12-18 · Run 2 conflict, cycle 4, with the end-of-run fixes · find the lookout platform and ladder, set down a watchtower and post a guard on it · af54242, b05eda5
+- [shipped] 2026-12-18 · Run 3 underground, cycle 1 · ride to a dark arch on a grey hill, tap Go in and walk the lantern-lit cave, then Go out · c7abe40
+- [shipped] 2026-12-18 · Run 3 underground, cycle 2 · in a cave with a pickaxe, Dig here through to the timber props and Look closer for the wire gauze; Mine a glinting wall for tin · 49f1f9f
+- [shipped] 2026-12-18 · Run 3 underground, cycle 3 · by a glinting wall, open Recipes and set down a mine, then come back later and read the away report · d60e39b
+- [shipped] 2026-12-18 · Run 3 underground, cycle 4, with the end-of-run fixes · make the safety lamp, stand on the hole with the ladder, tap Go down and walk to the Crystal Hall · 7d95c29, 1fd7409
