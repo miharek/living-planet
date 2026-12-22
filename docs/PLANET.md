@@ -841,3 +841,4 @@ One line for each shipped step or cycle, newest last, in this form:
 - [shipped] 2026-12-18 · Run 3 underground, cycle 3 · by a glinting wall, open Recipes and set down a mine, then come back later and read the away report · d60e39b
 - [shipped] 2026-12-18 · Run 3 underground, cycle 4, with the end-of-run fixes · make the safety lamp, stand on the hole with the ladder, tap Go down and walk to the Crystal Hall · 7d95c29, 1fd7409
 - [shipped] 2026-12-22 · The owner asks for a new look · open the game on a phone and walk round your town: shingled roofs, timber frames, leaves and grass, then zoom in on a house and a villager · 1c2208c
+- [shipped] 2026-12-22 · Run 4 society, cycle 1 · tap a home, ask someone along, and walk the way the title card says until their wish comes true · f930733
