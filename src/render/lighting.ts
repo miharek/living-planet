@@ -15,17 +15,18 @@ type Key = [string, string, string, number, string, string, number];
 
 // Moonlit, not black: land, shore and white walls must still read on a phone (end-of-run review).
 const NIGHT: Key = ['#101C48', '#263A7A', '#B4C4F2', 0.9, '#7084C4', '#2C3560', 0.95];
-const DAY: Key = ['#BFE2F3', '#F4FAFC', '#FFF7EA', 2.3, '#F2F8FC', '#B9BFA6', 1.2];
+// Low warm sun over soft cool shade, as on a model town lit in a studio.
+const DAY: Key = ['#A9C8D8', '#EFE6D2', '#FFE6BE', 3.4, '#D6E2EC', '#8E8262', 1.25];
 
 // Keyframes by game hour: sky top, sky bottom, sun colour and intensity, hemisphere sky, ground, intensity.
 const KEYS: [number, Key][] = [
   [0, NIGHT],
   [4.6, NIGHT],
   [5.9, ['#6F8DC9', '#F2B48C', '#FFB07A', 1.4, '#C8B0CC', '#6A5A62', 1.3]],
-  [7.3, ['#A9D3EC', '#F9E2C4', '#FFE2BC', 2.0, '#E6EEF6', '#8C8F70', 1.15]],
+  [7.3, ['#A3C4D8', '#F4DDBC', '#FFD9A6', 2.8, '#E6EEF6', '#8C8F70', 1.15]],
   [9, DAY],
   [16, DAY],
-  [17.8, ['#A8CDE8', '#FCE3B0', '#FFC98A', 2.0, '#F0E4D0', '#9A8C6A', 1.1]],
+  [17.8, ['#9FBFD4', '#F6D9A4', '#FFC07A', 2.8, '#F0E4D0', '#9A8C6A', 1.1]],
   [19.2, ['#5D6FAE', '#F3A27F', '#FF9A66', 1.0, '#A890B8', '#4A3A4A', 0.95]],
   [20.6, NIGHT],
   [24, NIGHT],
@@ -33,7 +34,7 @@ const KEYS: [number, Key][] = [
 
 const SUNRISE = 5.5;
 const SUNSET = 19.5;
-const MAX_ELEVATION = (62 * Math.PI) / 180;
+const MAX_ELEVATION = (50 * Math.PI) / 180;
 /** Share of a half turn the sun's arc is rotated by: 0 rises at +x and peaks over +z. */
 const AZIMUTH_TURN = 0.2;
 const MOON = new Vector3(-0.35, 0.8, 0.5).normalize();

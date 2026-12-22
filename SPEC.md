@@ -1264,9 +1264,15 @@ ringed cell.
 
 ## 18. Art direction
 
-The look is a clean miniature: a floating island of smooth land in a soft sky,
-simple rounded shapes, real lighting. The grid is in the rules, never on the
-screen.
+The look is a hand-built model world, photographed: shingles, thatch, timber
+frames, dressed stone, leaves and blades of grass, under a low warm sun, with
+far land softly out of focus. The grid is in the rules, never on the screen.
+
+Every surface wears a skin (`src/render/skins.ts`): plaster, shingle, wood,
+plank, masonry, brick, rock, leaf, bough, straw, grass, dirt or cobble. The
+skins are drawn once by the graphics chip at the start, so nothing is
+downloaded. A model's colour picks its skin; new models get theirs with no
+extra work.
 
 Camera and scene:
 
@@ -1294,8 +1300,11 @@ Camera and scene:
 
 Models, all built in code from simple geometry:
 
-- Round trees and pines, rocks and small peaks with a snow cap.
-- Houses as a box with a pyramid roof. Stilt house on four posts.
+- Leafy round trees, pines in ragged tiers, rocks and small peaks with a snow
+  cap, and tufts of grass near the explorer.
+- Houses timber-framed on a stone footing, under a gabled roof with windows and
+  a chimney. Stilt house on four posts.
+- People in belted tunics and hoods.
 - Woodcutter hut with a log pile, sawmill with a wheel, quarry with cut blocks.
 - Dock as a plank with a small boat, farm as a striped field, camp as a tent
   with a flag, storehouse as a wide barn, lantern as a post with a light.
@@ -1313,19 +1322,19 @@ Palette:
 
 | Use | Colour |
 | --- | --- |
-| Grass | `#A4D77E`, with `#95CD70` and `#B4E08E` as variation |
-| Grass lip | `#7DBB5B` |
-| Sand | `#EBDDA8` |
-| Water | `#58BFE0`, highlights `#C4F0FA` |
-| Soil | `#7A5236` and `#A0714B` |
-| Stone | `#8C93A3` and `#6F7686` |
-| Tree | `#3FA35F`, highlight `#66C47E`, pine `#2C8A5A` |
-| Trunk and wood | `#7A5236`, plank `#C99A5B` |
-| Walls | `#F6E8CC`, shade `#DBC49E` |
-| Roofs | `#E4684A`, `#EDBB52`, `#4F97CB` |
-| Rock | `#B9C1CC`, shade `#939CAB`, snow `#FFFFFF` |
+| Grass | `#8C9A4C`, `#7E8E44`, `#A3A65A` |
+| Grass lip | `#75803C` |
+| Sand | `#D2BC8A` |
+| Water | `#3E86A6`, highlights `#A9CFD6` |
+| Soil | `#84603F`, `#644630` |
+| Stone | `#98938A`, `#78736B` |
+| Tree | `#5F7A36`, highlight `#7E9646`, pine `#3F6440` |
+| Trunk and wood | `#6E4B31`, plank `#AD8252` |
+| Walls | `#E9D8B4`, shade `#DCC79E` |
+| Roofs | `#A25A3E`, `#C9A052`, `#5F7488` |
+| Rock | `#B0AA9E`, shade `#8D877C`, snow `#FFFFFF` |
 | Light | `#FFD66B` |
-| Day sky | `#BFE2F3` to `#F4FAFC` |
+| Day sky | `#A9C8D8` to `#EFE6D2` |
 | Night tint | `#1B2A6B` |
 | UI ink | `#14222B`, secondary text `#4A5B66` |
 | UI surface | white at 88 to 95% opacity, radius 16 px, soft shadow |

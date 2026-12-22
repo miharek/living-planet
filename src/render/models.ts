@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -10,23 +9,85 @@ import {
   IcosahedronGeometry,
   OctahedronGeometry,
   RingGeometry,
-  PlaneGeometry,
   SphereGeometry,
   TorusGeometry,
+  Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROOMS } from '../balance';
 import { PALETTE as P } from './palette';
+import { SKIN, SKIN_SPAN, type Skin } from './skins';
 
-/** Bakes vertex colours: faces pointing up get `top`, the rest get `side`. */
-function paint(g: BufferGeometry, top: Color | string, side: Color | string = top): BufferGeometry {
+/** What each colour is made of; a colour not here is smooth and plain. */
+const MADE_OF: Record<string, Skin> = {
+  [P.trunk]: SKIN.wood,
+  [P.plank]: SKIN.plank,
+  [P.crate]: SKIN.plank,
+  [P.basket]: SKIN.straw,
+  [P.walls]: SKIN.plaster,
+  [P.wallShade]: SKIN.plaster,
+  [P.stone[0]]: SKIN.masonry,
+  [P.stone[1]]: SKIN.masonry,
+  [P.rock]: SKIN.rock,
+  [P.rockShade]: SKIN.rock,
+  [P.soil[0]]: SKIN.dirt,
+  [P.tree]: SKIN.leaf,
+  [P.treeHighlight]: SKIN.leaf,
+  [P.pine]: SKIN.leaf,
+};
+
+/**
+ * Bakes vertex colours: faces pointing up get `top`, the rest get `side`. Each face also gets its
+ * place on its skin: `skin` if given, or else what its colour is made of. Courses and shingles
+ * run level round a wall or a roof, whatever its slope; wood runs along the piece's length.
+ */
+function paint(
+  g: BufferGeometry,
+  top: Color | string,
+  side: Color | string = top,
+  skin?: Skin,
+): BufferGeometry {
   const geo = g.index ? g.toNonIndexed() : g;
   const normal = geo.getAttribute('normal');
+  const pos = geo.getAttribute('position');
   const colors = new Float32Array(normal.count * 3);
+  const skins = new Float32Array(normal.count * 3);
   const up = new Color(top);
   const other = new Color(side);
-  for (let i = 0; i < normal.count; i++) (normal.getY(i) > 0.7 ? up : other).toArray(colors, i * 3);
+  geo.computeBoundingBox();
+  const size = geo.boundingBox!.getSize(new Vector3());
+  const long = new Vector3(
+    size.x >= size.y && size.x >= size.z ? 1 : 0,
+    size.y > size.x && size.y >= size.z ? 1 : 0,
+    size.z > size.x && size.z > size.y ? 1 : 0,
+  );
+  const vec = () => new Vector3();
+  const [a, b, c, n, u, v] = [vec(), vec(), vec(), vec(), vec(), vec()];
+  for (let i = 0; i < normal.count; i += 3) {
+    const color = normal.getY(i) > 0.7 ? top : side;
+    const layer = skin ?? (typeof color === 'string' ? MADE_OF[color] : undefined) ?? SKIN.plain;
+    a.fromBufferAttribute(pos, i);
+    n.crossVectors(
+      b.fromBufferAttribute(pos, i + 1).sub(a),
+      c.fromBufferAttribute(pos, i + 2).sub(a),
+    ).normalize();
+    // Along the face: the piece's length for wood, else level; the end of a beam takes any way.
+    u.copy(layer === SKIN.wood || layer === SKIN.plank ? long : u.set(n.z, 0, -n.x));
+    u.addScaledVector(n, -u.dot(n));
+    if (u.lengthSq() < 1e-3) u.set(1, 0, 0).addScaledVector(n, -n.x);
+    if (u.lengthSq() < 1e-3) u.set(0, 0, 1);
+    u.normalize();
+    v.crossVectors(n, u);
+    const span = SKIN_SPAN[layer];
+    for (let k = i; k < i + 3; k++) {
+      (normal.getY(k) > 0.7 ? up : other).toArray(colors, k * 3);
+      a.fromBufferAttribute(pos, k);
+      skins.set([a.dot(u) / span, a.dot(v) / span, layer], k * 3);
+    }
+  }
+  geo.deleteAttribute('uv');
   geo.setAttribute('color', new BufferAttribute(colors, 3));
+  geo.setAttribute('skin', new BufferAttribute(skins, 3));
   return geo;
 }
 
@@ -66,30 +127,120 @@ export function trunk(): BufferGeometry {
   return paint(new CylinderGeometry(0.04, 0.07, 0.26, 6, 1, true).translate(0, 0.13, 0), P.trunk);
 }
 
+/** A stump: the foot of a trunk with a pale sawn top. */
+export const stump = () =>
+  merge(
+    trunk(),
+    paint(new ConeGeometry(0.042, 0.004, 6).translate(0, 0.258, 0), P.plank, P.plank, SKIN.wood),
+  );
+
+/** Darkens a crown toward its foot, where the light does not reach, and rounds its shading. */
+function shadeCrown(g: BufferGeometry, low: number, high: number): BufferGeometry {
+  const [pos, color] = [g.getAttribute('position'), g.getAttribute('color')];
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.min(1, Math.max(0, (pos.getY(i) - low) / (high - low)));
+    const k = 0.5 + 0.6 * t;
+    color.setXYZ(i, k, k, k);
+  }
+  return g;
+}
+
+/** A lump of leaves, its corners lit as a ball's are, so its few faces do not show. */
+function leaves(r: number, x: number, y: number, z: number, salt: number): BufferGeometry {
+  const g = rough(new IcosahedronGeometry(r, 0), 0.12, salt);
+  const pos = g.getAttribute('position');
+  const n = new Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    n.fromBufferAttribute(pos, i).normalize();
+    g.getAttribute('normal').setXYZ(i, n.x, n.y, n.z);
+  }
+  return paint(g.translate(x, y, z), '#ffffff', '#ffffff', SKIN.leaf);
+}
+
 /**
- * A round tree's crown: a cluster of lumpy blobs, light on top and shaded below, white so
- * each instance takes its season's colour.
+ * A round tree: its trunk, and a crown of leafy lumps, white so each instance takes its
+ * season's colour. The trunk keeps its own (render/skins.ts).
  */
 export function crown(): BufferGeometry {
-  const blob = (r: number, x: number, y: number, z: number, salt: number) =>
-    paint(rough(new IcosahedronGeometry(r, 0), 0.1, salt).translate(x, y, z), '#ffffff', '#A9A9A9');
   return merge(
-    blob(0.17, 0, 0.42, 0, 1),
-    blob(0.13, 0.12, 0.36, 0.05, 2),
-    blob(0.12, -0.11, 0.38, -0.04, 3),
-    blob(0.11, 0.02, 0.53, -0.06, 4),
+    trunk(),
+    shadeCrown(
+      merge(
+        leaves(0.2, 0, 0.42, 0, 1),
+        leaves(0.15, 0.14, 0.35, 0.06, 2),
+        leaves(0.14, -0.13, 0.38, -0.05, 3),
+        leaves(0.14, 0.02, 0.57, -0.06, 4),
+        leaves(0.13, 0.03, 0.4, -0.16, 5),
+      ),
+      0.24,
+      0.62,
+    ),
   );
 }
 
-/** A pine's three tiers, each a little turned and drooping, white for the season's colour. */
+/** Slides each face's skin so v is 0 at its foot: where a bough's ragged hem is cut. */
+function fromHem(g: BufferGeometry): BufferGeometry {
+  const skin = g.getAttribute('skin');
+  for (let i = 0; i < skin.count; i += 3) {
+    const foot = Math.min(skin.getY(i), skin.getY(i + 1), skin.getY(i + 2));
+    for (let k = i; k < i + 3; k++) skin.setY(k, skin.getY(k) - foot);
+  }
+  return g;
+}
+
+/** A pine: its trunk and four drooping tiers of needles, white for the season's colour. */
 export function pineCrown(): BufferGeometry {
   const tier = (r: number, h: number, y: number, turn: number) =>
-    paint(
-      rough(new ConeGeometry(r, h, 6, 1).rotateY(turn), 0.06, turn * 10).translate(0, y, 0),
-      '#ffffff',
-      '#B8B8B8',
+    fromHem(
+      paint(
+        rough(new ConeGeometry(r, h, 7, 1, true).rotateY(turn), 0.09, turn * 10).translate(0, y, 0),
+        '#ffffff',
+        '#ffffff',
+        SKIN.bough,
+      ),
     );
-  return merge(tier(0.24, 0.3, 0.3, 0), tier(0.19, 0.27, 0.46, 0.35), tier(0.13, 0.24, 0.6, 0.7));
+  return merge(
+    trunk(),
+    shadeCrown(
+      merge(
+        tier(0.25, 0.3, 0.25, 0),
+        tier(0.21, 0.29, 0.37, 0.35),
+        tier(0.165, 0.27, 0.49, 0.7),
+        tier(0.125, 0.25, 0.61, 1.1),
+        tier(0.08, 0.24, 0.73, 1.5),
+      ),
+      0.12,
+      0.8,
+    ),
+  );
+}
+
+/** A tuft of grass: five blades, white for the ground's colour, lit as the ground is. */
+export function tuft(): BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4;
+    const [x, z] = [Math.cos(a) * 0.022, Math.sin(a) * 0.022];
+    const [wx, wz] = [-Math.sin(a) * 0.006, Math.cos(a) * 0.006];
+    const h = 0.05 + 0.012 * (i % 3);
+    pos.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x * 2.4, h, z * 2.4);
+    col.push(0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 1.3, 1.25, 1.05);
+  }
+  const g = new BufferGeometry();
+  const set = (name: string, list: number[]) =>
+    g.setAttribute(name, new BufferAttribute(new Float32Array(list), 3));
+  set('position', pos);
+  set('color', col);
+  set(
+    'normal',
+    pos.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+  );
+  set(
+    'skin',
+    pos.map(() => 0),
+  );
+  return g;
 }
 
 /** Two rock peaks, the tall one with a snow cap. */
@@ -122,13 +273,8 @@ export function rocks(): BufferGeometry {
   );
 }
 
-/** A flat glint lying on the water. */
-export function glint(): BufferGeometry {
-  return paint(
-    new CircleGeometry(0.06, 12).rotateX(-Math.PI / 2).scale(2.6, 1, 1),
-    P.waterHighlight,
-  );
-}
+/** Rock for the caves, white for its depth's tint. */
+export const caveStone = (g: BufferGeometry) => paint(g, '#ffffff', '#ffffff', SKIN.rock);
 
 // Buildings (SPEC section 18). Each is built facing +z, the side the camera sees, on a tile
 // centred at the origin with its ground at y = 0.
@@ -143,14 +289,20 @@ function box(
   z: number,
   color: string,
   top = color,
+  skin?: Skin,
 ) {
-  return paint(new BoxGeometry(w, h, d).translate(x, y + h / 2, z), top, color);
+  return paint(new BoxGeometry(w, h, d).translate(x, y + h / 2, z), top, color, skin);
 }
 
 /** A square pyramid roof over a `w` wide box whose walls end at `y`. */
 function pyramid(w: number, h: number, x: number, y: number, z: number, color: string) {
   const r = (w / 2) * Math.SQRT2 * 1.18;
-  return paint(new ConeGeometry(r, h, 4).rotateY(Math.PI / 4).translate(x, y + h / 2, z), color);
+  return paint(
+    new ConeGeometry(r, h, 4).rotateY(Math.PI / 4).translate(x, y + h / 2, z),
+    color,
+    color,
+    roofSkin(color),
+  );
 }
 
 /** A triangular prism lying along x, apex up, its base `width` wide resting on y = `y`. */
@@ -164,13 +316,112 @@ function prism(width: number, length: number, x: number, y: number, z: number, c
   );
 }
 
+/** A roof's skin: golden roofs are thatch, plank and trunk ones boards, the rest shingles. */
+const roofSkin = (color: string): Skin =>
+  color === P.roofs[1] ? SKIN.straw : color === P.trunk ? SKIN.plank : SKIN.shingle;
+
+/**
+ * A gabled roof with its ridge along x over walls that end at `y`: two thick slopes that hang
+ * past the walls, a ridge board, and the gable ends filled in with `wall`.
+ */
+function gable(
+  width: number,
+  length: number,
+  h: number,
+  x: number,
+  y: number,
+  z: number,
+  color: string,
+  wall: string = P.walls,
+): BufferGeometry[] {
+  const half = width / 2;
+  const slope = Math.atan2(h, half);
+  const over = 0.06;
+  const run = Math.hypot(half, h) + over;
+  const slab = (side: number) =>
+    paint(
+      new BoxGeometry(length + 0.1, 0.028, run)
+        .translate(0, 0, run / 2)
+        .rotateX(slope)
+        .rotateY(side > 0 ? 0 : Math.PI)
+        .translate(x, y + h + 0.012, z),
+      color,
+      color,
+      roofSkin(color),
+    );
+  const end = (side: number) => {
+    const g = new BufferGeometry();
+    const at = side * (length / 2 - 0.004);
+    const p =
+      side > 0 ? [at, 0, half, at, 0, -half, at, h, 0] : [at, 0, -half, at, 0, half, at, h, 0];
+    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+    g.computeVertexNormals();
+    return paint(g.translate(x, y, z), wall);
+  };
+  const post = (side: number) => box(0.012, h, 0.022, x + side * (length / 2), y, z, P.trunk);
+  return [
+    slab(1),
+    slab(-1),
+    end(1),
+    end(-1),
+    post(1),
+    post(-1),
+    box(length + 0.12, 0.026, 0.034, x, y + h + 0.004, z, P.trunk),
+  ];
+}
+
+/** Keeps only the faces turned at least `least` toward +z: the rest lie against the wall. */
+function facing(g: BufferGeometry, least: number): BufferGeometry {
+  const normal = g.getAttribute('normal');
+  const keep: number[] = [];
+  for (let i = 0; i < normal.count; i++) if (normal.getZ(i) >= least) keep.push(i);
+  g.setIndex(keep);
+  return g.toNonIndexed();
+}
+
+/** A framed window on the +z face of a wall at `z`: dark panes behind a cross of wood. */
+const pane = (x: number, y: number, z: number, w = 0.075, h = 0.085) =>
+  [
+    box(w + 0.02, h + 0.02, 0.01, x, y - 0.01, z, P.trunk),
+    box(w, h, 0.014, x, y, z, PANES),
+    box(0.007, h, 0.018, x, y, z, P.trunk),
+  ].map((g) => facing(g, 0.5));
+const PANES = '#3B4148';
+
+/** What stands on the +z face, on all four faces of a square or, given `side`, a long building. */
+const around = (front: () => BufferGeometry[], side = front) =>
+  [front, side, front, side].flatMap((face, i) => face().map((g) => g.rotateY((i * Math.PI) / 2)));
+
+/** The timber frame of a wall `w` wide on a face at `z`: its left post (the next wall has the right), a sill, a plate and two braces. */
+function frame(w: number, h: number, z: number): BufferGeometry[] {
+  const t = 0.024;
+  const lean = Math.atan2(h * 0.62, w * 0.2);
+  const brace = (side: number) =>
+    paint(
+      new BoxGeometry(Math.hypot(w * 0.2, h * 0.62), 0.018, 0.012)
+        .rotateZ(-side * lean)
+        .translate(side * w * 0.38, h * 0.66, z),
+      P.trunk,
+    );
+  return [
+    box(t, h, t, -w / 2, 0, z, P.trunk),
+    box(w, t, 0.016, 0, h - t, z, P.trunk),
+    brace(-1),
+    brace(1),
+  ].map((g) => facing(g, -0.5));
+}
+
 function house(w: number, h: number, x: number, z: number, roof: string) {
   return [
-    box(w, h, w, x, 0, z, P.walls, P.wallShade),
-    box(w * 0.28, h * 0.62, 0.02, x, 0, z + w / 2, P.trunk),
-    box(0.02, h * 0.3, w * 0.26, x + w / 2, h * 0.42, z, P.wallShade),
-    pyramid(w, h * 0.95, x, h, z, roof),
-  ];
+    box(w, h, w, 0, 0, 0, P.walls, P.wallShade),
+    box(w + 0.025, h * 0.18, w + 0.025, 0, 0, 0, P.stone[0]),
+    ...around(() => frame(w, h, w / 2)),
+    box(w * 0.28, h * 0.66, 0.02, -w * 0.12, 0, w / 2 + 0.008, P.trunk, P.plank),
+    ...[1, 2, 3].flatMap((i) =>
+      pane(0, h * 0.42, w / 2, w * 0.24, h * 0.3).map((g) => g.rotateY((i * Math.PI) / 2)),
+    ),
+    ...gable(w, w, h * 0.85, 0, h, 0, roof),
+  ].map((g) => g.translate(x, 0, z));
 }
 
 const log = (x: number, y: number, z: number) =>
@@ -181,8 +432,8 @@ const log = (x: number, y: number, z: number) =>
   );
 
 /** Fired brick, its shade, and the slate of a brick house's roof (docs/LOOP.md, cycle 1). */
-const BRICK = '#B5523B';
-const BRICK_SHADE = '#8C3A28';
+const BRICK = '#965540';
+const BRICK_SHADE = '#7E4534';
 const SLATE = '#5A6470';
 /** Raw ore, and smelted metal (step 4, machines). */
 const ORE_RED = '#9C5A3C';
@@ -191,23 +442,41 @@ const METAL = '#AEB8C2';
 const CAR = '#B8452F';
 const VAN = '#3F6E9A';
 const GLASS = '#8FB3C8';
+MADE_OF[BRICK] = MADE_OF[BRICK_SHADE] = SKIN.brick;
+for (const timber of ['#5E4128', '#7A5636', '#6B4A2E', '#8A6440']) MADE_OF[timber] = SKIN.wood;
 
 /** How a walled building looks (step 5, rooms): its walls, roof and what stands inside. */
 interface RoomLook {
   wall: string;
   shade: string;
   roof: string;
+  /** What its walls are made of, and whether a timber frame shows in them. */
+  skin: Skin;
+  timber?: true;
   /** A hall has benches and a long table; a home has beds, a table and a hearth. */
   hall?: true;
 }
 const LOOKS: Record<WalledId, RoomLook> = {
-  hut: { wall: P.walls, shade: P.wallShade, roof: P.roofs[0]! },
-  'stone-house': { wall: P.stone[0]!, shade: P.stone[1]!, roof: P.roofs[0]! },
-  'brick-house': { wall: BRICK, shade: BRICK_SHADE, roof: SLATE },
-  'long-hall': { wall: P.plank, shade: P.trunk, roof: P.hallRoof, hall: true },
+  hut: {
+    wall: P.walls,
+    shade: P.wallShade,
+    roof: P.roofs[0]!,
+    skin: SKIN.plaster,
+    timber: true,
+  },
+  'stone-house': {
+    wall: P.stone[0]!,
+    shade: P.stone[0]!,
+    roof: P.roofs[0]!,
+    skin: SKIN.masonry,
+  },
+  'brick-house': { wall: BRICK, shade: BRICK, roof: SLATE, skin: SKIN.brick },
+  'long-hall': { wall: P.plank, shade: P.trunk, roof: P.hallRoof, skin: SKIN.plank, hall: true },
 };
 export type WalledId = 'hut' | 'stone-house' | 'brick-house' | 'long-hall';
 
+/** How high a home's chimney stands over its hearth: where its smoke starts. */
+export const CHIMNEY = 0.68;
 /** Walls stand this high, a door this high, and the walls left when the inside shows. */
 const WALL = 0.34;
 const DOOR = 0.25;
@@ -231,13 +500,29 @@ export function roomModel(type: WalledId, wide: boolean) {
   /** The walls between heights a and b, with the doorway left open up to DOOR. */
   const walls = (a: number, b: number) => {
     const h = b - a;
-    const side = (x: number) => box(THICK, h, 2 * D + THICK, x, a, 0, look.shade, look.wall);
+    const side = (x: number) =>
+      box(THICK, h, 2 * D + THICK, x, a, 0, look.shade, look.wall, look.skin);
     const front = (sign: number) =>
-      box(L - door, h, THICK, sign * (door + (L - door) / 2), a, D, look.shade, look.wall);
-    const parts = [box(2 * L, h, THICK, 0, a, -D, look.shade, look.wall), side(-L), side(L)];
+      box(
+        L - door,
+        h,
+        THICK,
+        sign * (door + (L - door) / 2),
+        a,
+        D,
+        look.shade,
+        look.wall,
+        look.skin,
+      );
+    const parts = [
+      box(2 * L, h, THICK, 0, a, -D, look.shade, look.wall, look.skin),
+      side(-L),
+      side(L),
+    ];
     parts.push(front(-1), front(1));
     const top = Math.max(a, DOOR);
-    if (b > top) parts.push(box(2 * door, b - top, THICK, 0, top, D, look.shade, look.wall));
+    if (b > top)
+      parts.push(box(2 * door, b - top, THICK, 0, top, D, look.shade, look.wall, look.skin));
     return parts;
   };
   const floor = box(2 * L, 0.012, 2 * D, 0, 0, 0, P.trunk, P.plank);
@@ -270,18 +555,40 @@ export function roomModel(type: WalledId, wide: boolean) {
     inside.push(...bench(L - 0.15, 0.24, 0.14));
     if (wide) inside.push(...bed(-L + 0.29), ...table(-0.1, 0.1, 0.22), ...bench(-0.1, 0.22, 0.2));
   }
-  const roofed = wide || look.hall;
   // Closed, the front is one wall with the door painted on and the floor unseen: a town of
   // homes stays within the triangle budget. Its window is the glow drawn at night.
+  const h = look.hall ? 0.42 : 0.36;
   const closed = merge(
-    box(2 * L, WALL, THICK, 0, 0, -D, look.shade, look.wall),
-    box(THICK, WALL, 2 * D + THICK, -L, 0, 0, look.shade, look.wall),
-    box(THICK, WALL, 2 * D + THICK, L, 0, 0, look.shade, look.wall),
-    box(2 * L, WALL, THICK, 0, 0, D, look.shade, look.wall),
-    paint(new PlaneGeometry(2 * door, DOOR).translate(0, DOOR / 2, D + THICK / 2 + 0.002), P.trunk),
-    roofed
-      ? prism(2 * D + 0.16, 2 * L + 0.12, 0, WALL, 0, look.roof)
-      : pyramid(2 * L, 0.3, 0, WALL, 0, look.roof),
+    box(2 * L + THICK, WALL, 2 * D + THICK, 0, 0, 0, look.shade, look.wall, look.skin),
+    // A stone footing, the door in its frame, and windows by it and in the side walls.
+    box(2 * L + 0.07, 0.05, 2 * D + 0.07, 0, 0, 0, P.stone[1]!, P.stone[0]!),
+    box(2 * door + 0.04, DOOR + 0.02, 0.02, 0, 0, D + THICK / 2, P.trunk),
+    box(2 * door, DOOR, 0.026, 0, 0, D + THICK / 2, P.plank),
+    ...pane(-(L + door) / 2, 0.14, D + THICK / 2),
+    ...pane((L + door) / 2, 0.14, D + THICK / 2),
+    ...[-1, 1].flatMap((side) =>
+      pane(0, 0.14, L + THICK / 2, 0.1).map((g) => g.rotateY((side * Math.PI) / 2)),
+    ),
+    ...pane(0, 0.14, D + THICK / 2, 0.1).map((g) => g.rotateY(Math.PI)),
+    ...(look.timber
+      ? around(
+          () => frame(2 * L + THICK, WALL, D + THICK / 2),
+          () => frame(2 * D + THICK, WALL, L + THICK / 2),
+        )
+      : []),
+    ...gable(
+      2 * D + THICK,
+      2 * L + THICK,
+      h,
+      0,
+      WALL,
+      0,
+      look.roof,
+      look.timber ? P.walls : look.wall,
+    ),
+    // The hearth's chimney (scene.ts draws its smoke here).
+    box(0.1, CHIMNEY - 0.1, 0.1, L - 0.12, 0.1, -D + 0.07, P.stone[0]!),
+    box(0.12, 0.03, 0.12, L - 0.12, CHIMNEY, -D + 0.07, P.stone[1]!),
   );
   return { open: merge(floor, ...inside, ...walls(0, STUB)), closed };
 }
@@ -330,7 +637,11 @@ export const buildingModels = {
     merge(
       box(0.74, 0.32, 0.5, 0, 0, 0, P.walls, P.wallShade),
       box(0.22, 0.24, 0.02, 0, 0, 0.25, P.trunk),
-      prism(0.58, 0.82, 0, 0.32, 0, P.roofs[2]),
+      ...gable(0.5, 0.74, 0.32, 0, 0.32, 0, P.roofs[2]),
+      ...around(
+        () => frame(0.74, 0.32, 0.25),
+        () => frame(0.5, 0.32, 0.37),
+      ),
     ),
   'stilt-house': () =>
     merge(
@@ -346,7 +657,11 @@ export const buildingModels = {
   sawmill: () =>
     merge(
       box(0.5, 0.26, 0.38, -0.06, 0, -0.06, P.walls, P.wallShade),
-      prism(0.48, 0.56, -0.06, 0.26, -0.06, P.roofs[1]),
+      ...around(
+        () => [...frame(0.5, 0.26, 0.19), ...pane(0, 0.1, 0.19)],
+        () => frame(0.38, 0.26, 0.25),
+      ).map((g) => g.translate(-0.06, 0, -0.06)),
+      ...gable(0.38, 0.5, 0.28, -0.06, 0.26, -0.06, P.roofs[1]),
       paint(
         new CylinderGeometry(0.17, 0.17, 0.06, 12).rotateZ(Math.PI / 2).translate(0.24, 0.17, 0.08),
         P.plank,
@@ -390,7 +705,7 @@ export const buildingModels = {
   smokehouse: () =>
     merge(
       box(0.4, 0.26, 0.34, -0.04, 0, -0.04, P.plank, P.trunk),
-      prism(0.38, 0.5, -0.04, 0.26, -0.04, P.trunk),
+      ...gable(0.34, 0.4, 0.24, -0.04, 0.26, -0.04, P.trunk, P.trunk),
       box(0.08, 0.2, 0.08, 0.1, 0.36, -0.1, P.stone[1], P.stone[0]),
       // Fish drying on a rack in front.
       box(0.34, 0.02, 0.02, 0.02, 0.2, 0.26, P.trunk),
@@ -405,7 +720,12 @@ export const buildingModels = {
         P.walls,
         P.wallShade,
       ),
-      paint(new ConeGeometry(0.29, 0.26, 10).translate(-0.06, 0.47, -0.04), P.roofs[1]),
+      paint(
+        new ConeGeometry(0.29, 0.26, 10).translate(-0.06, 0.47, -0.04),
+        P.roofs[1],
+        P.roofs[1],
+        SKIN.straw,
+      ),
       box(0.12, 0.2, 0.02, -0.06, 0, 0.2, P.trunk),
       box(0.14, 0.12, 0.14, 0.24, 0, 0.18, P.plank, P.trunk),
     ),
@@ -436,7 +756,12 @@ export const buildingModels = {
       ),
       box(0.34, 0.03, 0.34, 0, 1.18, 0, P.trunk),
       paint(new CylinderGeometry(0.11, 0.11, 0.15, 8).translate(0, 1.285, 0), P.light),
-      paint(new ConeGeometry(0.16, 0.18, 8).translate(0, 1.45, 0), P.roofs[0]),
+      paint(
+        new ConeGeometry(0.16, 0.18, 8).translate(0, 1.45, 0),
+        P.roofs[0],
+        P.roofs[0],
+        SKIN.shingle,
+      ),
     ),
   // A timber hall with benches and a long table inside (step 5, rooms).
   'long-hall': () => whole('long-hall'),
@@ -588,7 +913,7 @@ export const buildingModels = {
       box(0.8, 0.42, 0.04, 0, 0, -0.3, P.walls, P.wallShade),
       box(0.04, 0.42, 0.6, -0.38, 0, 0, P.walls, P.wallShade),
       box(0.04, 0.42, 0.6, 0.38, 0, 0, P.walls, P.wallShade),
-      box(0.86, 0.04, 0.68, 0, 0.42, 0, SLATE, P.roofs[1]),
+      box(0.86, 0.04, 0.68, 0, 0.42, 0, P.trunk, P.roofs[1], SKIN.plank),
       box(0.3, 0.01, 0.4, 0, 0, 0, P.rockShade),
       box(0.7, 0.03, 0.03, 0, 0.36, 0.05, METAL),
       box(0.02, 0.14, 0.02, 0.05, 0.22, 0.05, SLATE),
@@ -825,7 +1150,9 @@ export const pole = () => paint(new BoxGeometry(0.024, 0.5, 0.024).translate(0, 
 /** A farm's crop rows, white to be tinted green or gold, and stretched up as they grow. */
 export const crops = () =>
   merge(
-    ...[-0.3, -0.1, 0.1, 0.3].map((z) => box(0.8, 0.07, 0.1, 0, 0.03, z, '#E4E4E4', '#FFFFFF')),
+    ...[-0.3, -0.1, 0.1, 0.3].map((z) =>
+      box(0.8, 0.07, 0.1, 0, 0.03, z, '#E4E4E4', '#FFFFFF', SKIN.straw),
+    ),
   );
 
 /** Animals, facing +z (REWORK R4). */
@@ -857,12 +1184,19 @@ export const animals = {
  */
 export const TOWN = { wall: '#E6C68A', shade: '#C8A465', roof: '#7B4F8E', shirt: '#7B4F8E' };
 
+MADE_OF[TOWN.wall] = MADE_OF[TOWN.shade] = SKIN.plaster;
+
 /** A round home of the neighbouring town, facing +z. */
 export const townHome = () =>
   merge(
     paint(new CylinderGeometry(0.2, 0.22, 0.26, 10).translate(0, 0.13, 0), TOWN.shade, TOWN.wall),
     box(0.09, 0.17, 0.02, 0, 0, 0.21, P.trunk),
-    paint(new ConeGeometry(0.29, 0.36, 10).translate(0, 0.26 + 0.18, 0), TOWN.roof),
+    paint(
+      new ConeGeometry(0.29, 0.36, 10).translate(0, 0.26 + 0.18, 0),
+      TOWN.roof,
+      TOWN.roof,
+      SKIN.shingle,
+    ),
   );
 
 /** The neighbouring town's hall: a wider round house with a tall roof and a finial. */
@@ -870,7 +1204,12 @@ export const townHall = () =>
   merge(
     paint(new CylinderGeometry(0.34, 0.37, 0.34, 14).translate(0, 0.17, 0), TOWN.shade, TOWN.wall),
     box(0.13, 0.23, 0.02, 0, 0, 0.36, P.trunk),
-    paint(new ConeGeometry(0.47, 0.56, 14).translate(0, 0.34 + 0.28, 0), TOWN.roof),
+    paint(
+      new ConeGeometry(0.47, 0.56, 14).translate(0, 0.34 + 0.28, 0),
+      TOWN.roof,
+      TOWN.roof,
+      SKIN.shingle,
+    ),
     paint(new SphereGeometry(0.04, 8, 6).translate(0, 0.94, 0), P.light),
   );
 
@@ -886,6 +1225,8 @@ export const FAR = {
   blue: '#3F6E9C',
   shirt: '#3F6E9C',
 };
+
+MADE_OF[FAR.wall] = MADE_OF[FAR.roof] = SKIN.plaster;
 
 /** A square home with a flat roof and a lip round it, a door and a small awning, facing +z. */
 export const farHome = () =>
@@ -935,25 +1276,37 @@ const TROUSERS = '#4B4538';
 const BOOTS = '#3A2A1F';
 const HAIR = '#5A3B26';
 
-/** A helper at work: a tiny figure 0.14 tall, with legs, arms, a head and hair, facing +z. */
-export const helper = (shirt: string = P.shirt) =>
-  merge(
-    paint(new BoxGeometry(0.018, 0.05, 0.022).translate(-0.013, 0.025, 0), TROUSERS),
-    paint(new BoxGeometry(0.018, 0.05, 0.022).translate(0.013, 0.025, 0), TROUSERS),
-    paint(new CylinderGeometry(0.024, 0.03, 0.05, 8).translate(0, 0.075, 0), shirt),
-    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(-0.034, 0.075, 0), shirt),
-    paint(new BoxGeometry(0.012, 0.042, 0.014).translate(0.034, 0.075, 0), shirt),
-    // Few segments: a head is a few pixels across, and a hundred are drawn (run 2, cycle 4).
-    paint(new SphereGeometry(0.025, 8, 6).translate(0, 0.118, 0), P.skin),
+/** A helper at work: a tiny figure 0.14 tall in a belted tunic and hood, facing +z. */
+export const helper = (shirt: string = P.shirt) => {
+  const hood = `#${new Color(shirt).multiplyScalar(0.55).getHexString()}`;
+  const arm = (side: number) =>
     paint(
-      new SphereGeometry(0.027, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(
-        0,
-        0.121,
-        -0.003,
-      ),
-      HAIR,
+      new CylinderGeometry(0.007, 0.009, 0.046, 5)
+        .rotateZ(side * 0.22)
+        .rotateX(-0.25)
+        .translate(side * 0.031, 0.077, 0.005),
+      shirt,
+    );
+  const leg = (x: number) =>
+    paint(new CylinderGeometry(0.009, 0.011, 0.045, 5).translate(x, 0.022, 0), TROUSERS);
+  return merge(
+    leg(-0.013),
+    leg(0.013),
+    paint(new CylinderGeometry(0.019, 0.035, 0.066, 8, 1, true).translate(0, 0.071, 0), shirt),
+    paint(new CylinderGeometry(0.0285, 0.03, 0.007, 8, 1, true).translate(0, 0.07, 0), BOOTS),
+    arm(-1),
+    arm(1),
+    paint(new CylinderGeometry(0.014, 0.031, 0.018, 8, 1, true).translate(0, 0.104, 0), hood),
+    // Few segments: a head is a few pixels across, and a hundred are drawn (run 2, cycle 4).
+    paint(new SphereGeometry(0.022, 8, 6).translate(0, 0.121, 0.004), P.skin),
+    paint(
+      new SphereGeometry(0.027, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.62)
+        .rotateX(-0.5)
+        .translate(0, 0.122, -0.002),
+      hood,
     ),
   );
+};
 
 /**
  * The player's explorer, 0.21 tall and facing +z, in parts so it can walk: `body` holds the
@@ -962,8 +1315,30 @@ export const helper = (shirt: string = P.shirt) =>
 export function explorer() {
   const body = merge(
     // Torso, a belt, the head, and a wide-brimmed hat.
-    paint(new CylinderGeometry(0.034, 0.04, 0.072, 10).translate(0, 0.111, 0), P.shirt),
-    paint(new CylinderGeometry(0.041, 0.041, 0.01, 10).translate(0, 0.079, 0), BOOTS),
+    paint(new CylinderGeometry(0.03, 0.036, 0.068, 14).translate(0, 0.113, 0), P.shirt),
+    paint(
+      new SphereGeometry(0.0305, 14, 6, 0, Math.PI * 2, 0, 1.4)
+        .scale(1.15, 0.5, 1)
+        .translate(0, 0.146, 0),
+      P.shirt,
+    ),
+    paint(new CylinderGeometry(0.036, 0.05, 0.034, 14, 1, true).translate(0, 0.066, 0), P.shirt),
+    paint(new CylinderGeometry(0.0375, 0.0375, 0.009, 14).translate(0, 0.084, 0), BOOTS),
+    paint(new BoxGeometry(0.012, 0.011, 0.004).translate(0, 0.084, 0.038), '#C9A04A'),
+    // A scarf, a nose and a short beard.
+    paint(
+      new TorusGeometry(0.021, 0.0085, 6, 14).rotateX(Math.PI / 2).translate(0, 0.151, 0),
+      '#A8453A',
+    ),
+    paint(new SphereGeometry(0.006, 6, 5).translate(0, 0.176, 0.034), P.skin),
+    paint(
+      new SphereGeometry(0.0345, 12, 6, 0, Math.PI * 2, Math.PI * 0.6, Math.PI * 0.4).translate(
+        0,
+        0.178,
+        0,
+      ),
+      HAIR,
+    ),
     paint(new CylinderGeometry(0.012, 0.014, 0.012, 6).translate(0, 0.152, 0), P.skin),
     paint(new SphereGeometry(0.033, 12, 10).translate(0, 0.178, 0), P.skin),
     paint(new BoxGeometry(0.006, 0.006, 0.004).translate(-0.012, 0.182, 0.032), BOOTS),
@@ -982,7 +1357,8 @@ export function explorer() {
   // One limb, one unit long and white with a grey end, hanging from its joint: each arm and leg
   // is this, scaled and tinted per instance, so all four cost one draw.
   const limb = merge(
-    paint(new BoxGeometry(1, 1, 1.15).translate(0, -0.5, 0), '#ffffff'),
+    paint(new CylinderGeometry(0.58, 0.5, 1, 9).translate(0, -0.5, 0), '#ffffff'),
+    paint(new SphereGeometry(0.58, 9, 5).scale(1, 0.25, 1), '#ffffff'),
     paint(new BoxGeometry(1.15, 0.2, 1.7).translate(0, -0.95, 0.2), '#5A5A5A'),
   );
   return { body, limb, legColor: TROUSERS, armColor: P.shirt };

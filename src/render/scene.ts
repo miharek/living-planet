@@ -62,6 +62,7 @@ import { glowAt, lightDirection, lightingAt } from './lighting';
 import * as models from './models';
 import { PALETTE as P, SEASON_COLORS } from './palette';
 import { pick } from './pick';
+import { createSkins, dress, dressGround } from './skins';
 import { buildTerrain, type TerrainCache } from './terrain';
 
 /** A raised landmark stands this much taller per level, up to five levels' worth. */
@@ -118,11 +119,18 @@ const RING_SEGMENTS = 32;
 const MIST_REACH = 1;
 /** Shadows and weather reach this far around the character, in cells. */
 const NEAR_RADIUS = 12;
+/** Trees and rocks past this cast no shadow: it would fall outside the shadows' reach. */
+const CAST_RADIUS = NEAR_RADIUS + 3;
 /** Haze begins and is whole at these distances from the character, in cells. */
 export const FOG_NEAR = 16;
 export const FOG_FAR = 28;
 /** Trees and rocks stand this far from the character when the land is drawn, in cells. */
 const PROPS_RADIUS = 21;
+
+/** Tufts of grass stand this far out, this many to a cell. */
+const TUFTS_RADIUS = 12;
+const TUFTS = 16;
+const DRY = new Color('#B9A45A');
 
 export type Find = {
   x: number;
@@ -178,16 +186,66 @@ function waterMaterial(time: { value: number }): MeshLambertMaterial {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uTime;\nvarying vec3 vSpot;\nvarying float vUp;',
+        `#include <common>
+        uniform float uTime;
+        varying vec3 vSpot;
+        varying float vUp;
+        /** The slope of a few crossing waves, each bent by the ones before. */
+        vec2 waves(vec2 p) {
+          vec2 slope = vec2(0.0);
+          vec2 way = vec2(0.8, 0.6);
+          float size = 7.0, high = 0.13;
+          for (int i = 0; i < 5; i++) {
+            slope += way * cos(dot(p, way) * size + uTime * (1.1 + 0.25 * float(i))) * high;
+            p += slope * 0.35;
+            way = mat2(0.36, 0.93, -0.93, 0.36) * way;
+            size *= 1.55;
+            high *= 0.86;
+          }
+          return slope;
+        }`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float ripple = sin(vSpot.x * 2.1 + uTime * 0.8) * sin(vSpot.z * 2.7 - uTime * 0.6);
         float band = fract(vSpot.y * 3.0 + uTime * 0.9);
         float fall = smoothstep(0.3, 0.5, band) * (1.0 - smoothstep(0.5, 0.7, band));
-        diffuseColor.rgb += mix(0.12 * fall, 0.035 * ripple, step(0.5, vUp));`,
+        diffuseColor.rgb += 0.12 * fall * (1.0 - step(0.5, vUp));`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if (vUp > 0.5) {
+          // Far waves are finer than a pixel: they calm, or they would sparkle.
+          float calm = 1.0 / (1.0 + 0.006 * dot(vViewPosition, vViewPosition));
+          vec2 lean = waves(vSpot.xz) * calm;
+          normal = normalize(normal - (viewMatrix * vec4(lean.x, 0.0, lean.y, 0.0)).xyz);
+        }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `vec3 seen = normalize(vViewPosition);
+        float glance = pow(1.0 - max(dot(normal, seen), 0.0), 4.0);
+        outgoingLight = mix(outgoingLight, hemisphereLights[0].skyColor * 0.26, 0.6 * glance);
+        #if NUM_DIR_LIGHTS > 0
+          vec3 halfway = normalize(directionalLights[0].direction + seen);
+          outgoingLight += directionalLights[0].color * 0.35 * pow(max(dot(normal, halfway), 0.0), 90.0);
+        #endif
+        #include <opaque_fragment>`,
       );
+  };
+  return m;
+}
+
+/** Fades a ball out toward its rim, so smoke has no outline. */
+function softened(m: MeshLambertMaterial): MeshLambertMaterial {
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float middle = max(dot(normal, normalize(vViewPosition)), 0.0);
+      diffuseColor.a *= middle * middle;
+      #include <opaque_fragment>`,
+    );
   };
   return m;
 }
@@ -378,6 +436,12 @@ export function createScene(
   renderer.shadowMap.type = PCFSoftShadowMap;
   // Shadows are redrawn when something changes, not for each frame of moving water.
   renderer.shadowMap.autoUpdate = false;
+  // A phone may take the graphics chip away from a page left in the background, skins and all.
+  const redrawSkins = createSkins(renderer);
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    redrawSkins();
+    requestRender();
+  });
   container.append(renderer.domElement);
   renderer.domElement.setAttribute('role', 'img');
   renderer.domElement.setAttribute(
@@ -482,6 +546,7 @@ export function createScene(
         transformed.z += swayBy * 0.6;`,
       );
   };
+  dress(swaying);
   // Soft cloud shadows drift across the ground.
   const clouds = { value: 0 };
   const groundMaterial = solid(new MeshLambertMaterial({ vertexColors: true }));
@@ -497,14 +562,17 @@ export function createScene(
     shader.fragmentShader =
       'uniform float uTime;\nuniform float uClouds;\nvarying vec2 vCloudAt;\n' +
       shader.fragmentShader.replace(
-        '#include <dithering_fragment>',
-        `#include <dithering_fragment>
+        // Before the fog, or a cloud's shadow would darken the haze.
+        '#include <fog_fragment>',
+        `
         vec2 cloudAt = vCloudAt * 0.11 + vec2(uTime * 0.018, uTime * 0.011);
         float cloud = sin(cloudAt.x * 1.9 + sin(cloudAt.y * 1.3) * 1.6) *
           sin(cloudAt.y * 1.7 + sin(cloudAt.x * 0.9) * 1.4);
-        gl_FragColor.rgb *= 1.0 - uClouds * 0.16 * smoothstep(0.25, 0.7, cloud);`,
+        gl_FragColor.rgb *= 1.0 - uClouds * 0.16 * smoothstep(0.25, 0.7, cloud);
+        #include <fog_fragment>`,
       );
   };
+  dressGround(groundMaterial);
   const islandRadius = NEAR_RADIUS;
   const meadows = () =>
     findsNow
@@ -794,7 +862,7 @@ export function createScene(
     z: b.y - dx * Math.sin(turn) + dz * Math.cos(turn),
   });
 
-  const buildingMaterial = solid(new MeshLambertMaterial({ vertexColors: true }));
+  const buildingMaterial = dress(solid(new MeshLambertMaterial({ vertexColors: true })));
   /** Replaces an instanced mesh with a larger one of the same kind. */
   const grow = (mesh: InstancedMesh, size: number) => {
     scene.remove(mesh);
@@ -856,12 +924,14 @@ export function createScene(
   let buildingMeshes: (InstancedMesh | Mesh)[] = [];
   let findMeshes: Mesh[] = [];
   // A plan is its building drawn faint, rising inside a scaffold of poles.
-  const ghostMaterial = new MeshLambertMaterial({
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.45,
-    depthWrite: false,
-  });
+  const ghostMaterial = dress(
+    new MeshLambertMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    }),
+  );
   let ghostMeshes: InstancedMesh[] = [];
   let poles = empty(models.pole(), buildingMaterial);
   poles.castShadow = true;
@@ -910,9 +980,12 @@ export function createScene(
     Object.entries(kinds).map(([kind, model]) => {
       const g = model();
       const part = (name: string) => g.getAttribute(name).array as Float32Array;
-      return [kind, { pos: part('position'), normal: part('normal'), color: part('color') }];
+      return [
+        kind,
+        { pos: part('position'), normal: part('normal'), color: part('color'), skin: part('skin') },
+      ];
     }),
-  ) as Record<keyof typeof kinds, Record<'pos' | 'normal' | 'color', Float32Array>>;
+  ) as Record<keyof typeof kinds, Record<'pos' | 'normal' | 'color' | 'skin', Float32Array>>;
   // Room for every animal, every person and their load, and the crops of 60 farms.
   const herdRoom =
     (LIFE.animals + 2 * LIFE.most + 60 + DRILLS_DRAWN + 5) *
@@ -921,20 +994,23 @@ export function createScene(
     new BufferGeometry()
       .setAttribute('position', new BufferAttribute(new Float32Array(herdRoom), 3))
       .setAttribute('normal', new BufferAttribute(new Float32Array(herdRoom), 3))
-      .setAttribute('color', new BufferAttribute(new Float32Array(herdRoom), 3)),
+      .setAttribute('color', new BufferAttribute(new Float32Array(herdRoom), 3))
+      .setAttribute('skin', new BufferAttribute(new Float32Array(herdRoom), 3)),
     buildingMaterial,
   );
   herd.frustumCulled = false;
   herd.visible = false;
   scene.add(herd);
   let puffs = empty(
-    new IcosahedronGeometry(1, 0),
-    new MeshLambertMaterial({
-      color: '#EDEDF0',
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-    }),
+    new IcosahedronGeometry(1, 1),
+    softened(
+      new MeshLambertMaterial({
+        color: '#EDEDF0',
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false,
+      }),
+    ),
   );
   let chimneys: { x: number; y: number; z: number }[] = [];
   /** Drills whose bit turns, drawn with the animals. */
@@ -1000,12 +1076,13 @@ export function createScene(
       })),
       ...vehicleShapes(),
     ];
-    const [pos, normal, color] = (['position', 'normal', 'color'] as const).map(
+    const [pos, normal, color, skin] = (['position', 'normal', 'color', 'skin'] as const).map(
       (name) => herd.geometry.getAttribute(name) as BufferAttribute,
-    ) as [BufferAttribute, BufferAttribute, BufferAttribute];
+    ) as [BufferAttribute, BufferAttribute, BufferAttribute, BufferAttribute];
     let v = 0;
     for (const c of out) {
       const shape = shapes[c.kind];
+      skin.array.set(shape.skin, v * 3);
       const [cos, sin] = [Math.cos(c.facing), Math.sin(c.facing)];
       const [stretch, tint] = [c.stretch ?? 1, c.tint ?? WHITE];
       const [sc, ss] = [Math.cos(c.spin ?? 0), Math.sin(c.spin ?? 0)];
@@ -1026,7 +1103,7 @@ export function createScene(
       }
     }
     herd.geometry.setDrawRange(0, v);
-    pos.needsUpdate = normal.needsUpdate = color.needsUpdate = true;
+    pos.needsUpdate = normal.needsUpdate = color.needsUpdate = skin.needsUpdate = true;
     herd.visible = v > 0;
     // Smoke rises from homes, by the drawing clock, so it stills with reduced motion.
     const t = time.value;
@@ -1182,18 +1259,22 @@ export function createScene(
   // lantern's falloff and the view's rim are the dark (end-of-run fix, run 3).
   const lantern = new PointLight(LANTERN.color, LANTERN.intensity, LANTERN.reach, LANTERN.decay);
   const daylight = new PointLight('#BFD4F0', 1.6, 3, 1.2);
-  const caveMaterial = new MeshLambertMaterial();
+  const caveMaterial = dress(new MeshLambertMaterial({ vertexColors: true }));
   // Bent as the land is, so the dark is measured from the explorer, not the camera.
   bend(caveMaterial);
   // Floor stones overlap into one rounded floor; the rock is round lumps (screen rule 1).
   const caveFloor = new InstancedMesh(
-    new CylinderGeometry(0.7, 0.72, 0.02, 14).translate(0, -0.01, 0),
+    models.caveStone(new CylinderGeometry(0.7, 0.72, 0.02, 14).translate(0, -0.01, 0)),
     caveMaterial,
     CAVE_CELLS,
   );
-  const caveRock = new InstancedMesh(new IcosahedronGeometry(0.5, 1), caveMaterial, CAVE_CELLS);
+  const caveRock = new InstancedMesh(
+    models.caveStone(new IcosahedronGeometry(0.5, 1)),
+    caveMaterial,
+    CAVE_CELLS,
+  );
   // The sights and the old workings' props, merged into one mesh as the view moves (run 3).
-  const thingsMaterial = new MeshLambertMaterial({ vertexColors: true });
+  const thingsMaterial = dress(new MeshLambertMaterial({ vertexColors: true }));
   bend(thingsMaterial);
   const caveThings = new Mesh(new BufferGeometry(), thingsMaterial);
   const [sightModel, propsModel, mineModel, crystalModel, shaftModel] = [
@@ -1353,8 +1434,19 @@ export function createScene(
     const [mx, my] = [snap(meTarget.x), snap(meTarget.y)];
     const near = tilesNow.filter((t) => Math.hypot(t.x - mx, t.y - my) <= PROPS_RADIUS);
     const built = new Set(padKey.split(' '));
-    const props = layout(seed, land, near, frontierNow, seasonNow, swaying, spentNow, built);
-    landMeshes = [ground, walls, water, ...props.batches.map(instanced)];
+    const around = { x: mx, y: my };
+    const props = layout(
+      seed,
+      land,
+      near,
+      frontierNow,
+      seasonNow,
+      swaying,
+      spentNow,
+      built,
+      around,
+    );
+    landMeshes = [ground, walls, water, ...props.batches.map((b) => instanced(b, around))];
     scene.add(...landMeshes);
 
     habitat = habitats(seed, tilesNow, meadows());
@@ -1537,7 +1629,7 @@ export function createScene(
           if (r)
             return {
               ...around(centre(b), [r.long - 0.12, 0, -r.deep + 0.05], turnOf(b)),
-              y: baseOf(b) + 0.6,
+              y: baseOf(b) + models.CHIMNEY + 0.04,
             };
           const p = around(b, [0.14, 0, -0.12], turnOf(b));
           return { ...p, y: baseOf(b) + 0.5 * tall(b) };
@@ -1954,10 +2046,22 @@ export function createScene(
   };
 }
 
-function instanced({ geometry, material, matrices, colors, castShadow }: Batch): InstancedMesh {
-  const mesh = new InstancedMesh(geometry, material, matrices.length);
-  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-  colors.forEach((c, i) => mesh.setColorAt(i, c));
+function instanced(
+  { geometry, material, matrices, colors, castShadow }: Batch,
+  around: { x: number; y: number },
+): InstancedMesh {
+  const all = matrices.length;
+  const mesh = new InstancedMesh(geometry, material, all);
+  const far = matrices.map((m) => Math.hypot(m.elements[12] - around.x, m.elements[14] - around.y));
+  // Nearest first, so the shadows can draw only the near ones.
+  const order = far.map((_, i) => i).sort((a, b) => far[a]! - far[b]!);
+  order.forEach((from, i) => {
+    mesh.setMatrixAt(i, matrices[from]!);
+    mesh.setColorAt(i, colors[from]!);
+  });
+  const casting = far.filter((d) => d <= CAST_RADIUS).length;
+  mesh.onBeforeShadow = () => void (mesh.count = casting);
+  mesh.onAfterShadow = () => void (mesh.count = all);
   mesh.castShadow = castShadow;
   mesh.receiveShadow = true;
   return mesh;
@@ -1974,10 +2078,12 @@ function layout(
   spent: Set<string>,
   /** Cells with a building or plan: rock there is cleared of peaks and boulders. */
   built: Set<string>,
+  /** The middle of the drawn land: grass stands up only near it. */
+  around: { x: number; y: number },
 ) {
   const C = SEASON_COLORS[season];
-  const smooth = solid(new MeshLambertMaterial({ vertexColors: true }));
-  const faceted = solid(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const smooth = dress(solid(new MeshLambertMaterial({ vertexColors: true })));
+  const faceted = dress(solid(new MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   const batch = (geometry: BufferGeometry, material = smooth, castShadow = false): Batch => ({
     geometry,
     material,
@@ -1986,16 +2092,16 @@ function layout(
     castShadow,
   });
   // Both sides, so a stump's open top shows its inside rather than the ground through it.
-  const trunks = batch(
-    models.trunk(),
-    solid(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })),
+  const stumps = batch(
+    models.stump(),
+    dress(solid(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }))),
     true,
   );
   const round = batch(models.crown(), swaying, true);
   const pines = batch(models.pineCrown(), swaying, true);
   const peaks = batch(models.peak(), faceted, true);
   const stones = batch(models.rocks(), faceted, true);
-  const glints = batch(models.glint());
+  const tufts = batch(models.tuft(), swaying);
   const roots = batch(models.root());
   // A soft bank of mist over the frontier, lit like the land so it dims at night. It draws
   // only where no land was drawn, so mist in front of the island never veils its cliffs.
@@ -2096,8 +2202,7 @@ function layout(
         const lean = r(20 + i) < 0.25 ? 0.14 : 0.03;
         const way = r(24 + i) * 6.28;
         // A chopped tree is a stump until it grows back: a short trunk, no crown.
-        if (used) return put(trunks, tx, gy - 0.02, tz, r(28 + i) * 6.28, s * 1.2, s * 0.35);
-        put(trunks, tx, gy - 0.02, tz, 0, s * (pine ? 0.8 : 1), s * (pine ? 0.8 : 1), lean, way);
+        if (used) return put(stumps, tx, gy - 0.02, tz, r(28 + i) * 6.28, s * 1.2, s * 0.35);
         put(pine ? pines : round, tx, gy - 0.02, tz, r(28 + i) * 6.28, s, s, lean, way);
         const hue = pine ? C.pine : C.crowns[Math.floor(r(32 + i) * C.crowns.length)]!;
         (pine ? pines : round).colors.push(new Color(hue).multiplyScalar(0.94 + 0.12 * r(36 + i)));
@@ -2131,14 +2236,23 @@ function layout(
           r(3) * 6.28,
           (0.8 + 0.3 * r(4)) * size,
         );
-    } else if (kind === 'water' && r(2) < 0.7) {
-      const [gx, gz] = [x + (r(3) - 0.5) * 0.5, y + (r(4) - 0.5) * 0.5];
-      if (land.ground(gx, gz) < WATER_LEVEL - 0.04 && land.inside(gx, gz) > 0.6)
-        put(glints, gx, WATER_LEVEL + 0.004, gz, 0.3, 0.8 + 0.4 * r(5));
     }
+    // Tufts of grass near the explorer, thinning out before the rim so none pops in.
+    const far = Math.hypot(x - around.x, y - around.y);
+    if ((kind === 'grass' || kind === 'forest') && far < TUFTS_RADIUS && !built.has(`${x},${y}`))
+      for (let i = 0; i < TUFTS; i++) {
+        const [tx, tz] = [x + r(40 + i) - 0.5, y + r(60 + i) - 0.5];
+        if (r(80 + i) < far / TUFTS_RADIUS - 0.35) continue;
+        const [rock, bare, road] = land.madeOf(tx, tz);
+        if (rock + bare + road > 0.3) continue;
+        const s = 0.7 + 0.8 * r(100 + i);
+        put(tufts, tx, land.ground(tx, tz) - 0.004, tz, r(120 + i) * 6.28, s);
+        const dry = r(140 + i);
+        tufts.colors.push(land.color(tx, tz, new Color()).lerp(DRY, dry < 0.3 ? 0.45 : 0.05));
+      }
   }
 
-  const all = [mist, roots, trunks, round, pines, peaks, stones, glints];
+  const all = [mist, roots, stumps, round, pines, peaks, stones, tufts];
   // Every batch gets instance colours so all share one material setup; props stay as painted.
   for (const b of all) while (b.colors.length < b.matrices.length) b.colors.push(plain);
   const radius = Math.max(...tiles.map((t) => Math.hypot(t.x - center.x, t.y - center.z))) + 1.5;

@@ -81,6 +81,8 @@ export interface Land {
   inside(x: number, z: number): number;
   /** The ground's colour at a point. */
   color(x: number, z: number, out: Color): Color;
+  /** How much of the ground at a point is rock, bare earth and cobbles; the rest is grass. */
+  madeOf(x: number, z: number): [number, number, number];
   /** The class that weighs most at a point: a cell's own at its centre. */
   kindAt(x: number, z: number): Terrain;
   /** How much of a point's blend is rock, 0 to 1: rock is drawn faceted. */
@@ -340,6 +342,25 @@ export function createLand({
         1 + MOTTLE * 2 * (valueNoise(seed ^ 0x51ed, x * MOTTLE_GRAIN, z * MOTTLE_GRAIN) - 0.5);
       out.setRGB((r / sw) * m, (g / sw) * m, (b / sw) * m);
       return out.lerp(PATH, 0.55 * wear(x, z)).lerp(ROAD, 0.95 * paved(x, z));
+    },
+    madeOf(x, z) {
+      const [ix, iz] = [Math.floor(x), Math.floor(z)];
+      spread(x, z, 2);
+      let [sw, rock, bare] = [0, 0, 0];
+      for (let cz = iz - 1; cz <= iz + 2; cz++) {
+        for (let cx = ix - 1; cx <= ix + 2; cx++) {
+          const i = at(cx, cz);
+          if (i < 0) continue;
+          const wt = WX[cx - ix + 1]! * WZ[cz - iz + 1]!;
+          const k = KINDS[kind[i]!];
+          sw += wt;
+          if (k === 'rock') rock += wt;
+          else if (k === 'sand' || k === 'water' || k === 'ice') bare += wt;
+        }
+      }
+      const road = paved(x, z);
+      const path = Math.max(bare / sw, 0.85 * wear(x, z));
+      return [(rock / sw) * (1 - road), path * (1 - road), road];
     },
     kindAt(x, z) {
       const ix = Math.floor(x);

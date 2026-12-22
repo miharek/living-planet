@@ -189,6 +189,8 @@ function faceNormal([a, b, c]: readonly [Point, Point, Point]): [number, number,
 
 /** Triangles with a normal and colour at each corner, as flat arrays. */
 interface Arrays {
+  /** What the ground is made of at each corner (land.ts, madeOf). */
+  skin: Float32Array;
   pos: Float32Array;
   nrm: Float32Array;
   col: Float32Array;
@@ -199,7 +201,16 @@ class Builder {
   pos: number[] = [];
   nrm: number[] = [];
   col: number[] = [];
-  vertex(x: number, y: number, z: number, n: [number, number, number], c: Color) {
+  skin: number[] = [];
+  vertex(
+    x: number,
+    y: number,
+    z: number,
+    n: [number, number, number],
+    c: Color,
+    skin: readonly [number, number, number] = [0, 0, 0],
+  ) {
+    this.skin.push(...skin);
     this.pos.push(x, y, z);
     this.nrm.push(...n);
     this.col.push(c.r, c.g, c.b);
@@ -225,6 +236,7 @@ class Builder {
   }
   done(): Arrays {
     return {
+      skin: new Float32Array(this.skin),
       pos: new Float32Array(this.pos),
       nrm: new Float32Array(this.nrm),
       col: new Float32Array(this.col),
@@ -291,6 +303,7 @@ function geometry(parts: Arrays[]): BufferGeometry {
   geo.setAttribute('position', join('pos'));
   geo.setAttribute('normal', join('nrm'));
   geo.setAttribute('color', join('col'));
+  geo.setAttribute('skin', join('skin'));
   geo.computeBoundingSphere();
   return geo;
 }
@@ -311,6 +324,13 @@ function buildChunk(land: Land, season: Season, cx: number, cz: number): Chunk {
       return c;
     }
     return land.color(p.x, p.z, new Color());
+  };
+  const skins = new Map<number, [number, number, number]>();
+  const skinOf = (p: Point) => {
+    let s = p.a === p.b ? skins.get(p.a) : undefined;
+    if (!s) s = land.madeOf(p.x, p.z);
+    if (p.a === p.b) skins.set(p.a, s);
+    return s;
   };
   // Normals from the height grid: a point's slope is its neighbours' difference.
   const normalOf = (p: Point): [number, number, number] => {
@@ -348,7 +368,8 @@ function buildChunk(land: Land, season: Season, cx: number, cz: number): Chunk {
       if (seen) {
         // Rock is faceted like the peaks on it; the rest of the ground is smooth.
         const facet = t[0].r + t[1].r + t[2].r > 1.5 ? faceNormal(t) : null;
-        for (const p of t) ground.vertex(p.x, p.h, p.z, facet ?? normalOf(p), colorOf(p));
+        for (const p of t)
+          ground.vertex(p.x, p.h, p.z, facet ?? normalOf(p), colorOf(p), skinOf(p));
       }
       if (wet) for (const p of t) water.vertex(p.x, WATER_LEVEL, p.z, up, shallow(p.h));
     }

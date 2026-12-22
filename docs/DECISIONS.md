@@ -1236,3 +1236,21 @@ Decided along the way:
   things; the choice is Hut or Woodcutter on the cleared ground. Late world by a cave: Go in,
   Mine for tin, Dig here; the choice is a mine on the seam or the lamp and the level below.
   Both hold.
+
+## The owner asks for a new look, 22 December 2026
+
+The owner, with a recording of an advert for a strategy game: "i want the game to have this level
+of textrues and 3d models...". This replaces "the look stays low-poly".
+
+- The advert is a pre-rendered film of a model town. What makes its look is materials with
+  relief, timber-framed gabled houses, ragged leaves, grass, a low warm sun, muted colours and
+  shallow focus. Those are built here; its amount of detail per figure is not possible live on
+  a phone.
+- Skins are drawn by a shader at the start, not image files or bought models: no download, no
+  dependency, nothing to license. A lost graphics context draws them again.
+- Detail comes from the skins, not triangles. Trees past the shadows' reach no longer draw into
+  them, trunks are drawn with their crowns, and the flat glints on the water are gone.
+- The budget world: 38 draw calls and 569,380 triangles (was 40 and 527,424); in the neighbour
+  town 32 and 545,147 (was 34 and 567,854). The limits stay 40 and 600,000.
+- Cloud shadows are laid before the haze: they had darkened it far out.
+- The shallow focus is a CSS blur over the top of the scene, which costs no render pass.
