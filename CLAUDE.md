@@ -86,8 +86,10 @@ Create these scripts in milestone M0 and keep them working.
 - Keep commits small, with a message that says what changed and why.
 - Ask before adding a runtime dependency. Say what it is for and what it costs
   in bundle size.
-- If the spec is unclear or wrong, stop and ask. Record the answer in
-  `docs/DECISIONS.md` and update `SPEC.md` in the same commit.
+- If the spec is unclear or wrong, choose the option that fits the rest of the
+  spec best and keep going. Record the choice and the reason in
+  `docs/DECISIONS.md` and update `SPEC.md` in the same commit. Stop and ask only
+  if the choice changes what the game is about.
 - Do not weaken or delete a test to make it pass. If a test is wrong, say why.
 
 ## Code conventions
