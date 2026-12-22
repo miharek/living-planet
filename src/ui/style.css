@@ -1027,6 +1027,15 @@ button {
   color: #b3362c;
 }
 
+.wish {
+  display: grid;
+  gap: 6px;
+}
+
+.wish button {
+  min-height: 44px;
+}
+
 .folk .does {
   font-style: italic;
 }

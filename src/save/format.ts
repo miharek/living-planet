@@ -3,10 +3,11 @@ import { PARTS, RECIPES, stash } from '../sim/recipes';
 import { BUILDINGS, widen } from '../sim/buildings';
 import { chunksAround } from '../sim/planet';
 import { findStart } from '../sim/world';
+import { WISHES } from '../sim/wishes';
 import { RESOURCES, type State } from '../sim/state';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -134,6 +135,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   // Version 21 has mines (run 3, cycle 3): a building may stand below, at a depth; every one
   // built before stands on the surface, where no depth is kept, so nothing changes.
   20: (old) => ({ ...old, version: 21 }),
+  // Version 22 has wishes: nobody walks along yet, and nobody's wish has come true.
+  21: (old) => ({ ...old, version: 22, companion: null, callings: {} }),
 };
 
 /**
@@ -307,6 +310,19 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     Object.values(s.people).every(standing) &&
     Array.isArray(s.landfalls) &&
     s.landfalls.every((l) => point(l) && isObj(l) && isInt(l.day) && (l.day as number) >= 1) &&
+    (s.companion === null ||
+      (isObj(s.companion) &&
+        typeof s.companion.at === 'string' &&
+        (s.companion.goal === null || point(s.companion.goal)))) &&
+    isObj(s.callings) &&
+    Object.values(s.callings).every(
+      (c) =>
+        isObj(c) &&
+        typeof c.name === 'string' &&
+        Object.hasOwn(WISHES, c.wish as string) &&
+        isInt(c.day) &&
+        typeof c.place === 'string',
+    ) &&
     Array.isArray(s.guards) &&
     s.guards.every((g) => typeof g === 'string') &&
     isNum(s.homeSince) &&

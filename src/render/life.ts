@@ -5,6 +5,7 @@ import type { Tile } from '../sim/world';
 import { BUILDINGS, level, staffed, workersOf, type BuildingId } from '../sim/buildings';
 import { personAt } from '../sim/names';
 import { standingFor } from '../sim/people';
+import { residentAt } from '../sim/wishes';
 import { route } from '../sim/scouts';
 import type { Resource, State } from '../sim/state';
 
@@ -32,6 +33,8 @@ export const LIFE = {
 type Cell = [number, number];
 
 export interface Person {
+  /** Their home and place in it, "x,y,k" (sim/wishes.ts). */
+  at: string;
   name: string;
   home: Cell;
   homeType: BuildingId;
@@ -49,10 +52,12 @@ export interface Person {
   carry: number;
   /** Restless or worse with the player: by day they stand about by their door (run 2, cycle 3). */
   sulk?: true;
+  /** Walking with the explorer, who is drawn with them; they do no work (sim/wishes.ts). */
+  along?: true;
 }
 
 export type Doing =
-  'asleep' | 'home' | 'idle' | 'to work' | 'working' | 'carrying' | 'back' | 'to home';
+  'with you' | 'asleep' | 'home' | 'idle' | 'to work' | 'working' | 'carrying' | 'back' | 'to home';
 
 export interface Pose {
   doing: Doing;
@@ -80,18 +85,22 @@ export function people(state: State): Person[] {
   const homes = state.buildings.flatMap((b) =>
     Array.from({ length: BUILDINGS[b.type].homes * level(b) }, (_, k) => ({ b, k })),
   );
-  return homes.slice(0, LIFE.most).map(({ b: h, k }, n) => {
+  let hired = 0;
+  return homes.slice(0, LIFE.most).map(({ b: h, k }) => {
     const home: Cell = [h.x, h.y];
     // Named from their home and place in it, so a name stays when others come and go.
-    const name = personAt(state.seed + 1 + k, h.x, h.y);
+    const { at, name } = residentAt(state, h.x, h.y, k);
+    const along = state.companion?.at === at ? { along: true as const } : {};
     const rest = ((((h.x * 7 + h.y * 13 + k * 5) % 10) + 10) % 10) / 10;
-    const job = jobs[n];
+    const job = along.along ? undefined : jobs[hired++];
     const w = job && state.buildings[job.i]!;
     const keys = [`${h.x},${h.y}`, ...(w ? [`${w.x},${w.y}`] : [])];
     const word = standingFor(state, keys).word;
     const sulk = word === 'restless' || word === 'unhappy' ? { sulk: true as const } : {};
     if (!job || !w)
       return {
+        at,
+        ...along,
         name,
         home,
         homeType: h.type,
@@ -118,6 +127,7 @@ export function people(state: State): Person[] {
       Math.min(LIFE.carry[1], Math.max(LIFE.carry[0], (60 * LIFE.load) / rate)),
     );
     return {
+      at,
       name,
       home,
       homeType: h.type,
@@ -170,6 +180,7 @@ export function pose(p: Person, time: number): Pose {
   const leave = dawn + (LIFE.leave + LIFE.spread * p.rest) * H;
   const quit = dawn + (LIFE.quit + LIFE.spread * p.rest) * H;
   const [hx, hz] = p.home;
+  if (p.along) return { doing: 'with you', x: hx, z: hz, facing: 0 };
   const indoors: Pose = {
     doing: hour < 5 || hour >= 21 ? 'asleep' : 'home',
     x: hx,

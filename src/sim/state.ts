@@ -3,6 +3,7 @@ import type { BuildingId } from './buildings';
 import { PLANET } from '../balance';
 import { chunksAround } from './planet';
 import { findStart, type Land } from './world';
+import type { WishId } from './wishes';
 
 /**
  * Every resource, in the order the bar shows them. A material is added here alone: empty
@@ -182,12 +183,27 @@ export interface State extends Land {
    * work in; only those the player has moved (run 2, cycle 3).
    */
   people: Record<string, Standing>;
+  /**
+   * Who walks with the explorer, by their home and place in it, "x,y,k", and the nearest place
+   * that answers their wish; or null (wishes.ts).
+   */
+  companion: { at: string; goal: { x: number; y: number } | null } | null;
+  /** Everyone whose wish came true, by "x,y,k": their calling, and where and when. */
+  callings: Record<string, Calling>;
   /** Watchtowers with a guard posted, as "x,y" (run 2, cycle 4). */
   guards: string[];
   /** The game time the player last came back from away: pilfering waits a day after it. */
   homeSince: number;
   /** Stores taken at night by a wronged town, newest last, at most WATCH.kept. */
   pilfers: Pilfer[];
+}
+
+/** A wish that came true: whose, which (wishes.ts, WISHES), on which day and where. */
+export interface Calling {
+  name: string;
+  wish: WishId;
+  day: number;
+  place: string;
 }
 
 /** One night's pilfering: which night (nights passed), its day, and the line said. */
@@ -293,6 +309,8 @@ export function newWorld(seed: number): State {
     ],
     landfalls: [],
     people: {},
+    companion: null,
+    callings: {},
     guards: [],
     homeSince: 0,
     pilfers: [],

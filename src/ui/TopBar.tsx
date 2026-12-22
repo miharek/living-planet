@@ -8,6 +8,7 @@ import { BASICS, known, RESOURCES, type Resource, type State } from '../sim/stat
 import { clock, phaseAt, season } from '../sim/time';
 import { cold, nearWarmth, worn } from '../sim/night';
 import { signOf } from '../sim/sea';
+import { saying } from '../sim/wishes';
 import { CAVES, VEHICLES } from '../balance';
 import { depthOf, mouthNear } from '../sim/caves';
 import { placeName } from '../sim/names';
@@ -102,6 +103,12 @@ export function TopBar(props: {
           </span>
         )}
         {Math.min(fed, warm) < 1 && <span class="hungry">Out of {out}: work is slower</span>}
+        {saying(s) && (
+          // What the one walking along says of the way on (sim/wishes.ts).
+          <span class="sign" data-testid="title-companion">
+            {saying(s)}
+          </span>
+        )}
         {sign && (
           // Out on the water, the sea tells where land lies (run 1, the seas).
           <span class="sign" data-testid="title-sign">

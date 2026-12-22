@@ -476,7 +476,9 @@ export function staffed(state: State): boolean[] {
   // Each guard posted is one hand less at work (run 2, cycle 4).
   let free =
     state.buildings.reduce((n, b) => n + BUILDINGS[b.type].homes * level(b), 0) -
-    state.guards.length;
+    state.guards.length -
+    // So is whoever walks with the explorer.
+    (state.companion ? 1 : 0);
   return state.buildings.map((b) => {
     const need = workersOf(b);
     if (b.resting || need > free) return false;

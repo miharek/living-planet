@@ -22,7 +22,9 @@ export function cannotGuard(state: State, x: number, y: number): string | null {
   if (!b || !BUILDINGS[b.type].watch) return 'There is no tower here to keep watch from';
   if (state.guards.includes(key(x, y))) return null;
   const homes = state.buildings.reduce((n, o) => n + BUILDINGS[o.type].homes * level(o), 0);
-  return homes - state.guards.length < 1 ? 'Nobody is free to keep watch: build a home' : null;
+  return homes - state.guards.length - (state.companion ? 1 : 0) < 1
+    ? 'Nobody is free to keep watch: build a home'
+    : null;
 }
 
 /** Posts a guard on the tower on (x, y), mapping around it, or calls theirs down. */

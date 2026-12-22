@@ -43,8 +43,8 @@ export function helpers(state: State): { total: number; used: number } {
       const homes = def.homes * level(b);
       return { total: h.total + homes, used: h.used + (working[i] ? workersOf(b) : 0) };
     },
-    // A guard has a job too, though they make nothing (run 2, cycle 4).
-    { total: 0, used: state.guards.length },
+    // A guard has a job too, though they make nothing (run 2, cycle 4), and so has a companion.
+    { total: 0, used: state.guards.length + (state.companion ? 1 : 0) },
   );
 }
 

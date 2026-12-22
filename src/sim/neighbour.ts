@@ -1,4 +1,4 @@
-import { DAY_SECONDS, NEIGHBOUR, TOWNS } from '../balance';
+import { DAY_SECONDS, NEIGHBOUR, TOWNS, WISH } from '../balance';
 import { hash2 } from './hash';
 import { namesAt, placeName, townName as nameOfTown, woodName } from './names';
 import { findAt } from './finds';
@@ -19,6 +19,7 @@ import { remember } from './people';
 import { covered } from './rooms';
 import { openAround, townAt } from './town';
 import { natural, type Land } from './world';
+import { along } from './wishes';
 
 /**
  * The neighbouring towns (P3c, docs/PLANET.md sections 10 and 13; run 1, cycle 4): each one's
@@ -327,7 +328,13 @@ export function cannotTrade(state: State, loot: Loot, t = 0): string | null {
 }
 
 const raise = (state: State, n: Neighbour): Neighbour => ({
-  ...remember(state, n, 'A fair trade.', NEIGHBOUR.standing.trade),
+  // An envoy along wins more goodwill.
+  ...remember(
+    state,
+    n,
+    'A fair trade.',
+    NEIGHBOUR.standing.trade * (along(state, 'folk') ? WISH.goodwill : 1),
+  ),
   trades: n.trades + 1,
 });
 

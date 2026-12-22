@@ -243,15 +243,55 @@ export function tuft(): BufferGeometry {
   return g;
 }
 
-/** Two rock peaks, the tall one with a snow cap. */
+/** A crag: spurs run down from an off-centre summit with gullies between, stepped as rock is. */
+function crag(r: number, h: number, salt: number): BufferGeometry {
+  const [sides, steps] = [10, 5];
+  const at = (n: number) => {
+    const v = Math.sin(n * 127.1 + salt * 311.7) * 43758.5453;
+    return v - Math.floor(v) - 0.5;
+  };
+  const g = new ConeGeometry(r, h, sides, steps, true).translate(0, h / 2, 0);
+  const pos = g.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const row = Math.floor(i / (sides + 1));
+    // The seam's two ends are one corner.
+    const col = (i % (sides + 1)) % sides;
+    const up = row === 0 ? 1 : 1 - row / steps;
+    const spur = row === 0 ? 1 : 1 + (col % 2 ? -0.17 : 0.13) + 0.26 * at(col * 7 + row * 31);
+    const lean = 0.16 * r * up;
+    const step = row === 0 || row === steps ? 0 : (0.55 * h * at(col * 13 + row * 5)) / steps;
+    pos.setXYZ(i, pos.getX(i) * spur + lean, pos.getY(i) + step, pos.getZ(i) * spur - lean / 2);
+  }
+  g.computeVertexNormals();
+  return g.toNonIndexed();
+}
+
+/** The faces of `g` that `keep` holds of, by the height of their middles and their number. */
+function faces(g: BufferGeometry, keep: (y: number, n: number) => boolean): BufferGeometry {
+  const pos = g.getAttribute('position');
+  const list: number[] = [];
+  for (let i = 0; i < pos.count; i += 3)
+    if (keep((pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3, i / 3))
+      for (let k = i; k < i + 3; k++) list.push(pos.getX(k), pos.getY(k), pos.getZ(k));
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(new Float32Array(list), 3));
+  out.setAttribute('uv', new BufferAttribute(new Float32Array((list.length / 3) * 2), 2));
+  out.computeVertexNormals();
+  return out;
+}
+
+/** A mountain: a tall crag with snow down its upper gullies, and a lower one at its shoulder. */
 export function peak(): BufferGeometry {
-  const h = 0.85;
-  const r = 0.4;
-  const capH = h * 0.36;
+  const h = 0.92;
+  const tall = crag(0.42, h, 3);
+  const snowy = (y: number, n: number) => y > h * (n % 2 ? 0.52 : 0.68);
   return merge(
-    paint(new ConeGeometry(r, h, 6).translate(0, h / 2, 0), P.rock),
-    paint(new ConeGeometry(r * 0.39, capH, 6).translate(0, h - capH / 2 + 0.01, 0), P.snow),
-    paint(new ConeGeometry(0.24, 0.48, 6).translate(0.24, 0.24, 0.22), P.rockShade),
+    paint(
+      faces(tall, (y, n) => !snowy(y, n)),
+      P.rock,
+    ),
+    paint(faces(tall, snowy), P.snow),
+    paint(crag(0.27, 0.46, 8).translate(0.24, 0, 0.2), P.rockShade),
   );
 }
 

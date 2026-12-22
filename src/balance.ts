@@ -748,6 +748,26 @@ export const PEOPLE = {
   },
 };
 
+/**
+ * Wishes and callings (docs/PLANET.md section 11): the explorer asks someone along within `ask`
+ * cells of their home, a place answers a wish within `near` cells, and a night counts `roof`
+ * cells or more from any home. `search` is how far the nearest such place is looked for, from
+ * and to. `lift` is what a wish come true does for standing.
+ */
+export const WISH = {
+  ask: 6,
+  near: 2,
+  /** A place answers a wish only this far or more from the wisher's home, in cells. */
+  away: 10,
+  roof: 12,
+  search: [16, 128] as const,
+  lift: 0.2,
+  /** A pathfinder along: land explored around the explorer, in cells, instead of WALK.sees. */
+  sees: 10,
+  /** An envoy along: how many times the goodwill a fair trade wins. */
+  goodwill: 2,
+};
+
 type Price = Partial<Record<'wood' | 'stone' | 'food' | 'metal', number>>;
 
 /**

@@ -440,6 +440,24 @@ for example to grow a town into the woods or level a rock outcrop.
   its bonus apart from the season's.
 - Helpers go about their day (REWORK R4, drawing only; section 18a).
 
+### 12a. Wishes, callings and walking together (22 December 2026)
+
+- Everyone in a home has a name and one wish, from the seed: to touch something old, to see far
+  from a height, to meet another people, to go below, or to spend a night under the stars.
+  Housemates wish for different things. The home's sheet and the person's card say it.
+- Within 6 cells of their home the explorer can ask one person along. They walk behind, are one
+  less hand at work, and eat as a worker does. Someone restless or unhappy will not come.
+- The title card says which way to try. The wish comes true at any place that answers it, at
+  least 10 cells from their home. That is kept with the place and the day, and lifts the
+  standing of their home by 0.2.
+- From then on they have a calling, which works only while they walk along. A reader of old
+  marks tells the way to the nearest thing for a recipe. A pathfinder opens land 10 cells
+  around instead of 6. An envoy wins twice the goodwill from a trade. A delver tells the way to
+  a cave's old working. A firekeeper keeps the cold off.
+- No calling makes a rate faster. Whom to bring is the choice.
+- A calling is never lost: when a home is pulled down it moves to a free place in another home,
+  or waits where the home stood.
+
 ## 13. Gathering, production and time away
 
 Gathering by hand (step 1, docs/DECISIONS.md): the explorer gathers what is

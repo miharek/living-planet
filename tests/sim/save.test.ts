@@ -294,6 +294,19 @@ describe('save', () => {
     }
   });
 
+  it('opens a version 21 world with nobody along, and keeps a companion and a calling', () => {
+    expect(fromSave(sample(21)).state).toMatchObject({ companion: null, callings: {} });
+    const { state } = fromSave(sample(22));
+    expect(state.companion).toEqual({ at: '1,0,1', goal: { x: 9, y: -14 } });
+    expect(state.callings['1,0,0']).toMatchObject({ name: 'Mira', wish: 'old' });
+    const odd = sample(22);
+    odd.callings['1,0,0'].wish = 'gold';
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+    const lost = sample(22);
+    lost.companion.goal = { x: 1 };
+    expect(() => fromSave(lost)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

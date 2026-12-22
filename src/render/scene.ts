@@ -16,6 +16,7 @@ import {
   type Material,
   Matrix4,
   Mesh,
+  GreaterDepth,
   MeshBasicMaterial,
   MeshLambertMaterial,
   NotEqualStencilFunc,
@@ -28,6 +29,7 @@ import {
   PointsMaterial,
   ReplaceStencilOp,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
@@ -320,6 +322,8 @@ export interface WorldView {
   ): void;
   /** Where the character stands and faces; the drawing glides there. */
   setMe(me: { x: number; y: number; facing: number }): void;
+  /** Whether someone from the town walks behind the character. */
+  setMate(on: boolean): void;
   /** Where each vehicle stands, and the one the character rides, or null (P3a, P3b). */
   setVehicles(
     at: Partial<Record<VehicleId, { x: number; y: number }>>,
@@ -1156,6 +1160,8 @@ export function createScene(
     const count = new Map<number, number>();
     peopleNow.forEach((p, i) => {
       const q = pose(p, now);
+      // Drawn behind the explorer instead.
+      if (q.doing === 'with you') return;
       if (q.doing === 'asleep' || q.doing === 'home') {
         // Only the room the explorer stands in shows its people; the rest are under a roof.
         const n = homeIndex.get(key(p.home[0], p.home[1]));
@@ -1249,7 +1255,40 @@ export function createScene(
   }
   poseLimbs(0);
   let stride = 0;
-  scene.add(character);
+  // Behind a roof or a tree the character still shows, flat and cool, so they are never lost. It
+  // is drawn after the world and before the character, only where something stands in front.
+  const ghost = new Mesh(
+    parts.body,
+    new MeshBasicMaterial({
+      color: '#A9B8CF',
+      vertexColors: true,
+      depthFunc: GreaterDepth,
+      depthWrite: false,
+    }),
+  );
+  ghost.renderOrder = 1;
+  body.renderOrder = limbs.renderOrder = 2;
+  character.add(ghost);
+  // Whoever walks along follows a few steps behind, drawn a little under the character's size.
+  const mate = new Mesh(models.helper('#7A5C8E'), buildingMaterial);
+  mate.scale.setScalar(1.3);
+  mate.visible = false;
+  const mateAt = new Vector2(NaN, NaN);
+  function placeMate(h: number, step: number) {
+    mate.visible = !!mate.userData.on && character.visible;
+    if (!mate.visible) return;
+    // On a bike or in a boat they sit right behind.
+    const gap = wheels.riding ? 0.13 : 0.42;
+    let [x, y] = [mateAt.x - meDrawn.x, mateAt.y - meDrawn.y];
+    if (wheels.riding || !(Math.hypot(x, y) < 3))
+      [x, y] = [-Math.sin(meDrawn.facing) * gap, -Math.cos(meDrawn.facing) * gap];
+    const pull = Math.min(1, gap / (Math.hypot(x, y) || 1));
+    mateAt.set(meDrawn.x + x * pull, meDrawn.y + y * pull);
+    const ground = wheels.riding ? h : land && !below ? groundAt(mateAt.x, mateAt.y) : 0;
+    mate.position.set(mateAt.x, ground + step + (wheels.riding === 'bike' ? SADDLE : 0), mateAt.y);
+    mate.rotation.set(0, Math.atan2(-x, -y), 0);
+  }
+  scene.add(character, mate);
   // The cave below (run 3, caves): a scene of its own, drawn instead of the surface while the
   // explorer is below. No roof, and the rock cut low, as a room's walls are; the explorer's
   // lantern is its only warm light, with daylight falling in at the mouth.
@@ -1382,6 +1421,7 @@ export function createScene(
     // In a car or a van the explorer sits inside, out of sight; in a boat or a ship they show.
     character.visible = !wheels.riding || cycling || !!VEHICLES[wheels.riding].on;
     character.rotation.set(0, meDrawn.facing, 0);
+    placeMate(h, walking && !wheels.riding ? Math.abs(Math.sin(stride)) * 0.008 : 0);
     // A jump carries the ridden vehicle along too.
     if (wheels.riding && (moving || jumped)) {
       if (walking) wheels.turn += (Math.hypot(dx, dy) * k) / models.BIKE.radius;
@@ -1843,6 +1883,12 @@ export function createScene(
       }
       schedule();
     },
+    setMate(on) {
+      mate.userData.on = on;
+      // They start behind the character, wherever that is.
+      mateAt.set(NaN, NaN);
+      requestRender();
+    },
     setTown(towns) {
       townsNow = towns;
       if (!land) return;
@@ -1866,7 +1912,7 @@ export function createScene(
     },
     setCave(view) {
       below = view !== null;
-      (below ? cave : scene).add(character);
+      (below ? cave : scene).add(character, mate);
       if (view) {
         const floorColor = new Color();
         const tint = CAVE_TINTS[Math.min(view.depth, CAVE_TINTS.length) - 1]!;

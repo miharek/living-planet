@@ -144,6 +144,8 @@ test.describe('phone', () => {
     await openSaved(page, {
       ...at(grown, 12.5),
       resources: { ...grown.resources, stone: 0 },
+      // Beside it, so it is on a phone's screen to be tapped.
+      me: { x: x!, y: y! + 1, facing: 0 },
       plans: [{ type: 'storehouse', x: x!, y: y!, delivered: { wood: 30, stone: 6 } }],
     });
     const p = await page.evaluate(

@@ -1254,3 +1254,28 @@ of textrues and 3d models...". This replaces "the look stays low-poly".
   town 32 and 545,147 (was 34 and 567,854). The limits stay 40 and 600,000.
 - Cloud shadows are laid before the haze: they had darkened it far out.
 - The shallow focus is a CSS blur over the top of the scene, which costs no render pass.
+
+## Run 4, society, cycle 1: wishes and walking together, 22 December 2026
+
+The owner: "keep fixing. I also want to improve game mechanics. Currently they are still to
+similar as the original game". This comes before the Discovery run that was next.
+
+The likeness was in how a town grows: place a producer, wait, place a better one. People were a
+number in the bar. Aim of the run: after it, the player gets on by who they know and what they
+do for them, not by adding producers.
+
+Plan: (1) a wish for everyone, (2) one person walks along, (3) places answer wishes, (4) five
+callings that change how exploring goes, (5) save version 22. Tests: `wishes.test`, `save.test`,
+e2e `wishes.spec`.
+
+Decided along the way:
+
+- One companion at a time. Bringing all five would leave nothing to choose.
+- A place counts only 10 cells or more from the wisher's home. On seed 1 a wish to touch
+  something old came true on the doorstep.
+- A search over 40 seeds finds a place for each of the old, far and deep wishes within 128 cells
+  on home's own land. The nearest town and the night sky are always there.
+- Wishes are kept by home and place in it, as standing is kept by building. Nothing is stored
+  until someone comes along.
+- The explorer shows through roofs and trees in flat, cooler colours. Mountains have spurs,
+  gullies and snow instead of being plain cones.

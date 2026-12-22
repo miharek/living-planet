@@ -681,6 +681,14 @@ Society:
 - Families, children who grow up with purposes of their own, people who
   move between towns.
 - Towns that join in a league, with a shared speaker.
+- An apprentice: someone with a calling teaches it to a housemate over a season.
+- A town meeting at the long hall, where two neighbours want one field for different things and
+  the player settles it, as village moots did.
+- A shared meal at a campfire: whoever walks along tells a story that names a real place.
+- Keepsakes: each person brings one thing home from their journey, shown in their house.
+- Two people who fell out, mended by walking somewhere together.
+- A yearly vote with promises, a strike over a broken one, and people leaving to found a town
+  (section 11) are the next cycles of this run.
 - An envoy: a helper who goes to live in another town for a season. While
   they stay, its standing cannot fall below wary, and they come home with its
   news.

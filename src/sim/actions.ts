@@ -10,6 +10,7 @@ import {
   UPGRADE,
   VEHICLES,
   WALK,
+  WISH,
   type VehicleId,
 } from '../balance';
 import { covered, rooms, walls } from './rooms';
@@ -62,6 +63,7 @@ import {
 } from './neighbour';
 import { cannotEat, eat, worn } from './night';
 import { improve, workAt } from './works';
+import { along, cannotInvite, fulfil, invite, moveCallings } from './wishes';
 import { cannotHaul, haul, onRoad } from './roads';
 import { landfallHere } from './sea';
 import { cannotGuard, guard } from './watch';
@@ -117,6 +119,9 @@ export type Action =
   | { type: 'amends'; town?: number }
   /** Posts a guard on the watchtower on (x, y), or calls them down (run 2, cycle 4). */
   | { type: 'guard'; x: number; y: number }
+  /** Asks the person living at "x,y,k" to walk along, or sends whoever does home (wishes). */
+  | { type: 'invite'; at: string }
+  | { type: 'part' }
   /** Goes down into the cave at a mouth in reach, or up out of it (run 3, caves). */
   | { type: 'go-in' }
   | { type: 'go-out' }
@@ -138,7 +143,10 @@ const fail = (reason: string): Result => ({ ok: false, reason });
  */
 export function apply(state: State, action: Action): Result {
   // Walking brings nothing in: it skips the plans and scouts, as it comes many times a second.
-  if (action.type === 'walk') return walk(state, action.dx, action.dy, action.seconds);
+  if (action.type === 'walk') {
+    const walked = walk(state, action.dx, action.dy, action.seconds);
+    return walked.ok ? { ok: true, state: fulfil(walked.state) } : walked;
+  }
   const result = move(state, action);
   return result.ok ? { ok: true, state: settle(deliver(improve(scout(result.state)))) } : result;
 }
@@ -223,6 +231,14 @@ function move(state: State, action: Action): Result {
       const why = cannotGuard(state, action.x, action.y);
       return why ? fail(why) : { ok: true, state: guard(state, action.x, action.y) };
     }
+    case 'invite': {
+      const why = cannotInvite(state, action.at);
+      return why ? fail(why) : { ok: true, state: invite(state, action.at) };
+    }
+    case 'part':
+      return state.companion
+        ? { ok: true, state: { ...state, companion: null } }
+        : fail('Nobody is with you');
     case 'go-in': {
       const why = cannotGoIn(state);
       return why ? fail(why) : { ok: true, state: goIn(state) };
@@ -336,7 +352,10 @@ function remove(state: State, x: number, y: number): Result {
     cause,
     -PEOPLE.standing.remove,
   );
-  return { ok: true, state: BUILDINGS[type].homes ? rehome(after, x, y) : after };
+  return {
+    ok: true,
+    state: BUILDINGS[type].homes ? moveCallings(rehome(after, x, y), x, y) : after,
+  };
 }
 
 /** Rests a building, freeing its helpers, or sends it back to work (SPEC section 12). */
@@ -638,17 +657,19 @@ function walkBelow(state: State, ux: number, uy: number, len: number, seconds: n
  */
 function seeOnFoot(state: State, x: number, y: number): Pick<State, 'reveals' | 'journal'> {
   const [cx, cy] = [Math.round(x), Math.round(y)];
+  // A pathfinder along sees farther.
+  const sees = along(state, 'far') ? WISH.sees : WALK.sees;
   const far = ([rx, ry]: Reveal) => Math.hypot(nearX(rx - cx), ry - cy);
   if (state.reveals.some((r) => far(r) + WALK.revealGap <= r[2])) return state;
-  const near = state.reveals.filter((r) => far(r) <= r[2] + WALK.sees + 1);
+  const near = state.reveals.filter((r) => far(r) <= r[2] + sees + 1);
   const seen = (tx: number, ty: number) =>
     near.some(([rx, ry, r]) => nearX(tx - rx) ** 2 + (ty - ry) ** 2 <= r * r + r);
   const day = clock(state).day;
-  const places = disc(cx, cy, WALK.sees)
+  const places = disc(cx, cy, sees)
     .filter(([tx, ty]) => !seen(tx, ty) && placeAt(state, tx, ty))
     .map(([tx, ty]) => ({ x: tx, y: ty, day, by: 'You' }));
   return {
-    reveals: [...state.reveals, [cx, cy, WALK.sees]],
+    reveals: [...state.reveals, [cx, cy, sees]],
     journal: places.length ? [...state.journal, ...places] : state.journal,
   };
 }

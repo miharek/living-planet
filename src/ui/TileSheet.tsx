@@ -34,6 +34,7 @@ import {
   planReady,
   readyIn,
 } from '../sim/plans';
+import { Residents } from './Residents';
 import { Cost } from './Cost';
 import { cannotGoIn, caveMouthAt, depthOf, downNear, FIREDAMP, mouthNear } from '../sim/caves';
 import { BelowSheet, belowTitle } from './BelowSheet';
@@ -465,6 +466,7 @@ export function TileSheet({ state, tile, notice, act, close, ledger, research }:
           {ground}
         </p>
       )}
+      {index >= 0 && !below && <Residents s={s} x={t.x} y={t.y} act={act} />}
       {body}
       <p class="note" aria-live="polite">
         {notice.value}

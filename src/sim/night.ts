@@ -11,6 +11,7 @@ import { inTown } from './town';
 import type { State } from './state';
 import { phaseAt } from './time';
 import { pilfer } from './watch';
+import { along } from './wishes';
 
 /**
  * The explorer's night (step 3): warmth and fullness. Nothing attacks; the cold and an empty
@@ -78,7 +79,7 @@ export function live(world: State, seconds: number): State {
   const warm = nearWarmth(state);
   const change = warm
     ? NIGHT.warmPerSecond
-    : cold(state)
+    : cold(state) && !along(state, 'stars')
       ? -NIGHT.coldPerSecond
       : NIGHT.dayWarmPerSecond;
   let s: State = {

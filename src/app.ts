@@ -43,6 +43,7 @@ import {
   terrain,
   worldName,
 } from './sim/world';
+import { residents, WISHES } from './sim/wishes';
 import { article, BUILDINGS, builtAt, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
 import { findAt, findHere, placeAt, sightAt, siteOf } from './sim/finds';
@@ -483,6 +484,42 @@ effect(() => {
     ];
   });
   if (lines.length) toasts.value = [...toasts.peek(), ...lines.slice(-3)];
+});
+
+// Who walks along, for their button and to be drawn behind the explorer (sim/wishes.ts).
+const mate = computed(() => {
+  const list = state.value.companion ? people(state.value) : [];
+  const i = list.findIndex((p) => p.along);
+  return i < 0 ? null : { name: list[i]!.name, i };
+});
+const along = computed(() => state.value.companion?.at ?? '');
+effect(() => {
+  view.setMate(along.value !== '');
+  view.setPeople(people(state.peek()));
+});
+// The first people to live here say so, and a wish come true is a moment: both in words.
+const settled = computed(() => residents(state.value).length > 0);
+let empty = !settled.peek();
+effect(() => {
+  if (!settled.value || !empty) return;
+  empty = false;
+  const [a, b] = residents(state.peek());
+  toasts.value = [
+    ...toasts.peek(),
+    `${listOf([a, b].flatMap((r) => (r ? [r.name] : [])))} live here now, each with a wish. Tap their home to ask one along.`,
+  ];
+});
+const callings = computed(() => state.value.callings);
+let answered = callings.peek();
+effect(() => {
+  const now = callings.value;
+  const fresh = Object.values(now).filter((c) => !Object.values(answered).includes(c));
+  answered = now;
+  const lines = fresh.map((c) => {
+    const w = WISHES[c.wish];
+    return `${c.name}'s wish came true at ${c.place}. Now they are ${w.calling}. ${w.gift}`;
+  });
+  if (lines.length) toasts.value = [...lines, ...toasts.peek()];
 });
 
 // Scouts under way walk on the map; the scene carries them on between ticks.
@@ -968,6 +1005,7 @@ render(
     lay,
     visit,
     cave,
+    mate,
   }),
   document.getElementById('ui')!,
 );

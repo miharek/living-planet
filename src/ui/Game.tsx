@@ -46,6 +46,8 @@ interface Props {
   visit: ReadonlySignal<{ town: number; name: string } | null>;
   /** Go in at a cave mouth in reach, or Go out at it from below, or null (run 3, caves). */
   cave: ReadonlySignal<keyof typeof CAVE_MOVES | null>;
+  /** Who walks along: their name and place in the list of people, or null. */
+  mate: ReadonlySignal<{ name: string; i: number } | null>;
 }
 
 /** The world panel, open on one of its tabs, or closed. */
@@ -152,7 +154,7 @@ export function Game(props: Props) {
           panel.value = 'research';
         }}
       />
-      <PersonCard state={state} who={props.who} />
+      <PersonCard state={state} who={props.who} act={act} />
       {/* The one button: never over a sheet, a card or a dialog (docs/PLANET.md section 16). */}
       {main && free && (
         <button class="do card" onClick={main.go}>
@@ -171,6 +173,11 @@ export function Game(props: Props) {
           {near && lead !== 'near' && !near.verb.endsWith('storage is full') && (
             <button class="near card" onClick={props.doNearest}>
               {near.verb}
+            </button>
+          )}
+          {props.mate.value && (
+            <button class="mate card" onClick={() => (props.who.value = props.mate.value!.i)}>
+              With {props.mate.value.name}
             </button>
           )}
           {props.canEat.value && (

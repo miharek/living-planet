@@ -4,9 +4,20 @@ import { article, BUILDINGS, nameOf } from '../sim/buildings';
 import type { Placed, State } from '../sim/state';
 import { workAt } from '../sim/works';
 import { standingFor } from '../sim/people';
+import type { Action } from '../sim/actions';
+import { residents } from '../sim/wishes';
+import { Wish } from './Residents';
 
 /** A person tapped on the map: who they are, where they live and work, and what they're doing. */
-export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<number | null> }) {
+export function PersonCard({
+  state,
+  who,
+  act,
+}: {
+  state: Signal<State>;
+  who: Signal<number | null>;
+  act: (a: Action) => void;
+}) {
   if (who.value === null) return null;
   const s = state.value;
   const p = people(s)[who.value];
@@ -16,7 +27,9 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
   const job = p.job === undefined ? null : nameOf(s.buildings[p.job]!).toLowerCase();
   const home = s.buildings.find((b) => b.x === p.home[0] && b.y === p.home[1]);
   const store = p.store ? name(p.store) : null;
+  const r = residents(s).find((o) => o.at === p.at);
   const doing = {
+    'with you': 'Walking with you.',
     asleep: 'Asleep at home.',
     home: 'At home.',
     idle: p.sulk
@@ -43,6 +56,11 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
         </button>
       </header>
       <p class="status">{doing}</p>
+      {r && (
+        <div class="wish" data-testid="wish">
+          <Wish s={s} r={r} act={act} />
+        </div>
+      )}
       <p
         class={word === 'restless' || word === 'unhappy' ? 'trouble' : 'status'}
         data-testid="person-standing"
@@ -62,7 +80,7 @@ export function PersonCard({ state, who }: { state: Signal<State>; who: Signal<n
       )}
       <p class="why">
         Lives in the {home ? nameOf(home).toLowerCase() : name(p.homeType)}.{' '}
-        {job ? `Works at the ${job}.` : 'Has no work yet.'}
+        {job ? `Works at the ${job}.` : p.along ? 'Their work waits.' : 'Has no work yet.'}
       </p>
     </section>
   );
