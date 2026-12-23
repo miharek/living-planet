@@ -59,6 +59,7 @@ test('a building close by brings the one button, which opens its sheet', async (
   );
   await page.goto('/?hour=12');
   await page.waitForSelector('#scene canvas[data-frames]');
+  await page.getByRole('button', { name: 'Begin' }).click();
   await expect(page.locator('button.do')).toHaveText(/storage is full$/);
   await expect(page.getByRole('button', { name: 'Look closer' })).toHaveCount(0);
   await page.evaluate(() =>
