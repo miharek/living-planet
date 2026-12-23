@@ -1343,3 +1343,17 @@ propely thought out..."
 - A tap finds the way round water and houses. Before, the explorer walked up to the shore and stood
   there. With no way round, a felled tree, stones or a raft are named: the water is the puzzle.
 - A building or a find under the finger comes before a tree whose crown reaches over it.
+
+Run 5, cycle 6: the world waits, and the mouse points at things (2026-12-23)
+
+- The owner: "its still idle game … when i come back i gat resoureces". The world now stands
+  still while the player is away. Before, up to 8 hours ran at once and a report listed what was
+  made. The report, its modal and their tests are gone, as there is nothing to report. `advance`
+  still takes long steps, and its tests still hold. Saves are unchanged. The explorer still comes
+  back rested, with a fresh day of grace.
+- Helpers still work while the game is played. Changing that changes what a town is for, so it is
+  the owner's call.
+- The owner: "i cannot clicck on tree and chop it". A press that slid over 6 px counted as a
+  drag; it is 12 now. The ring marked the ground behind a tree; now the tree or rock itself gets a
+  rim, with a word for what a click does. Hover and click use one rule (`propUnder`, `aimed`).
+- The tree clicked is the one that falls. Which of a patch's stumps show is not saved.

@@ -5,7 +5,6 @@ import { fromSave } from '../../src/save/format';
 import { apply } from '../../src/sim/actions';
 import { idle } from '../../src/sim/buildings';
 import { helpers, advance, rates } from '../../src/sim/economy';
-import { awayReport } from '../../src/sim/explore';
 import { amend, townName, troubleOf } from '../../src/sim/neighbour';
 import { live } from '../../src/sim/night';
 import { chunksAround } from '../../src/sim/planet';
@@ -169,11 +168,11 @@ describe('the watchtower and the guard (run 2, cycle 4)', () => {
       expect(after.time - back.homeSince).toBeGreaterThanOrEqual(DAY_SECONDS);
   });
 
-  it('takes nothing during a long away step, and the away report says none', () => {
+  it('takes nothing during a long away step', () => {
     const before = { ...wronged, time: 4 * DAY_SECONDS };
     const after = step(before, 4 * DAY_SECONDS);
     expect(after.pilfers).toEqual(before.pilfers);
-    expect(JSON.stringify(awayReport(before, after))).not.toMatch(/took/);
+    expect(after.resources).toEqual(before.resources);
   });
 
   it('takes nothing while a guard is posted on a tower', () => {

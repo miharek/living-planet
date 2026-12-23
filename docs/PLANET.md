@@ -50,7 +50,8 @@ made of parts, and the parts lie in the world. Each vehicle reaches places
 that hold parts for the next one: on foot, then a bike, a car, a van, a boat,
 a plane, a rocket. Below the ground are caves, in the seas are wrecks, and
 there is no end of other planets, each unlike any other, many with peoples of
-their own. Your town keeps working while you are away. Its people want
+their own. The world waits for you: it stands
+still while you are away. Its people want
 things, look after their own buildings, vote, can rebel, and can leave to
 found towns of their own. The world behaves like a real one.
 
@@ -87,9 +88,8 @@ section 2 and the matching never-break rules in `CLAUDE.md`:
    build their own towns.
 4. Nothing the player built is lost for good. Things can be damaged and
    repaired. People can leave.
-5. While the player is away, moods may shift and a rebellion may begin, and
-   the away report says so. Nobody attacks and nobody leaves for good until
-   the player has been back for a full game day.
+5. Nothing happens while the player is away. Nobody attacks and nobody leaves
+   for good until the player has been back for a full game day.
 6. Every save of this game loads in every later version.
 
 ## 4. The home planet
@@ -143,7 +143,8 @@ what you can see, you can see. The map fills in where you have been.
   makes their own way over water (the owner, 22 December 2026: "no exploring no
   like minecraft style cutting trees"). Helpers keep the town going besides.
 - Plans can be placed anywhere on screen.
-- While the player is away the character stays put and the town works.
+- While the player is away the whole world stands still: nothing is made, eaten or lost (the
+  owner, 2026-12-23: "its still idle game … when i come back i gat resoureces").
 
 ## 6. Recipes, parts and levels
 
@@ -336,7 +337,7 @@ Rebellion:
 
 - When enough people have been unhappy for long enough, a group forms around
   one of them, with a name and one demand.
-- The player is told at once, and in the away report if they were away.
+- The player is told at once.
 - A rebellion starts as a strike. The group stops work and gathers in the
   open with banners. Their buildings stand idle.
 - It ends when the player meets the demand, talks the leader round (a choice

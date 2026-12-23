@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { toSave } from '../../src/save/format';
-import { placeName } from '../../src/sim/names';
 import { newWorld, type Placed, type State } from '../../src/sim/state';
 import { AROUND, natural } from '../../src/sim/world';
 import { seamBeside } from '../sim/helpers';
@@ -63,10 +62,7 @@ test('below by a seam, a mine is set down from the book, and its sheet says what
   expect(triangles).toBeLessThanOrEqual(600_000);
 });
 
-test('a mine with a store by its mouth sends ore up while away, under a headframe', async ({
-  page,
-  context,
-}) => {
+test('a mine with a store by its mouth stands under a headframe', async ({ page, context }) => {
   const up: State = {
     ...base,
     reveals: [...base.reveals, [mouth.x, mouth.y, 8]],
@@ -82,11 +78,4 @@ test('a mine with a store by its mouth sends ore up while away, under a headfram
   const bare = await context.newPage();
   await open(bare, { ...up, buildings: up.buildings.filter((b) => b.type !== 'mine') });
   expect((await calls(bare))[0]).toBe(n);
-  // Two hours away, the report names the cave.
-  const away = await context.newPage();
-  await open(away, up, Date.now() - 2 * 60 * 60 * 1000);
-  const name = placeName(base, 'cave', mouth.x, mouth.y).replace(/^The /, 'the ');
-  await expect(away.getByRole('dialog')).toContainText(
-    new RegExp(`The mine in ${name} sent up \\d+ (ore|tin)\\.`),
-  );
 });

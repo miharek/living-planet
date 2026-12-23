@@ -311,7 +311,7 @@ test('a building with no free helper is said to stand idle, before and after', a
   expect(idle(await current(page))).toEqual([true]);
 });
 
-test('a reload keeps the world, and a later return reports the time away', async ({ page }) => {
+test('a reload keeps the world, and two hours away change nothing', async ({ page }) => {
   await open(page, 8, false);
   const { moves } = grow(1, ['hut', 'woodcutter']);
   await page.evaluate((list) => list.forEach((m) => (window as unknown as Hooks).act(m)), moves);
@@ -322,30 +322,18 @@ test('a reload keeps the world, and a later return reports the time away', async
   await page.waitForSelector('#scene canvas[data-frames]');
   expect(await crew(page)).toBe('1/2');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const wood = (await current(page)).resources.wood;
-  expect(wood).toBeGreaterThanOrEqual(15);
+  const left = await current(page);
+  expect(left.resources.wood).toBeGreaterThanOrEqual(15);
 
   await page.goto('about:blank');
   await page.clock.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
   await page.goto('/');
-  const report = page.getByRole('dialog', { name: 'While you were away' });
-  await expect(report).toContainText('2 h went by, and 15 nights passed.');
-  // The woodcutter keeps 2 hours of its table output (Review 15), and the forest beside it may
-  // make it faster, so the store may fill: the store holds what was there plus what the
-  // report says was gained, up to the cap.
-  const gained = Number((await report.textContent())!.match(/\+(\d+) wood/)![1]);
-  expect(gained).toBeGreaterThan(300);
-  await report.getByRole('button', { name: 'Carry on' }).click();
-  await expect(report).toHaveCount(0);
-  const cap = 150 + 8 * 120;
-  expect((await current(page)).resources.wood).toBeCloseTo(
-    Math.min(cap, Math.floor(wood) + gained),
-    -2,
-  );
-  // The ledger says the same.
-  await page.locator('.title-card').click();
-  await page.getByRole('button', { name: 'Ledger' }).click();
-  await expect(page.locator('.ledger tbody tr').first()).toContainText('1.1k');
+  await page.waitForSelector('#scene canvas[data-frames]');
+  // The world stood still: no report, and only the moments played since are on the clock.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const back = await current(page);
+  expect(back.time - left.time).toBeLessThan(30);
+  expect(back.resources.wood - left.resources.wood).toBeLessThan(30);
 });
 
 test('resting a building frees its helper for one that stands idle', async ({ page }) => {

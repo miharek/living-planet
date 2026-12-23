@@ -11,7 +11,7 @@ import { play } from '../sim/bot';
 import { centre, open } from './helpers';
 
 // `npm run shots`: a grown world at phone and desktop size, midday and night, plus the start,
-// the intro, the world panel and the away report, into screenshots/.
+// the intro and the world panel, into screenshots/.
 const sizes = {
   phone: {
     viewport: { width: 390, height: 844 },
@@ -212,12 +212,5 @@ test.describe('phone', () => {
     await page.locator('.title-card').tap();
     await page.getByRole('button', { name: 'Journal' }).tap();
     await page.screenshot({ path: 'screenshots/phone-journal.png' });
-  });
-
-  test('away report', async ({ page }) => {
-    const early = play(1, 4).state;
-    await openSaved(page, at(early, 10), Date.now() - (3 * 60 + 17) * 60 * 1000);
-    await page.waitForSelector('[role=dialog]');
-    await page.screenshot({ path: 'screenshots/phone-away.png' });
   });
 });

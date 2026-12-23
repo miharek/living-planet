@@ -8,6 +8,7 @@ import {
   Color,
   CylinderGeometry,
   DirectionalLight,
+  BackSide,
   DoubleSide,
   Fog,
   HemisphereLight,
@@ -73,8 +74,15 @@ import { buildTerrain, type TerrainCache } from './terrain';
 /** A raised landmark grows a little taller each level; an upgraded building grows more. */
 const tall = (b: Placed) =>
   1 + (BUILDINGS[b.type].unique ? 0.12 : 0.3) * Math.min((b.level ?? 1) - 1, 5);
-/** A tap on a tree this near the character counts: how tall it is at size 1, and its half width as a share of that. */
-const TREE_TAP = { within: 14, tall: 0.75, wide: 0.28 };
+/** A tree or rock this near the character can be pointed at, in cells. */
+const PROP_REACH = 14;
+/** How tall each stands at size 1, and its half width as a share of that; `tip` is that at the top. */
+const PROP_SHAPE = {
+  round: { tall: 0.75, wide: 0.34, tip: 0.24 },
+  pine: { tall: 0.75, wide: 0.32, tip: 0.06 },
+  peak: { tall: 0.9, wide: 0.5, tip: 0.08 },
+  stones: { tall: 0.24, wide: 1.4, tip: 0.8 },
+};
 /** A kind standing this many times or fewer is drawn in the merged mesh, not instanced. */
 const FEW = 4;
 const wide = (b: Placed) => (BUILDINGS[b.type].unique ? 1 : 1 + 0.08 * ((b.level ?? 1) - 1));
@@ -290,8 +298,18 @@ interface Standing {
   color: Color;
 }
 
-/** A tree as a tap finds it: its foot, its size and its cell. */
-type Trunk = Pick<Standing, 'x' | 'y' | 'z' | 's'> & { cell: { x: number; y: number } };
+/** A tree or a rock as the mouse or a finger finds it: its foot, its size, its cell, how it lies. */
+interface Prop {
+  x: number;
+  y: number;
+  z: number;
+  s: number;
+  shape: keyof typeof PROP_SHAPE;
+  cell: { x: number; y: number };
+  matrix: Matrix4;
+  /** A tree: which of its cell's trees it is, those already down before it, and how it falls. */
+  tree?: { i: number; gone: number[]; falls: Standing };
+}
 
 interface Batch {
   geometry: BufferGeometry;
@@ -396,10 +414,14 @@ export interface WorldView {
    */
   setCave(cave: CaveView | null): void;
   /** Highlights a tile, or nothing. */
+  /** Lights the tree or rock being cut; false if there is none to light. */
+  work(at: { x: number; y: number } | null): boolean;
   select(tile: { x: number; y: number } | null): void;
   /** Where the ground at a tile's centre shows on the canvas, in CSS pixels. */
   /** Where a cell's ground, or a point `lift` above it, shows on screen. */
   screenOf(x: number, y: number, lift?: number): { x: number; y: number };
+  /** The trees and rocks drawn, each by its middle on screen, for tests. */
+  props(): { id: string; x: number; y: number; shape: string }[];
   /** Walks the character by these places in turn, or no further (none). The stick and keys end it. */
   goTo(path: { x: number; y: number }[]): void;
   /** Whether the character is on the way to a place. */
@@ -457,12 +479,17 @@ export function createScene(
   container: HTMLElement,
   seed: number,
   origin: { x: number; y: number },
-  onTap: (tile: { x: number; y: number } | null, tree: { x: number; y: number } | null) => void,
+  onTap: (tile: { x: number; y: number } | null, prop: { x: number; y: number } | null) => void,
   moving = true,
   /** Gets the index of a person tapped, in the list given to setPeople. */
   onPerson: (index: number) => void = () => undefined,
   /** The nearest-thing button's key, E or Enter on the map, was pressed. */
   onAction: (down: boolean) => void = () => undefined,
+  /** What a click there would do, for the word by the mouse, or null. */
+  onHover: (
+    tile: { x: number; y: number } | null,
+    prop: { x: number; y: number } | null,
+  ) => string | null = () => null,
 ): WorldView {
   // The stencil lets the mist draw only where no land was drawn.
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true });
@@ -566,7 +593,7 @@ export function createScene(
   const center = new Vector3();
   // Trees sway a little, more at the top, each to its own beat (REWORK R4).
   const swaying = solid(new MeshLambertMaterial({ vertexColors: true }));
-  swaying.onBeforeCompile = (shader) => {
+  const sway: Material['onBeforeCompile'] = (shader) => {
     shader.uniforms.uTime = time;
     shader.vertexShader =
       'uniform float uTime;\n' +
@@ -576,14 +603,30 @@ export function createScene(
         #ifdef USE_INSTANCING
           vec3 rootAt = instanceMatrix[3].xyz;
         #else
-          vec3 rootAt = vec3(0.0);
+          vec3 rootAt = modelMatrix[3].xyz;
         #endif
         float swayBy = sin(uTime * 1.2 + rootAt.x * 1.7 + rootAt.z * 1.3) * 0.05 * max(position.y, 0.0);
         transformed.x += swayBy;
         transformed.z += swayBy * 0.6;`,
       );
   };
+  swaying.onBeforeCompile = sway;
   dress(swaying);
+  // The tree or rock under the mouse gets a bright rim: its own shape, a little larger, from inside.
+  const rims = {
+    sways: solid(new MeshBasicMaterial({ color: '#FFF4C2', side: BackSide })),
+    still: solid(new MeshBasicMaterial({ color: '#FFF4C2', side: BackSide })),
+  };
+  rims.sways.onBeforeCompile = sway;
+  const rim = new Mesh<BufferGeometry, Material>(new BufferGeometry(), rims.still);
+  rim.matrixAutoUpdate = false;
+  rim.frustumCulled = false;
+  rim.visible = false;
+  scene.add(rim);
+  const word = document.createElement('div');
+  word.className = 'aim';
+  word.hidden = true;
+  container.append(word);
   // Soft cloud shadows drift across the ground.
   const clouds = { value: 0 };
   const groundMaterial = solid(new MeshLambertMaterial({ vertexColors: true }));
@@ -652,6 +695,7 @@ export function createScene(
     queued = false;
     const gliding = placeMe(t);
     const cutting = placeCuts(t);
+    if (gliding) rehover();
     if (walkersNow.length && flowing()) placeWalkers();
     if (peopleNow.length && flowing()) placePeople();
     if (flowing()) placeLife();
@@ -727,37 +771,84 @@ export function createScene(
   }
 
   /**
-   * The cell of the tree drawn under a point, the frontmost if several are, or null: a tree
-   * stands well above its cell, so the ground behind its crown is not what was tapped.
+   * The tree or rock drawn under a point, the frontmost if several are, or null: it stands
+   * well above its cell, so the ground behind its crown is not what was meant.
    */
-  function treeUnder(px: number, py: number): { x: number; y: number } | null {
+  function propUnder(px: number, py: number): Prop | null {
     if (below) return null;
-    let best: { x: number; y: number } | null = null;
+    let best: Prop | null = null;
     let front = -Infinity;
     const { clientWidth: w, clientHeight: h } = renderer.domElement;
     const { from, dir } = view.rayAt(w / 2, h / 2);
-    for (const t of trunks) {
+    for (const t of propsNow) {
       // Behind the camera a point still projects onto the screen, mirrored.
       if ((t.x - from.x) * dir.x + (t.y - from.y) * dir.y + (t.z - from.z) * dir.z < 0.5) continue;
-      if (Math.hypot(t.x - meTarget.x, t.z - meTarget.y) > TREE_TAP.within) continue;
+      if (Math.hypot(t.x - meTarget.x, t.z - meTarget.y) > PROP_REACH) continue;
+      const shape = PROP_SHAPE[t.shape];
       const foot = view.screenOf(t.x, t.z, t.y);
-      const top = view.screenOf(t.x, t.z, t.y + TREE_TAP.tall * t.s);
+      const top = view.screenOf(t.x, t.z, t.y + shape.tall * t.s);
       const tall = foot.y - top.y;
-      if (py > foot.y + 4 || py < top.y || Math.abs(px - foot.x) > tall * TREE_TAP.wide) continue;
-      if (foot.y <= front) continue;
-      [best, front] = [t.cell, foot.y];
+      const up = (foot.y - py) / tall;
+      if (py > foot.y + 4 || up > 1 || foot.y <= front) continue;
+      const half = shape.wide + (shape.tip - shape.wide) * Math.max(0, up);
+      if (Math.abs(px - foot.x) > tall * half) continue;
+      [best, front] = [t, foot.y];
     }
     return best;
   }
 
-  const hoverAt = (tile: { x: number; y: number } | null) => {
-    renderer.domElement.style.cursor = tile ? 'pointer' : '';
-    if (tile?.x === hoverTile?.x && tile?.y === hoverTile?.y) return;
-    hoverTile = tile;
-    hovered.visible = tile !== null;
-    if (tile) shapeRing(hovered, tile);
+  /** The mouse, while it is over the world with no button down. */
+  let mouse: { x: number; y: number } | null = null;
+  const crowns = {
+    round: models.crown(),
+    pine: models.pineCrown(),
+    peak: models.peak(),
+    stones: models.rocks(),
+  };
+  /** The tree or rock being cut: the next to fall in its cell. */
+  let work: { x: number; y: number } | null = null;
+  const worked = () => {
+    if (!work || below) return null;
+    const [x, y] = [work.x, work.y];
+    const next = standing.get(key(x, y));
+    return (
+      propsNow.find(
+        (p) => p.cell.x === x && p.cell.y === y && (!p.tree || p.tree.falls === next),
+      ) ?? null
+    );
+  };
+  /** Marks what a click would act on: the tree or rock itself, or a ring on open ground. */
+  const hoverAt = (at: { x: number; y: number } | null) => {
+    mouse = at;
+    const tile = at && !globeOpen ? cellAt(at.x, at.y) : null;
+    const prop = at && !globeOpen ? propUnder(at.x, at.y) : null;
+    const says = tile || prop ? onHover(tile, prop?.cell ?? null) : null;
+    // Something with a sheet of its own under the mouse comes first (app.ts, aimed).
+    const pointed = prop && (says === 'Chop' || says === 'Break') ? prop : null;
+    const lit = pointed ?? worked();
+    renderer.domElement.style.cursor = tile || prop ? 'pointer' : '';
+    word.hidden = !says;
+    if (at && says) {
+      if (word.textContent !== says) word.textContent = says;
+      word.style.transform = `translate(${at.x + 16}px, ${at.y + 18}px)`;
+    }
+    const ring = pointed ? null : tile;
+    if (lit?.matrix === rimmed && ring?.x === hoverTile?.x && ring?.y === hoverTile?.y) return;
+    rimmed = lit?.matrix;
+    rim.visible = !!lit;
+    if (lit) {
+      rim.geometry = crowns[lit.shape];
+      rim.material = lit.tree ? rims.sways : rims.still;
+      rim.matrix.copy(lit.matrix).scale(new Vector3(1.05, 1.03, 1.05));
+    }
+    hoverTile = ring;
+    hovered.visible = ring !== null;
+    if (ring) shapeRing(hovered, ring);
     requestRender();
   };
+  let rimmed: Matrix4 | undefined;
+  /** The land or the view moved under a mouse that did not. */
+  const rehover = () => hoverAt(mouse);
 
   // Walking: the thumb stick, the keys held, or a place double tapped, in that order.
   let stick = { x: 0, y: 0 };
@@ -820,8 +911,8 @@ export function createScene(
     },
     zoom,
     doubleTap(px, py) {
-      // The first tap already sent them on their way.
-      if (globeOpen || !land || walkTo) return;
+      // The first tap already sent them on their way, or to work: quick clicks on a tree chop it.
+      if (globeOpen || !land || walkTo || propUnder(px, py)) return;
       way = [];
       const { from, dir } = view.rayAt(px, py);
       // Below, the floor is level: walk to where the ray meets it.
@@ -854,10 +945,21 @@ export function createScene(
         .filter((c) => c.d <= c.r && c.d < toMiddle)
         .sort((a, b) => a.d - b.d)[0];
       if (near) onPerson(near.i);
-      else onTap(cell, treeUnder(px, py));
+      else {
+        const prop = propUnder(px, py);
+        if (prop?.tree) {
+          // The tree clicked is the next to fall in its cell.
+          const { i, gone, falls } = prop.tree;
+          const k = key(prop.cell.x, prop.cell.y);
+          picked.set(k, [...gone, i]);
+          standing.set(k, falls);
+        }
+        onTap(cell, prop?.cell ?? null);
+        rehover();
+      }
     },
     hover(px, py) {
-      if (!globeOpen) hoverAt(cellAt(px, py));
+      hoverAt({ x: px, y: py });
     },
     leave: () => hoverAt(null),
   });
@@ -1509,8 +1611,14 @@ export function createScene(
   const mateAt = new Vector2(NaN, NaN);
   // The next tree to fall in each cell of the drawn forest, and what a falling one is made of.
   let standing = new Map<string, Standing>();
-  /** Every tree drawn, with the cell it grows on, for taps. */
-  let trunks: Trunk[] = [];
+  /** Every tree and rock drawn, with its cell, for the mouse and taps. */
+  let propsNow: Prop[] = [];
+  /**
+   * The trees picked in each cell, in order: the one clicked is the one that falls.
+   * shortcut: not saved, so after a reload other stumps of the same patch may show; save it
+   * when that is noticed.
+   */
+  const picked = new Map<string, number[]>();
   const fallen = { round: models.crown(), pine: models.pineCrown() };
   const tints = new Map<string, MeshLambertMaterial>();
   const tinted = (color: Color) => {
@@ -1732,9 +1840,11 @@ export function createScene(
       cutNow,
       built,
       around,
+      picked,
     );
     standing = props.standing;
-    trunks = props.trunks;
+    propsNow = props.props;
+    rehover();
     shakes.length = 0;
     landMeshes = [ground, walls, water, ...props.batches.map((b) => instanced(b, around))];
     scene.add(...landMeshes);
@@ -2117,6 +2227,12 @@ export function createScene(
 
   return {
     screenOf,
+    props: () =>
+      propsNow.map((p) => ({
+        id: `${p.x.toFixed(3)},${p.z.toFixed(3)}`,
+        shape: p.shape,
+        ...view.screenOf(p.x, p.z, p.y + PROP_SHAPE[p.shape].tall * p.s * 0.5),
+      })),
     intent,
     goTo(path) {
       [walkTo = null, ...way] = path;
@@ -2395,6 +2511,12 @@ export function createScene(
       if (globeOpen) globe.setPlaces(home, { x: home.x + meTarget.x, y: home.y + meTarget.y }, h);
       requestRender();
     },
+    work(at) {
+      work = at;
+      rehover();
+      // A place with no tree or rock of its own, as water, gets the ring.
+      return !!worked();
+    },
     select(tile) {
       chosen = tile;
       highlight.visible = tile !== null;
@@ -2440,6 +2562,8 @@ function layout(
   built: Set<string>,
   /** The middle of the drawn land: grass stands up only near it. */
   around: { x: number; y: number },
+  /** The trees to go down first in a cell, by which of its trees they are. */
+  picked: Map<string, number[]>,
 ) {
   const C = SEASON_COLORS[season];
   const smooth = dress(solid(new MeshLambertMaterial({ vertexColors: true })));
@@ -2523,7 +2647,7 @@ function layout(
     );
   }
   const standing = new Map<string, Standing>();
-  const trunks: Trunk[] = [];
+  const props: Prop[] = [];
   const open = new Set(tiles.map((t) => `${t.x},${t.y}`));
   const center = new Vector3();
   const plain = new Color(1, 1, 1);
@@ -2564,6 +2688,9 @@ function layout(
       });
       // The cell's trees go down in turn, shared over the pieces it holds.
       const gone = used ? trees.length : Math.floor((down * trees.length) / CUT.forest.pieces);
+      const first = picked.get(`${x},${y}`) ?? [];
+      const rank = (i: number) => (first.includes(i) ? first.indexOf(i) : 9 + i);
+      trees.sort((a, b) => rank(a.i) - rank(b.i));
       trees.forEach(({ i, tx, tz, gy }, n) => {
         const s = 0.8 + 0.35 * r(12 + i);
         const pine = r(16 + i) < 0.45;
@@ -2576,9 +2703,13 @@ function layout(
         const hue = pine ? C.pine : C.crowns[Math.floor(r(32 + i) * C.crowns.length)]!;
         const color = new Color(hue).multiplyScalar(0.94 + 0.12 * r(36 + i));
         (pine ? pines : round).colors.push(color);
-        if (n >= gone) trunks.push({ x: tx, y: gy, z: tz, s, cell: { x, y } });
-        if (n === gone)
-          standing.set(`${x},${y}`, { x: tx, y: gy - 0.02, z: tz, s, turn, pine, color });
+        const falls = { x: tx, y: gy - 0.02, z: tz, s, turn, pine, color };
+        props.push({
+          ...{ x: tx, y: gy, z: tz, s, shape: pine ? 'pine' : 'round', cell: { x, y } },
+          matrix: (pine ? pines : round).matrices.at(-1)!,
+          tree: { i, gone: trees.slice(0, gone).map((t) => t.i), falls },
+        });
+        if (n === gone) standing.set(`${x},${y}`, falls);
       });
     } else if (kind === 'rock' && !built.has(`${x},${y}`)) {
       // A vein shows as a boulder stained copper or rust (step 4, machines).
@@ -2599,14 +2730,22 @@ function layout(
         ([dx, dy]) =>
           !open.has(`${x + dx!},${y + dy!}`) || land.ground(x + dx!, y + dy!) <= h + 0.01,
       );
-      if (summit) put(peaks, x, h - 0.04, y, r(3) * 6.28, (0.62 + 0.15 * r(4)) * size);
+      const rock = (shape: 'peak' | 'stones', tx: number, ty: number, tz: number, s: number) => {
+        const b = shape === 'peak' ? peaks : stones;
+        put(b, tx, ty, tz, r(3) * 6.28, s);
+        if (used) return;
+        props.push({
+          ...{ x: tx, y: ty, z: tz, s, shape, cell: { x, y } },
+          matrix: b.matrices.at(-1)!,
+        });
+      };
+      if (summit) rock('peak', x, h - 0.04, y, (0.62 + 0.15 * r(4)) * size);
       else if (r(2) < 0.5)
-        put(
-          stones,
+        rock(
+          'stones',
           x + (r(5) - 0.5) * 0.3,
           land.ground(x, y) - 0.02,
           y + (r(6) - 0.5) * 0.3,
-          r(3) * 6.28,
           (0.8 + 0.3 * r(4)) * size,
         );
     }
@@ -2629,5 +2768,5 @@ function layout(
   // Every batch gets instance colours so all share one material setup; props stay as painted.
   for (const b of all) while (b.colors.length < b.matrices.length) b.colors.push(plain);
   const radius = Math.max(...tiles.map((t) => Math.hypot(t.x - center.x, t.y - center.z))) + 1.5;
-  return { batches: all.filter((b) => b.matrices.length > 0), center, radius, standing, trunks };
+  return { batches: all.filter((b) => b.matrices.length > 0), center, radius, standing, props };
 }

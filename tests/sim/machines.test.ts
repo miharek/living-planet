@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  AWAY_CAP_SECONDS,
-  BASE_CAP,
-  BUILDING_NUMBERS,
-  GATHER,
-  MACHINES,
-  TOOLS,
-} from '../../src/balance';
+import { BASE_CAP, BUILDING_NUMBERS, GATHER, MACHINES, TOOLS } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
 import { BUILDINGS, caps } from '../../src/sim/buildings';
 import { advance } from '../../src/sim/economy';
-import { awayReport } from '../../src/sim/explore';
 import { HAND, nearestGather } from '../../src/sim/gather';
 import { linked, machineWhy, veinAt, VEINS } from '../../src/sim/machines';
 import { missing } from '../../src/sim/recipes';
@@ -172,13 +164,11 @@ describe('machines', () => {
     expect(machineWhy(full, 0)).toMatch(/full/);
   });
 
-  it('run while the player is away, within capacity, and the report counts what they made', () => {
+  it('run for hours, within capacity', () => {
     const s = world(100, drillAt(true));
     const rich500 = { ...s, resources: { ...s.resources, ore: 0, wood: caps(s).wood } };
-    const after = advance(rich500, AWAY_CAP_SECONDS);
+    const after = advance(rich500, 8 * 3600);
     expect(after.resources.ore).toBeCloseTo(caps(after).ore, 5);
-    const report = awayReport(rich500, after);
-    expect(report.machined.ore).toBeGreaterThan(0);
   });
 
   it('make metal known once a furnace stands', () => {

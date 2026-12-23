@@ -523,12 +523,12 @@ export const SPENT_MOST = 64;
 /** Exploring (SPEC section 14): supplies cost `base + step * floor(distance / every)`. */
 export const EXPLORE = { base: 4, step: 2, every: 4, radius: 2 };
 
-/** Time away is capped at 8 hours (SPEC section 13). */
-export const AWAY_CAP_SECONDS = 8 * 60 * 60;
-
-/** How often the world is saved while it runs, and the shortest absence that gets a report. */
+/** How often the world is saved while it runs. */
 export const AUTOSAVE_SECONDS = 5;
-export const AWAY_REPORT_MIN_SECONDS = 60;
+/** A longer gap than this between two steps was not played: the world stood still. */
+export const PLAY_GAP_SECONDS = 5;
+/** The shortest absence the explorer comes back rested from. */
+export const AWAY_SECONDS = 60;
 
 /** Game days in each season; a year is four seasons (SPEC section 13a). */
 export const DAYS_PER_SEASON = 3;

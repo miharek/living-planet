@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_REPORT_MIN_SECONDS, DAY_SECONDS, NIGHT, START_HOUR, WALK } from '../../src/balance';
+import { AWAY_SECONDS, DAY_SECONDS, NIGHT, START_HOUR, WALK } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
 import { cold, live, localHour, nearWarmth, worn } from '../../src/sim/night';
 import { W } from '../../src/sim/planet';
@@ -131,7 +131,7 @@ describe('the night', () => {
 
   it('drains nothing while the player is away: the explorer rests and comes back whole', () => {
     const s = at(body(standOn(rich(), 5, 0), 0.2, 0.1), 23);
-    const back = live({ ...s, time: s.time + AWAY_REPORT_MIN_SECONDS }, AWAY_REPORT_MIN_SECONDS);
+    const back = live({ ...s, time: s.time + AWAY_SECONDS }, AWAY_SECONDS);
     expect(back.body).toEqual({ warmth: 1, fullness: 1 });
     expect(back.me).toEqual(s.me);
     expect(back.resources).toEqual(s.resources);

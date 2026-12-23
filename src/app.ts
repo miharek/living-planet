@@ -5,8 +5,7 @@ import {
   BAG,
   BUILDING_NUMBERS,
   AUTOSAVE_SECONDS,
-  AWAY_CAP_SECONDS,
-  AWAY_REPORT_MIN_SECONDS,
+  PLAY_GAP_SECONDS,
   CAVES,
   CUT,
   CUTTING,
@@ -31,8 +30,8 @@ import {
   type Action,
 } from './sim/actions';
 import { advance, effectiveRates, wellFed } from './sim/economy';
-import { awayReport, type AwayReport } from './sim/explore';
-import { cannotEat, dawnCame, live, localHour, worn } from './sim/night';
+import { resume } from './sim/away';
+import { cannotEat, dawnCame, localHour, worn } from './sim/night';
 import { glowAt } from './render/lighting';
 import { newWorld, type State } from './sim/state';
 import { clock, nights, season } from './sim/time';
@@ -139,20 +138,17 @@ function freshWorld(): State {
   return advance(world, ((((startHour - START_HOUR) % 24) + 24) % 24) * (DAY_SECONDS / 24));
 }
 
-/** The saved world advanced by the time away, or a fresh one, and what to tell the player. */
-async function load(): Promise<{ world: State; report: AwayReport | null; notice: string | null }> {
+/** The saved world as it was left, or a fresh one, and what to tell the player. */
+async function load(): Promise<{ world: State; notice: string | null }> {
   const raw = fresh ? null : await readSave();
-  if (raw == null) return { world: freshWorld(), report: null, notice: null };
+  if (raw == null) return { world: freshWorld(), notice: null };
   try {
     const saved = fromSave(raw);
-    const away = Math.min(Math.max(0, (Date.now() - saved.savedAt) / 1000), AWAY_CAP_SECONDS);
-    const world = live(advance(saved.state, away), away);
-    const report = away >= AWAY_REPORT_MIN_SECONDS ? awayReport(saved.state, world) : null;
-    return { world, report, notice: null };
+    return { world: resume(saved.state, (Date.now() - saved.savedAt) / 1000), notice: null };
   } catch (e) {
     keepUnreadable(raw);
     const notice = `${(e as Error).message}. A new world has begun, and the old save is kept.`;
-    return { world: freshWorld(), report: null, notice };
+    return { world: freshWorld(), notice };
   }
 }
 
@@ -166,7 +162,6 @@ const job = signal<{ x: number; y: number } | null>(null);
 /** A person tapped on the map, by their place in the list of people. */
 const who = signal<number | null>(null);
 const notice = signal<string | null>(null);
-const report = signal(loaded.report);
 const toasts = signal<string[]>(loaded.notice ? [loaded.notice] : []);
 const pops = signal<Pop[]>([]);
 const settings = signal(loadSettings());
@@ -381,7 +376,7 @@ const view = createScene(
   document.getElementById('scene')!,
   state.value.seed,
   state.value.origin,
-  (tile, tree) => tapped(tile, tree),
+  (tile, prop) => tapped(tile, prop),
   // Stopped time in tests stops the water too, so frames come only when something changes.
   !still,
   (i) => {
@@ -389,6 +384,7 @@ const view = createScene(
     selected.value = null;
   },
   (down) => press(down),
+  (tile, prop) => aimWord(tile, prop),
 );
 // Escape closes the tile sheet; an open dialog handles its own Escape.
 addEventListener('keydown', (e) => {
@@ -401,10 +397,11 @@ if (hooks)
     act,
     screenOf: view.screenOf,
     zoom: view.zoom,
+    props: view.props,
     peek: () => state.peek(),
   });
 
-// A landmark is a moment: said when it stands, whether its plan finished now or while away.
+// A landmark is a moment: said when it stands, however its plan was finished.
 const buildings = computed(() => state.value.buildings);
 let standing = new Set(buildings.peek().map((b) => b.type));
 effect(() => {
@@ -415,7 +412,7 @@ effect(() => {
   if (told.length) toasts.value = [...toasts.peek(), ...told];
 });
 
-// Each insight gets a toast as it is found; those found while away are in the report. Only
+// Each insight gets a toast as it is found; only
 // what it unlocks is said with it: numbers stay off the main screen (screen rule 2).
 const insights = computed(() => state.value.insights);
 let known = insights.peek();
@@ -608,7 +605,7 @@ const age = computed(() => state.value.age);
 let lastAge = age.peek();
 effect(() => {
   const next = age.value;
-  if (next !== lastAge && !report.peek())
+  if (next !== lastAge)
     toasts.value = [
       ...toasts.peek(),
       `Your world has entered ${AGE_NAMES[next as Age]}. ${ageText(state.peek(), true)}`.trim(),
@@ -619,12 +616,12 @@ effect(() => {
 // Whether this season's food and firewood warnings have been given; the season turning resets them.
 let warned = false;
 let warnedWood = false;
-// A toast when the season turns while playing; the away report covers the rest.
+// A toast when the season turns.
 const now = computed(() => season(state.value));
 let lastSeason = now.peek();
 effect(() => {
   const next = now.value;
-  if (next !== lastSeason && !report.peek())
+  if (next !== lastSeason)
     toasts.value = [
       ...toasts.peek(),
       seasonNews(next, wellFed(state.peek()), state.peek().age as Age),
@@ -1014,7 +1011,36 @@ const hasSheet = (s: State, x: number, y: number) => {
  * is cut down, water is fished, anywhere else is walked to. Below, and while building, a tap
  * chooses the cell as before.
  */
-function tapped(tile: { x: number; y: number } | null, tree: { x: number; y: number } | null) {
+type Cell = { x: number; y: number };
+
+/** The cell a click is for: a building or a find comes before a tree or a rock in front of it. */
+function aimed(s: State, tile: Cell | null, prop: Cell | null): Cell | null {
+  const thing = tile && hasSheet(s, tile.x, tile.y);
+  return placing.peek() || depthOf(s) || thing ? tile : (prop ?? tile);
+}
+
+/** What a click would do, said by the mouse; null when nothing need be said. */
+function aimWord(tile: Cell | null, prop: Cell | null): string | null {
+  const s = state.peek();
+  const at = aimed(s, tile, prop);
+  if (!at || depthOf(s) || selected.peek()) return null;
+  const what = placing.peek();
+  if (what)
+    return what === 'look'
+      ? 'Look'
+      : (canBuild(s, what, at.x, at.y) ?? `Put the ${BUILDINGS[what].name.toLowerCase()} here`);
+  if (hasSheet(s, at.x, at.y)) {
+    const b = s.buildings[builtAt(s, at.x, at.y)];
+    return b && !BUILDINGS[b.type].laid ? BUILDINGS[b.type].name : 'Look closer';
+  }
+  if (s.riding) return 'Ride here';
+  const kind = kindAt(s, at.x, at.y);
+  if (isSpent(s, at.x, at.y) || groundNote(s, at.x, at.y, kind)) return 'Walk here';
+  if (kind === 'water') return crossed(s, at.x, at.y) ? 'Walk here' : 'Fish';
+  return kind === 'forest' ? 'Chop' : cuttable(kind) ? 'Break' : 'Walk here';
+}
+
+function tapped(tile: Cell | null, prop: Cell | null) {
   who.value = null;
   notice.value = null;
   job.value = null;
@@ -1025,9 +1051,7 @@ function tapped(tile: { x: number; y: number } | null, tree: { x: number; y: num
     if (tile) put(what, tile.x, tile.y);
     return;
   }
-  // A building or a find under the finger comes before a tree whose crown reaches over it.
-  const thing = tile && hasSheet(s, tile.x, tile.y);
-  const at = placing.peek() || depthOf(s) || thing ? tile : (tree ?? tile);
+  const at = aimed(s, tile, prop);
   if (!at || placing.peek() || depthOf(s) || hasSheet(s, at.x, at.y)) {
     selected.value = at;
     return;
@@ -1223,22 +1247,24 @@ effect(() => {
   view.setFinds(list);
 });
 effect(() => view.setShadows(settings.value.shadows));
-effect(() => view.select(selected.value ?? job.value));
+effect(() => {
+  const lit = view.work(job.value);
+  view.select(selected.value ?? (lit ? null : job.value));
+});
 
 // The loop: production and the clock about twice a second, a save every few seconds. While
-// the tab is hidden nothing runs; on return the gap is advanced at once, as on a reload.
+// the tab is hidden nothing runs and the world stands still, as it does while the page is closed.
 let last = Date.now();
 let lastSave = last;
 setInterval(() => {
   if (document.hidden || still) return;
   const now = Date.now();
-  const seconds = Math.min((now - last) / 1000, AWAY_CAP_SECONDS);
+  const seconds = (now - last) / 1000;
   last = now;
   const before = state.value;
-  state.value = live(advance(before, seconds), seconds);
-  if (seconds >= AWAY_REPORT_MIN_SECONDS) report.value = awayReport(before, state.value);
+  state.value = resume(before, seconds);
   // A worn-out night ends at dawn, rested by the fire or at home.
-  else if (worn(before) && dawnCame(state.value, seconds)) {
+  if (seconds <= PLAY_GAP_SECONDS && worn(before) && dawnCame(state.value, seconds)) {
     const { me } = state.value;
     const byFire = me.x !== 0 || me.y !== 0;
     toasts.value = [
@@ -1264,7 +1290,6 @@ render(
     placing,
     who,
     notice,
-    report,
     toasts,
     pops,
     intro,

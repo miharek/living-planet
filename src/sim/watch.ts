@@ -1,4 +1,4 @@
-import { AWAY_REPORT_MIN_SECONDS, TOWNS, WATCH } from '../balance';
+import { AWAY_SECONDS, TOWNS, WATCH } from '../balance';
 import { BUILDINGS, level } from './buildings';
 import { hash2 } from './hash';
 import { grievance, townName, troubleOf } from './neighbour';
@@ -41,13 +41,13 @@ export function guard(state: State, x: number, y: number): State {
 }
 
 /**
- * Run with the explorer's clock after each step of `seconds`. A step as long as an away report
+ * Run with the explorer's clock after each step of `seconds`. A step of `AWAY_SECONDS` or more
  * is a return home: nothing is taken, and the day of grace starts again. Otherwise, a full day
  * after the last return, at night, at most once a night and only while no guard is posted, a
  * town whose market is closed may take a share of one store, said with its cause.
  */
 export function pilfer(state: State, seconds: number): State {
-  if (seconds >= AWAY_REPORT_MIN_SECONDS) return { ...state, homeSince: state.time };
+  if (seconds >= AWAY_SECONDS) return { ...state, homeSince: state.time };
   if (state.time - state.homeSince < WATCH.home || state.guards.length) return state;
   const { day, hour } = clock(state);
   if (phaseAt(hour) !== 'night') return state;

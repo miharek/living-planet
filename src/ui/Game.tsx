@@ -3,13 +3,10 @@ import { useRef } from 'preact/hooks';
 import type { Settings } from '../save/settings';
 import type { importText } from '../save/transfer';
 import type { Action } from '../sim/actions';
-import type { AwayReport } from '../sim/explore';
 import { atCamp, stacks } from '../sim/bag';
 import { byFurnace } from '../sim/smelt';
 import { NIGHT } from '../balance';
-import type { Age } from '../sim/lean';
 import type { State } from '../sim/state';
-import { AwayModal } from './AwayModal';
 import { Furnace } from './Furnace';
 import { Intro } from './Intro';
 import { Modal } from './Modal';
@@ -30,7 +27,6 @@ interface Props {
   placing: Signal<Placing | null>;
   who: Signal<number | null>;
   notice: Signal<string | null>;
-  report: Signal<AwayReport | null>;
   toasts: Signal<string[]>;
   pops: Signal<Pop[]>;
   intro: Signal<boolean>;
@@ -73,7 +69,7 @@ const panel = signal<'world' | 'ledger' | 'research' | 'pack' | 'furnace' | 'tow
 /** The pack's tab, kept while it is closed. */
 const packTab = signal<PackTab>('Carry');
 
-/** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
+/** Everything on top of the scene. One modal at a time: intro, then panel. */
 
 /** The cave button's word and the move it makes (run 3, caves and cycle 4). */
 const CAVE_MOVES = {
@@ -115,18 +111,9 @@ function Do(props: { verb: string; go: () => void; press?: (down: boolean) => vo
 }
 
 export function Game(props: Props) {
-  const { name, state, selected, notice, report, toasts, pops, intro, act } = props;
+  const { name, state, selected, notice, toasts, pops, intro, act } = props;
   let modal = null;
   if (intro.value) modal = <Intro name={name} close={() => (intro.value = false)} />;
-  else if (report.value)
-    modal = (
-      <AwayModal
-        report={report.value}
-        age={state.value.age as Age}
-        land={state.value}
-        close={() => (report.value = null)}
-      />
-    );
   else if (panel.value === 'furnace')
     modal = (
       <Modal title="The furnace" action="Done" close={() => (panel.value = null)}>

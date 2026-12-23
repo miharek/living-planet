@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_CAP_SECONDS, BUILDING_NUMBERS, LEVELS } from '../../src/balance';
+import { BUILDING_NUMBERS, LEVELS } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
 import { caveMouthAt, caveOf, mouthsFrom, openBelow, seamAt, type Cave } from '../../src/sim/caves';
 import { advance } from '../../src/sim/economy';
-import { awayReport } from '../../src/sim/explore';
 import { linked, machineWhy } from '../../src/sim/machines';
-import { placeName } from '../../src/sim/names';
 import { missing, RECIPES } from '../../src/sim/recipes';
 import { newWorld, type Placed, type State } from '../../src/sim/state';
 import { key } from '../../src/sim/world';
@@ -144,15 +142,12 @@ describe('the mine (run 3, cycle 3)', () => {
     expect(advance(dug, 600).resources[res]).toBeGreaterThan(dug.resources[res]);
   });
 
-  it('works through 8 hours away: adds ore, names the cave, and loses nothing', () => {
+  it('works through 8 hours: adds ore and loses nothing', () => {
     const s = withMine(F.joined);
-    const after = advance(s, AWAY_CAP_SECONDS);
+    const after = advance(s, 8 * 3600);
     const res = gives(F.joined);
     expect(after.resources[res]).toBeGreaterThan(s.resources[res]);
     expect(after.buildings).toEqual(s.buildings);
-    const report = awayReport(s, after);
-    const cave = placeName(s, 'cave', F.cave.mouth.x, F.cave.mouth.y);
-    expect(report.mined).toEqual([{ cave, res, n: after.produced[res] - s.produced[res] }]);
   });
 
   it('stands below: it covers no surface cell and is no surface machine', () => {

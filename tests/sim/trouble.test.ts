@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { NEIGHBOUR, TOWNS } from '../../src/balance';
 import { apply, type Action } from '../../src/sim/actions';
 import { advance } from '../../src/sim/economy';
-import { awayReport } from '../../src/sim/explore';
 import {
   amendsOf,
   cannotLearn,
@@ -164,7 +163,7 @@ describe('trouble with a town, and amends (run 2, cycle 2)', () => {
     TOWNS.slice(1).forEach((_, i) => expect(troubleOf(closed, i + 1)).toBe('none'));
   });
 
-  it('says a complaint reached while away in the away report, and nothing more happens', () => {
+  it('says a complaint an older save had not told, once, and nothing more happens', () => {
     const wronged = chop(start, below(at.wary));
     // As an older save would hold it: the standing low, nothing said yet.
     const before: State = {
@@ -176,8 +175,9 @@ describe('trouble with a town, and amends (run 2, cycle 2)', () => {
       },
     };
     const after = advance(before, 600);
-    expect(awayReport(before, after).complaints).toEqual([`${name} complains: ${cause}.`]);
+    const said = (s: State) => s.neighbour.acts.filter((a) => a.delta === 0).map((a) => a.cause);
+    expect(said(after)).toEqual([`${name} complains: ${cause}.`]);
     expect(after.neighbour.standing).toBe(before.neighbour.standing);
-    expect(awayReport(after, advance(after, 600)).complaints).toEqual([]);
+    expect(said(advance(after, 600))).toEqual(said(after));
   });
 });

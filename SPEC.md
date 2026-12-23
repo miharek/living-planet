@@ -36,9 +36,8 @@ These apply to every version (`docs/PLANET.md` section 3).
    improve the building they live or work in. Other peoples build their own towns.
 4. Nothing the player built is lost for good. Things can be damaged and repaired. People
    can leave.
-5. While the player is away, moods may shift and a rebellion may begin, and the away report
-   says so. Nobody attacks and nobody leaves for good until the player has been back for a
-   full game day.
+5. Nothing happens while the player is away. Nobody attacks and nobody leaves for good until
+   the player has been back for a full game day.
 6. Every save of this game loads in every later version.
 
 ## 3. Goals and non-goals for 0.1
@@ -92,8 +91,8 @@ First ten minutes:
 
 A return visit:
 
-1. A report shows how long they were away and what was produced.
-2. They spend the stockpile on new buildings and on exploring.
+1. The world is as they left it: it stood still, and nothing piled up.
+2. They go on with what they were doing, rested.
 3. The title shows the age their world has earned, for example "Day 14, the Age
    of Reeds".
 
@@ -226,7 +225,7 @@ Built from the seed out of two word lists, for example "Riverbend",
   before 14, afternoon before 17, golden hour before 19, dusk before 20.5, then
   night.
 - The count of nights passed is tracked for insights.
-- Time also advances while the player is away.
+- Time stands still while the player is away (`resume`, src/sim/away.ts).
 
 ## 10. Resources and storage
 
@@ -242,7 +241,7 @@ Four resources: wood, stone, food, supplies.
 - Each producer also keeps 2 hours of its own output at its table rate (a
   woodcutter adds 960 to the wood cap), except food. Each storehouse adds 30
   minutes more of every producer's output, and the tower 2 hours a level, on top
-  of their own amounts. So storage is how a player sets their time away: a town
+  of their own amounts. So storage sets how long helpers fill it: a town
   at minute 120 with its stores emptied fills wood in about 2 to 3 hours, about
   2 hours later with 6 more storehouses, and about 2 more with 12 (Review 15).
   The sheet says it: "Holds 200 more wood, stone and supplies, and 30 min more
@@ -298,7 +297,7 @@ Rules:
   drawn as the building, faint, rising inside a scaffold of poles as materials
   come in. Stock moves into plans in the order they were placed, each resource
   to the first plan that still needs it, after every move and every step of
-  time, in play and while away. A plan whose cost is met becomes the building,
+  time. A plan whose cost is met becomes the building,
   at the end of the build order; with the stock in store that happens at once,
   so building with enough stock is as before.
 - A plan's cost is what the next of its kind would cost, counting the plans of
@@ -415,8 +414,7 @@ for example to grow a town into the woods or level a rock outcrop.
 - The player can rest any building that needs workers, and send it back to work.
   A resting building takes no helpers and makes nothing, so its helpers go to
   the next building in line; outside winter they eat nothing. Resting is chosen,
-  so it is not idle: no marker, not counted as idle in the top bar or the away
-  report. It keeps its place in the build order when it goes back to work.
+  so it is not idle: no marker, not counted as idle in the top bar. It keeps its place in the build order when it goes back to work.
 - Helpers have no names or needs in 0.1.
 - A building that needs a terrain nearby works faster with more of it around:
   25% more for each explored tile of it beyond the first, at most 75% (four
@@ -724,7 +722,7 @@ section 6):
   its market is closed. Each step is said once as it is reached, kept as an act
   with no delta ("Elderwick complains: you felled trees in the Beech Wood.",
   "Elderwick's market is closed to you: you felled trees in the Beech Wood."),
-  toasted, shown on the town's journal line and listed in the away report;
+  toasted and shown on the town's journal line;
   `told` (save version 16, older saves 0) holds the step last said, and a step
   back down is noted silently. Under a complaint its prices are multiplied by
   `NEIGHBOUR.complaintPrice` (1.5, rounded up) and the town sheet says so. Closed,
@@ -769,7 +767,7 @@ section 6):
   helper standing on the platform while guarded.
 - Pilfering, the one hostile act (run 2, cycle 4): only a town whose market is
   closed to the player, only once `WATCH.home` (a game day) has passed since
-  `homeSince` (the game time of the last step as long as an away report; save 18
+  `homeSince` (the game time of the last return from a minute or more away; save 18
   sets it to the save's time), only at night by the home clock, at most once a
   night, only on a night whose seeded roll (seed, night, town) falls under
   `WATCH.chance` (0.6), and never while any guard is posted. It takes
@@ -777,8 +775,7 @@ section 6):
   seed, never parts, vehicles or buildings, and keeps it in `pilfers` (the last
   `WATCH.kept`, 12): "At night people from Hazelwick took 12 wood. They have not
   forgiven you: you felled trees in the Alder Wood.". A toast and the journal say
-  it. Amends end it, as the market opens. Nothing is taken while away, so the
-  away report never has one.
+  it. Amends end it, as the market opens. Nothing is taken while away.
 - Caves (run 3, cycle 1): every cave sight with walkable ground beside it whose
   seeded roll falls under `CAVES.mouth` (1: all of them) is a cave mouth, drawn
   as a dark arch in its mound of rock; its sentence is one of "A cave mouth: cold
@@ -836,9 +833,7 @@ section 6):
   Its sheet says "Working · 2 tin a minute up the mouth to the stores, using 1
   wood", or why not: "Solid rock lies between it and the cave mouth: dig a way
   through." or "The mouth is too far from your stores: set a store or a belt near
-  it." It runs while away in the machines' 30-second steps; the away report says
-  "The mine in the Willow Cave sent up 40 tin." (its share of what linked
-  machines made, by the mouth it sends up through). A timber headframe stands
+  it." It runs in the machines' 30-second steps. A timber headframe stands
   over that mouth on the surface, in the sights' merged mesh; the mine is drawn
   in the cave as props, a windlass and a cart, in the cave's merged mesh. Below,
   the button says Look closer at a mine in reach, and its seam is not mined by
@@ -901,7 +896,7 @@ section 6):
   they walk at half pace. At the next local dawn a worn-out explorer wakes by
   the nearest campfire, or at home, at half warmth and fullness, and a toast
   says so. Nothing attacks.
-- A gap of a minute or more (time away, as the away report counts it) is rest
+- A gap of a minute or more (time away) is rest
   at home: nothing drains and the explorer comes back whole where they stood.
 - At night the land is moonlit, not black (land, shore and white walls still read
   on a phone), a soft vignette closes in around the explorer,
@@ -925,8 +920,7 @@ section 6):
   home or a store building, or of a belt that is; belts link within 1.5 cells.
   It takes what it uses from the stores and puts what it makes in, as far as
   stores, fuel and inputs go, a share when short. `runMachines` runs in
-  `advance`, in steps of at most 30 seconds while a machine stands, so time
-  away runs them within store capacity. The away report says what they made.
+  `advance`, in steps of at most 30 seconds while a machine stands, within store capacity.
 - A machine's sheet says whether it works or what it waits for. The drill's bit
   turns, the furnace smokes and glows at night and warms 1.5 cells.
 
@@ -960,13 +954,8 @@ Production:
 
 Time away:
 
-- On load, compute the seconds since the last save, capped at 8 hours, and call
-  the same `advance` function once. While plans wait, it runs in steps of 30
-  seconds and moves stock into plans after each, so plans finish while away in
-  the order they would in play.
-- Show a report: what happened first (time away and nights, plans finished,
-  things learned, seasons turned, idle buildings, what was eaten), then the
-  amount gained per resource under "In the stores".
+- The world stands still: a gap of more than 5 seconds between two steps, by a closed page, a
+  hidden tab or a sleeping computer, passes no time. There is no report, as nothing happened.
 - A property test checks that one large `advance` call gives the same result as
   many small ones, within rounding. To keep that true, `advance` runs each part
   up to the next season or dawn on its own and brings insights up to date after
@@ -1003,7 +992,7 @@ A gentle survival layer. Hard rule 4 still holds: nothing is ever lost.
   has no winter behind it, so no bonus. The save keeps `hungryWinter`, the year
   of the latest winter the food ran out in; an older save without it counts as
   never hungry, so it may get one generous spring. The autumn toast says how to
-  earn it, the spring toast and the away report say whether it was earned, and
+  earn it, the spring toast says whether it was earned, and
   a working building's sheet adds "25% more after a well-fed winter". Added in
   Review 15, which found that going hungry in winter cost too little to notice;
   the scripted player earns it on 14 of 16 springs over 4 hours, and misses the
@@ -1013,10 +1002,7 @@ A gentle survival layer. Hard rule 4 still holds: nothing is ever lost.
 - The title card shows the season, and "Out of food", "Out of firewood" or
   "Out of food and firewood" with the work speed. A toast says when a season
   starts; the autumn and winter ones say that everyone eats from the store and
-  burns firewood in winter. The away report says how much was eaten and
-  burned, whether either ran out, how many winters came, and which season it
-  is now. Its food and wood figures are what was made less what was used, so
-  they can be negative.
+  burns firewood in winter.
 - Once a season, when the food will run out within 3 minutes, a toast says how
   many minutes are left and what helps: in winter a smokehouse, once known.
   The same goes for firewood, which points to a woodcutter.
@@ -1054,8 +1040,7 @@ Scouts (REWORK R3):
 - As they walk, the land within the explore radius of each cell they reach is
   revealed (radius 2, 3 with Map making): the mist rolls back along their way.
   A lookout rock lets them see 2 cells farther.
-- A trip that reaches its place counts as one exploration for insights. Trips
-  go on while the player is away, in steps of 30 seconds.
+- A trip that reaches its place counts as one exploration for insights.
 - A trip waiting can be called off with `cancel` at its place; one under way
   goes on. The scout is drawn walking, at twice a helper's size.
 - Cost in supplies: `4 + 2 * floor(distance from the start / 4)`.
@@ -1136,7 +1121,7 @@ Places:
 
 Insights replace a preset tech tree. The player is never shown a list of what
 exists. Each insight fires once, when its condition first becomes true, and
-shows a toast. The toast, the world panel and the away report add what the
+shows a toast. The toast and the world panel add what the
 insight does, worked out from its effect: "New to build: stilt house.",
 "Farms near water make 50% more." or "Exploring now shows land 3 tiles
 around."
@@ -1267,7 +1252,10 @@ Controls:
   instead: what fits, clearing land, and on the mist sending a scout. "Done
   building" ends either.
 - The tap picks the frontmost tree under it, else the cell on the ground as drawn,
-  hills included. A drag longer than 6 px is not a tap.
+  hills included. A drag longer than 12 px is not a tap: a hand moves the mouse as it clicks.
+- The mouse marks what a click acts on: a tree or a rock gets a bright rim, open ground a
+  ring, and a word beside it says what the click does ("Chop", "Break", "Fish", "Walk here",
+  a building's name). The tree clicked is the one that falls.
 - A world with buildings opens with the middle of its buildings in the middle
   of the screen.
 - After exploring, the tile sheet closes and the view moves only as far as
@@ -1304,10 +1292,6 @@ Components:
     rates, a rest or back-to-work button for buildings with workers, Open the
     ledger for storage buildings, and a remove button.
 - **Toasts** for insights.
-- **Away report**, a modal on return. When stores filled, it says about when,
-  from the rates at leaving: "The wood store was full about 37 min after you
-  left. A storehouse makes room for more." When food filled, it names granaries
-  and smokehouses instead.
 - **Intro**, a modal on first run, three short lines.
 - **World panel**: two tabs. Your world: lean bars, discovered insights, one
   hint. Ledger: each resource's amount, cap and rate a minute, helpers at work
@@ -1544,9 +1528,8 @@ Build in this order. Each milestone ends deployed and playable.
 
 **M3. Exploring and time away**
 
-- Exploring with supplies, saving, the away report.
-- Done when: the slab grows by exploring, a reload keeps everything, and
-  reopening after a pause shows a correct report.
+- Exploring with supplies, saving.
+- Done when: the slab grows by exploring, and a reload keeps everything.
 
 **M4. Insights and identity**
 
@@ -1612,7 +1595,7 @@ each one until the owner has tried it on a phone.
   sentence.
 - Done when: with nothing selected the only number on screen is the day; no
   string says "not enough" or shows a cost in red; and a plan placed short of
-  stock completes on its own, in play and while away, in order.
+  stock completes on its own, in order.
 
 **R3. Scouts and finds**
 

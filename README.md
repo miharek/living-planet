@@ -2,7 +2,7 @@
 
 You are a person on a planet like Earth. Walk it, find the parts of recipes out there, and
 build your way to a bike, a car, a boat, a plane and a rocket, and on to other planets, each
-unlike any other. Your town keeps working while you are away, and its people want things of
+unlike any other. The world waits for you while you are away, and its people want things of
 their own. For the browser on phone and desktop.
 
 `docs/PLANET.md` is the brief and the log, `SPEC.md` describes the game as built, `CLAUDE.md`
@@ -58,8 +58,7 @@ Play it at https://miharek.github.io/living-planet/
 - Machines: copper and iron veins lie on rock. With a pickaxe the one button says Mine and
   gives ore. From the recipe book set down a furnace (ore and wood into metal), a drill on a
   vein (digs ore on its own, burning wood) and belts that link a far machine to the stores.
-  Machines need no helpers, keep working while you are away within store room, and the away
-  report says what they made.
+  Machines need no helpers, and keep working as long as the stores have room.
 - Buildings you walk into: a hut, a stone house, a brick house and the long hall have walls,
   a door on the front and room inside, with beds, a table and a hearth (benches and a long
   table in the hall). Walls stop you; walk in through the door and the roof and walls come
@@ -105,8 +104,8 @@ Play it at https://miharek.github.io/living-planet/
   trade wins it back. The world panel's Standing section says how each town sees you and
   the last three reasons why, each with its day.
 - Wrong a town often enough and it complains, and its prices rise by half; keep on and it
-  closes its market and will not teach. The toast, the journal, the town's sheet and the
-  away report say why. Make amends at its hall with the gift it names, priced by the harm,
+  closes its market and will not teach. The toast, the journal and the town's sheet
+  say why. Make amends at its hall with the gift it names, priced by the harm,
   and its market opens again.
 - Each helper has a standing with you too. Put their work first or raise their home and
   they warm to you; stop their work or pull their home down and they grow restless, stand
@@ -129,9 +128,9 @@ Play it at https://miharek.github.io/living-planet/
   parts of the safety lamp.
 
 - The mine, from the book, set down below on a seam: it digs ore or tin on its own, burning
-  wood, and sends it up the mouth to the stores while you are anywhere, even away, if the
+  wood, and sends it up the mouth to the stores wherever you are, if the
   way to the mouth is open and a storehouse or belt stands near the mouth. A timber
-  headframe stands over the mouth, and the away report names the cave.
+  headframe stands over the mouth.
 
 - The safety lamp and the level below: each cave has a way down. Without the lamp the
   firedamp turns you back and the sheet says what the lamp needs; make it at a workbench
@@ -152,8 +151,7 @@ is the one this game was copied from, and it shrinks to a home base as that land
   tile says why, calmly. Each card shows its cost as small icons, what the building is for,
   and what it would make on that tile.
 - Nothing is refused for cost: a building you cannot pay for yet becomes a plan, a faint
-  scaffold that rises as materials come in, in the order you placed them, even while you are
-  away. Tap it to see when it will be ready, move it to the front, or cancel it for
+  scaffold that rises as materials come in, in the order you placed them. Tap it to see when it will be ready, move it to the front, or cancel it for
   everything back.
 - Tap a building for one plain sentence of what it does and who works there; the numbers
   are under Details. Remove it for half its price back.
@@ -225,7 +223,7 @@ is the one this game was copied from, and it shrinks to a home base as that land
 - Each resource has its own store. Food keeps apart, in granaries and smokehouses, so a
   winter stockpile is built on purpose. If the food lasts all winter, everyone works 25%
   faster the next spring. Every producer keeps 2 hours of its own output, and
-  each storehouse adds 30 minutes more, so storage sets how long you can be away.
+  each storehouse adds 30 minutes more.
 - In the third hour, stonecutters and grafting unlock the mason's yard and the orchard.
 - Landmarks can be raised level by level, each costing twice the last and doing its work once
   more, so a big island's surplus has somewhere to go.
@@ -238,8 +236,8 @@ is the one this game was copied from, and it shrinks to a home base as that land
 - Helpers stand at their workplaces by day and go home at dusk.
 - Clear forest or rock to grass to make room for a town. The sheet says first what the
   buildings beside it would lose.
-- The world saves itself on this device every few seconds and when you leave. Time keeps
-  passing while you are away, up to 8 hours, and a report says what was made.
+- The world saves itself on this device every few seconds and when you leave. The world
+  stands still while you are away: nothing is made, eaten or lost until you are back.
 - The island floats in a soft sky as smooth land, with no tile edges: a sea bed under the
   water, low beaches, rolling grass and forest, rock rising in crags to snowy peaks, and a
   curving coast with a grass lip, soil and stone on its sides. Water ripples and spills off

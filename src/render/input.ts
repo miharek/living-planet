@@ -1,5 +1,5 @@
 /** A pointer that moved further than this, in pixels, is a drag and not a tap (SPEC section 17). */
-const TAP_SLOP = 6;
+const TAP_SLOP = 12;
 /** Two taps this close in time and place are a double tap. */
 const DOUBLE_MS = 320;
 const DOUBLE_PX = 30;

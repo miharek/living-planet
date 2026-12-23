@@ -414,16 +414,6 @@ button:disabled {
   color: var(--ink-2);
 }
 
-.gains {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  font-size: 17px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
@@ -613,10 +603,6 @@ button {
   color: #9a6a12;
 }
 
-.gains .is-falling {
-  color: #9a6a12;
-}
-
 /* Pointer feedback, only where there is a mouse to hover with. */
 @media (hover: hover) {
   .build:not(:disabled):hover {
@@ -772,6 +758,24 @@ button {
   border-radius: 50%;
   background: rgb(255 255 255 / 0.85);
   box-shadow: var(--shadow);
+}
+
+/* What a click here would do, by the mouse. */
+.aim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: rgb(20 34 43 / 0.82);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.aim[hidden] {
+  display: none;
 }
 
 /* The recipe book, lower right above the one button (step 2, crafting). */
