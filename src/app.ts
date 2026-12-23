@@ -47,18 +47,36 @@ import {
   worldName,
 } from './sim/world';
 import { atCamp, places, stacks } from './sim/bag';
-import { bridgeAhead, fallsOver, stepAhead } from './sim/cross';
-import { cutAt, cuttable } from './sim/cut';
+import { bridgeAhead, crossed, fallsOver, stepAhead } from './sim/cross';
+import { cannotStrike, cutAt, cuttable } from './sim/cut';
 import { residents, WISHES } from './sim/wishes';
-import { article, BUILDINGS, builtAt, caps, idle, nameOf } from './sim/buildings';
-import { planCost } from './sim/plans';
+import {
+  article,
+  BUILDINGS,
+  builtAt,
+  canBuild,
+  caps,
+  idle,
+  nameOf,
+  type BuildingId,
+} from './sim/buildings';
+import { farOff, planAt, planCost } from './sim/plans';
 import { findAt, findHere, placeAt, sightAt, siteOf } from './sim/finds';
-import { cannotGather, HAND, kindAt, nearestGather, spentNow, yieldOf } from './sim/gather';
+import {
+  cannotGather,
+  HAND,
+  isSpent,
+  kindAt,
+  nearestGather,
+  spentNow,
+  yieldOf,
+} from './sim/gather';
 import { craftSpot, lootAt, lootLine, missing, RECIPES, type RecipeId } from './sim/recipes';
 import { haulVerb } from './sim/roads';
-import { outletOf } from './sim/machines';
+import { outletOf, veinAt, VEINS } from './sim/machines';
 import {
   below,
+  caveMouthAt,
   cannotDig,
   cannotGoIn,
   cannotGoOut,
@@ -75,6 +93,7 @@ import {
 } from './sim/caves';
 import {
   bondOf,
+  groundNote,
   homesOf,
   standingOf,
   stonesOf,
@@ -93,6 +112,7 @@ import { RESOURCES, type Placed, type Resource } from './sim/state';
 import { loadSettings, saveSettings } from './save/settings';
 import { exportText } from './save/transfer';
 import { Game } from './ui/Game';
+import type { Placing } from './ui/Pack';
 import type { Pop } from './ui/Pops';
 import { ageText, capital, effectText, listOf, seasonNews } from './ui/text';
 import './ui/style.css';
@@ -138,6 +158,10 @@ async function load(): Promise<{ world: State; report: AwayReport | null; notice
 const loaded = await load();
 const state = signal(loaded.world);
 const selected = signal<{ x: number; y: number } | null>(null);
+/** What a tap on land places, or 'look' to open its sheet; null when a tap does the thing tapped. */
+const placing = signal<Placing | null>(null);
+/** The tree, rock or water tapped, walked to and worked until it is down; null when done. */
+const job = signal<{ x: number; y: number } | null>(null);
 /** A person tapped on the map, by their place in the list of people. */
 const who = signal<number | null>(null);
 const notice = signal<string | null>(null);
@@ -356,11 +380,7 @@ const view = createScene(
   document.getElementById('scene')!,
   state.value.seed,
   state.value.origin,
-  (tile) => {
-    selected.value = tile;
-    who.value = null;
-    notice.value = null;
-  },
+  (tile, tree) => tapped(tile, tree),
   // Stopped time in tests stops the water too, so frames come only when something changes.
   !still,
   (i) => {
@@ -947,11 +967,16 @@ let lastBlow = -Infinity;
 
 /** One blow at the tree, rock or vein in reach (sim/cut.ts); false when there is none. */
 function blow(): boolean {
-  if (!target()?.blow) return false;
+  const t = target();
+  if (!t?.blow) return false;
   // Tapping fast is a little quicker than holding, not without end.
-  if (performance.now() - lastBlow < CUTTING.every * 600) return true;
+  if (performance.now() - lastBlow >= CUTTING.every * 600) strikeAt(t.x, t.y);
+  return true;
+}
+
+/** Swings at (x, y); the blow lands a moment later. */
+function strikeAt(x: number, y: number) {
   lastBlow = performance.now();
-  const { x, y } = target()!;
   const kind = kindAt(state.peek(), x, y);
   const { pack } = state.peek();
   const tool = !cuttable(kind) || !CUT[kind].tools.some((t) => pack.includes(t as never));
@@ -967,13 +992,130 @@ function blow(): boolean {
     if (fells) saveNow();
     pickedUp(before, result.state);
   }, LANDS);
-  return true;
+}
+
+/** A tap opens a sheet where there is something to read or manage: not on bare land. */
+const hasSheet = (s: State, x: number, y: number) => {
+  // What lies in the mist is not told by a tap: it is walked to.
+  if (!revealed(s).has(key(x, y))) return false;
+  const b = s.buildings[builtAt(s, x, y)];
+  return (
+    (b && !BUILDINGS[b.type].laid) ||
+    planAt(s, x, y) >= 0 ||
+    !!findHere(s, x, y) ||
+    !!placeAt(s, x, y) ||
+    !!caveMouthAt(s, x, y)
+  );
+};
+
+/**
+ * A tap on the world (docs/DECISIONS.md, run 5): the explorer goes and does it. A tree or a rock
+ * is cut down, water is fished, anywhere else is walked to. Below, and while building, a tap
+ * chooses the cell as before.
+ */
+function tapped(tile: { x: number; y: number } | null, tree: { x: number; y: number } | null) {
+  who.value = null;
+  notice.value = null;
+  job.value = null;
+  view.goTo(null);
+  const s = state.peek();
+  const what = placing.peek();
+  if (what && what !== 'look' && !depthOf(s)) {
+    if (tile) put(what, tile.x, tile.y);
+    return;
+  }
+  const at = placing.peek() || depthOf(s) ? tile : (tree ?? tile);
+  if (!at || placing.peek() || depthOf(s) || hasSheet(s, at.x, at.y)) {
+    selected.value = at;
+    return;
+  }
+  // A tap beside an open sheet only closes it.
+  if (selected.peek()) {
+    selected.value = null;
+    return;
+  }
+  view.goTo(at);
+  if (s.riding) return;
+  const kind = kindAt(s, at.x, at.y);
+  const vein = veinAt(s, at.x, at.y);
+  if (vein && kind === 'rock') toast(`${VEINS[vein].name}. ${VEINS[vein].said}`);
+  if (!cuttable(kind) && (kind !== 'water' || crossed(s, at.x, at.y))) return;
+  if (isSpent(s, at.x, at.y)) return;
+  // On a town's own ground it is only said: cutting there takes a press of the button.
+  const wrong = groundNote(s, at.x, at.y, kind);
+  if (wrong) toast(wrong);
+  else job.value = at;
+}
+
+/** Puts a building where the player tapped, or says why it cannot stand there. */
+function put(type: BuildingId, x: number, y: number) {
+  const why = canBuild(state.peek(), type, x, y);
+  if (why) return toast(`${why}.`);
+  act({ type: 'build', building: type, x, y });
+  const s = state.peek();
+  const planned = planAt(s, x, y) >= 0;
+  popAt(
+    view.screenOf(x, y),
+    planned ? `${BUILDINGS[type].name} planned` : `${BUILDINGS[type].name} built`,
+  );
+  if (planned && farOff(s, { x, y }))
+    toast('That is far from camp, so it waits for a van to bring what it needs.');
+  // A landmark stands once.
+  if (BUILDINGS[type].unique) placing.value = null;
+}
+
+/** Says a line now, once. */
+const toast = (line: string) => {
+  toasts.value = [line, ...toasts.peek().filter((t) => t !== line)];
+};
+
+/** Goes on with the job tapped: nothing while on the way, then blow after blow in reach. */
+function work() {
+  const at = job.peek();
+  if (!at) return;
+  const s = state.peek();
+  const stop = (why?: string | null) => {
+    job.value = null;
+    if (why) toast(`${why}.`);
+  };
+  const { dx, dy } = view.intent();
+  const steered = (dx || dy) && !view.going();
+  if (
+    steered ||
+    placing.peek() ||
+    s.riding ||
+    depthOf(s) ||
+    selected.peek() ||
+    document.querySelector('[role="dialog"]')
+  )
+    return stop();
+  const wet = kindAt(s, at.x, at.y) === 'water';
+  if (wet) {
+    // The first water in reach on the way there is as good as the spot tapped.
+    const near = nearestGather(s, (x, y) => kindAt(s, x, y) === 'water');
+    if (near) {
+      view.goTo(null);
+      stop();
+      return act({ type: 'gather', x: near.x, y: near.y });
+    }
+  }
+  const why = wet ? cannotGather(s, at.x, at.y) : cannotStrike(s, at.x, at.y);
+  if (why === 'Too far to reach') return view.going() ? undefined : stop();
+  if (why) {
+    // Down, or nothing more to be had: over to where it stood, for the pieces.
+    const full = why.endsWith('full');
+    view.goTo(full ? null : at);
+    return stop(full ? why : null);
+  }
+  view.goTo(null);
+  if (performance.now() - lastBlow >= CUTTING.every * 1000) strikeAt(at.x, at.y);
 }
 
 /** The one button or E goes down or up: held, it strikes blow after blow. */
 function press(down: boolean) {
   clearInterval(swinging);
   if (!down) return;
+  job.value = null;
   if (!blow()) return doNearest();
   swinging = setInterval(() => blow() || clearInterval(swinging), CUTTING.every * 1000);
 }
@@ -1001,13 +1143,19 @@ function doNearest() {
 
 // Walking: while the player asks to walk, a walk action every tick. Not saved each time, as
 // it comes many times a second; the autosave keeps it.
+let stuck = 0;
 setInterval(() => {
+  work();
   const { dx, dy } = view.intent();
   if (!dx && !dy) return;
   const result = apply(state.peek(), { type: 'walk', dx, dy, seconds: VIEW.tick });
   if (!result.ok) return;
   const before = state.peek();
   state.value = result.state;
+  // Sent to a place there is no way straight to, they stop rather than push at the shore.
+  const went = Math.hypot(result.state.me.x - before.me.x, result.state.me.y - before.me.y);
+  stuck = went < 0.02 ? stuck + 1 : 0;
+  if (stuck > 4 && view.going()) view.goTo(null);
   pickedUp(before, result.state);
 }, VIEW.tick * 1000);
 effect(() => view.setHour(clock(state.value).hour));
@@ -1068,7 +1216,7 @@ effect(() => {
   view.setFinds(list);
 });
 effect(() => view.setShadows(settings.value.shadows));
-effect(() => view.select(selected.value));
+effect(() => view.select(selected.value ?? job.value));
 
 // The loop: production and the clock about twice a second, a save every few seconds. While
 // the tab is hidden nothing runs; on return the gap is advanced at once, as on a reload.
@@ -1106,6 +1254,7 @@ render(
     name: worldName(state.value.seed),
     state,
     selected,
+    placing,
     who,
     notice,
     report,

@@ -6,6 +6,7 @@ import { newWorld, type State } from '../../src/sim/state';
 import { DAY_SECONDS } from '../../src/balance';
 import { toSave } from '../../src/save/format';
 import { disc, terrain, type Reveal } from '../../src/sim/world';
+import { building } from './helpers';
 
 type Hooks = {
   act: (a: object) => void;
@@ -143,6 +144,7 @@ test('land walked to can be built on, and a hut there brings helpers', async ({ 
     ([x, y]) => (window as unknown as Hooks).screenOf(x!, y!),
     [gx, gy],
   );
+  await building(page);
   await page.mouse.click(at.x, at.y);
   await expect(page.locator('[data-tile]')).toHaveAttribute('data-tile', `${gx},${gy}`);
   await expect(page.locator('[data-tile]')).not.toContainText('Unknown land');

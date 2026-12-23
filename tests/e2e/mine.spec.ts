@@ -4,6 +4,7 @@ import { placeName } from '../../src/sim/names';
 import { newWorld, type Placed, type State } from '../../src/sim/state';
 import { AROUND, natural } from '../../src/sim/world';
 import { seamBeside } from '../sim/helpers';
+import { pack } from './helpers';
 
 type Hooks = { peek: () => State };
 const world = (page: Page) => page.evaluate(() => (window as unknown as Hooks).peek());
@@ -43,7 +44,7 @@ test('below by a seam, a mine is set down from the book, and its sheet says what
     // What it is made of is carried down (run 5).
     bag: { wood: 40, stone: 10, metal: 10 },
   });
-  await page.locator('button.book').click();
+  await pack(page, 'Make');
   await page.getByRole('button', { name: 'Set down a mine' }).click();
   expect((await world(page)).buildings.at(-1)).toEqual(mine);
   await page.getByRole('dialog').locator('button.primary').last().click();

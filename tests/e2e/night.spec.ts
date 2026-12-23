@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NIGHT } from '../../src/balance';
 import type { State } from '../../src/sim/state';
+import { pack } from './helpers';
 
 const world = (page: Page) =>
   page.evaluate(() => (window as unknown as { peek: () => State }).peek());
@@ -13,7 +14,7 @@ test('at night away from warmth the explorer cools, and a campfire warms them ag
   await page.getByRole('button', { name: 'Begin' }).click();
   await expect(page.getByTestId('title-body')).toContainText('Cold');
   await expect.poll(async () => (await world(page)).body.warmth).toBeLessThan(0.49);
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await page.getByRole('button', { name: 'Set down a campfire' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   const cold = (await world(page)).body.warmth;

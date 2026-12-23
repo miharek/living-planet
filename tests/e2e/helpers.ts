@@ -13,6 +13,20 @@ export async function open(page: Page, hour = 12, still = true): Promise<void> {
   // Pulled back from the character, so the cells around home are all on screen to tap.
   await page.evaluate(() => (window as unknown as { zoom: (f: number) => void }).zoom(0.3));
   await page.waitForTimeout(100);
+  // These tests choose cells to build on, which takes the pack's Build tab since run 5: else a tap walks there.
+  await building(page);
+}
+
+/** Opens the pack on one of its tabs. */
+export async function pack(page: Page, tab: 'Carry' | 'Make' | 'Build') {
+  await page.getByRole('button', { name: 'Pack', exact: true }).click();
+  await page.getByRole('button', { name: tab, exact: true }).click();
+}
+
+/** Looks at the land, so that a tap on it opens its sheet. */
+export async function building(page: Page) {
+  await pack(page, 'Build');
+  await page.getByRole('button', { name: /^Look at the land/ }).click();
 }
 
 /** The middle of the screen, where the start tile sits when the game opens. */

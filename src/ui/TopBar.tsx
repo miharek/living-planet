@@ -15,14 +15,15 @@ import { capital, short } from './text';
 
 /**
  * What the player sees of themselves (the owner, 22 December 2026): what they can use here as icons
- * and counts, then the compass, the day, and how warm and fed they are. Caps, rates and helpers are
- * in the ledger, which the counts open; the town, its age and its studies in the world panel.
+ * and counts, which open the pack; then the compass, the day, and how warm and fed they are, which
+ * open the world panel: the town, its amounts and rates, its studies, and the journal.
  */
 export function TopBar(props: {
   name: string;
   state: Signal<State>;
   open: () => void;
-  ledger: () => void;
+  /** Opens the pack, where all of it can be used. */
+  pack: () => void;
 }) {
   const s = props.state.value;
   const { day, hour } = clock(s);
@@ -43,7 +44,7 @@ export function TopBar(props: {
   return (
     <header class="top">
       {/* No label, so a screen reader reads the amounts themselves. */}
-      <button class="resource-bar" onClick={props.ledger}>
+      <button class="resource-bar" onClick={props.pack}>
         <span class="where">{camp ? 'Camp' : 'On you'}</span>
         {shown.map((res) => {
           const amount = Math.floor(camp ? s.resources[res] : s.bag[res]!);
@@ -124,13 +125,15 @@ function Body({ state }: { state: State }) {
       </span>
       {worn(state) ? (
         <span class="hungry">
-          Worn out: walking slower until a fire or dawn. A campfire is in the recipes.
+          Worn out: walking slower until a fire or dawn. Make a campfire from your pack.
         </span>
       ) : (
         warmth < 0.5 &&
         cold(state) &&
         !nearWarmth(state) && (
-          <span class="hungry">Cold out here: a campfire or a hut warms you. See the recipes.</span>
+          <span class="hungry">
+            Cold out here: a campfire or a hut warms you. Your pack can make a fire.
+          </span>
         )
       )}
     </span>

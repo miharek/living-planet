@@ -3,6 +3,7 @@ import { GATHER, VIEW } from '../../src/balance';
 import { toSave } from '../../src/save/format';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, terrain } from '../../src/sim/world';
+import { building, pack } from './helpers';
 
 /** The world as the game holds it, through the test build's hook. */
 const world = (page: Page) =>
@@ -123,7 +124,7 @@ test('a campfire set down beside the trees leaves the one button chopping', asyn
   await page.goto('/?seed=1&hour=12&wood=60&stone=30&still');
   await page.waitForSelector('#scene canvas[data-frames]');
   await expect(page.locator('button.do')).toHaveText(/^Chop for/);
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await page.getByRole('button', { name: 'Set down a campfire' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect
@@ -187,6 +188,7 @@ test.describe('on a phone', () => {
         window as unknown as { screenOf: (x: number, y: number) => { x: number; y: number } }
       ).screenOf(2, 1),
     );
+    await building(page);
     await page.touchscreen.tap(at.x, at.y);
     const box = (await page.locator('.tile-sheet').boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);

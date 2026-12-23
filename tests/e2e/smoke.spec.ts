@@ -15,7 +15,7 @@ import { bigWorld } from '../sim/big';
 import { roomOf } from '../../src/sim/rooms';
 import { townAt } from '../../src/sim/town';
 import { grow } from '../sim/player';
-import { centre, open, sheet } from './helpers';
+import { building, centre, open, sheet } from './helpers';
 
 function must(state: State, action: Action): State {
   const result = apply(state, action);
@@ -342,8 +342,9 @@ test('a reload keeps the world, and a later return reports the time away', async
     Math.min(cap, Math.floor(wood) + gained),
     -2,
   );
-  // The ledger says the same; the resource bar opens it straight away.
-  await page.locator('.resource-bar').click();
+  // The ledger says the same.
+  await page.locator('.title-card').click();
+  await page.getByRole('button', { name: 'Ledger' }).click();
   await expect(page.locator('.ledger tbody tr').first()).toContainText('1.1k');
 });
 
@@ -606,6 +607,7 @@ test('clearing a forest tile turns it to grass you can build on', async ({ page 
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
+  await building(page);
   const at = await page.evaluate(([x, y]) => (window as unknown as Hooks).screenOf(x!, y!), forest);
   await page.mouse.click(at.x, at.y);
   await expect(sheet(page).getByRole('heading')).toHaveText('Forest');
@@ -618,6 +620,7 @@ test('clearing a forest tile turns it to grass you can build on', async ({ page 
   // Kept after a reload.
   await page.reload();
   await page.waitForSelector('#scene canvas[data-frames]');
+  await building(page);
   await page.mouse.click(at.x, at.y);
   await expect(sheet(page).getByRole('heading')).toHaveText('Grass');
 });
@@ -881,7 +884,8 @@ test('bricks join the bar once a kiln stands, and not before', async ({ page }) 
   await page.waitForSelector('#scene canvas[data-frames]');
   await expect(page.getByTestId('stock-bricks')).toHaveText(/^Bricks 0$/);
   // What they hold and make a minute is in the ledger, which the bar opens.
-  await page.locator('.resource-bar').click();
+  await page.locator('.title-card').click();
+  await page.getByRole('button', { name: 'Ledger' }).click();
   await expect(page.locator('.ledger tr', { hasText: 'Bricks' })).toHaveText(
     /^ ?Bricks0\d+\+\d+(\.\d)?$/,
   );
@@ -901,7 +905,8 @@ test('a store that plans are taking from says so in the ledger', async ({ page }
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
-  await page.locator('.resource-bar').click();
+  await page.locator('.title-card').click();
+  await page.getByRole('button', { name: 'Ledger' }).click();
   const plans = page.getByRole('dialog').locator('.plans li');
   await expect(plans).toHaveCount(1);
   await expect(plans).toContainText('Hut:');
@@ -941,6 +946,7 @@ test('the bar shows only what there is, and nothing else is a number', async ({ 
     return document.body.innerText.replace(bar, '');
   });
   expect(text.replace(/Day \d+/, '')).not.toMatch(/\d/);
-  await page.locator('.resource-bar').click();
+  await page.locator('.title-card').click();
+  await page.getByRole('button', { name: 'Ledger' }).click();
   await expect(page.getByTestId('helpers')).toHaveText(`${used}/${total}`);
 });

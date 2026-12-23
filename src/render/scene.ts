@@ -73,6 +73,8 @@ import { buildTerrain, type TerrainCache } from './terrain';
 /** A raised landmark grows a little taller each level; an upgraded building grows more. */
 const tall = (b: Placed) =>
   1 + (BUILDINGS[b.type].unique ? 0.12 : 0.3) * Math.min((b.level ?? 1) - 1, 5);
+/** A tap on a tree this near the character counts: how tall it is at size 1, and its half width as a share of that. */
+const TREE_TAP = { within: 14, tall: 0.75, wide: 0.28 };
 /** A kind standing this many times or fewer is drawn in the merged mesh, not instanced. */
 const FEW = 4;
 const wide = (b: Placed) => (BUILDINGS[b.type].unique ? 1 : 1 + 0.08 * ((b.level ?? 1) - 1));
@@ -288,6 +290,9 @@ interface Standing {
   color: Color;
 }
 
+/** A tree as a tap finds it: its foot, its size and its cell. */
+type Trunk = Pick<Standing, 'x' | 'y' | 'z' | 's'> & { cell: { x: number; y: number } };
+
 interface Batch {
   geometry: BufferGeometry;
   material: Material;
@@ -395,6 +400,10 @@ export interface WorldView {
   /** Where the ground at a tile's centre shows on the canvas, in CSS pixels. */
   /** Where a cell's ground, or a point `lift` above it, shows on screen. */
   screenOf(x: number, y: number, lift?: number): { x: number; y: number };
+  /** Walks the character straight to a place, or no further (null). The stick and keys end it. */
+  goTo(to: { x: number; y: number } | null): void;
+  /** Whether the character is on the way to a place. */
+  going(): boolean;
 }
 
 /** A cave as drawn: open cells, rock cells, and the mouth, in game cells (run 3, caves). */
@@ -448,7 +457,7 @@ export function createScene(
   container: HTMLElement,
   seed: number,
   origin: { x: number; y: number },
-  onTap: (tile: { x: number; y: number } | null) => void,
+  onTap: (tile: { x: number; y: number } | null, tree: { x: number; y: number } | null) => void,
   moving = true,
   /** Gets the index of a person tapped, in the list given to setPeople. */
   onPerson: (index: number) => void = () => undefined,
@@ -473,7 +482,7 @@ export function createScene(
   renderer.domElement.setAttribute('role', 'img');
   renderer.domElement.setAttribute(
     'aria-label',
-    'Your planet. Walk with W, A, S and D or the arrow keys, drag to turn, and press E for what is near. Tap the ground to select it.',
+    'Your planet. Walk with W, A, S and D or the arrow keys, drag to turn, and press E for what is near. Tap a tree or a rock to cut it, or the ground to walk there.',
   );
   renderer.domElement.tabIndex = 0;
 
@@ -717,6 +726,30 @@ export function createScene(
     return best;
   }
 
+  /**
+   * The cell of the tree drawn under a point, the frontmost if several are, or null: a tree
+   * stands well above its cell, so the ground behind its crown is not what was tapped.
+   */
+  function treeUnder(px: number, py: number): { x: number; y: number } | null {
+    if (below) return null;
+    let best: { x: number; y: number } | null = null;
+    let front = -Infinity;
+    const { clientWidth: w, clientHeight: h } = renderer.domElement;
+    const { from, dir } = view.rayAt(w / 2, h / 2);
+    for (const t of trunks) {
+      // Behind the camera a point still projects onto the screen, mirrored.
+      if ((t.x - from.x) * dir.x + (t.y - from.y) * dir.y + (t.z - from.z) * dir.z < 0.5) continue;
+      if (Math.hypot(t.x - meTarget.x, t.z - meTarget.y) > TREE_TAP.within) continue;
+      const foot = view.screenOf(t.x, t.z, t.y);
+      const top = view.screenOf(t.x, t.z, t.y + TREE_TAP.tall * t.s);
+      const tall = foot.y - top.y;
+      if (py > foot.y + 4 || py < top.y || Math.abs(px - foot.x) > tall * TREE_TAP.wide) continue;
+      if (foot.y <= front) continue;
+      [best, front] = [t.cell, foot.y];
+    }
+    return best;
+  }
+
   const hoverAt = (tile: { x: number; y: number } | null) => {
     renderer.domElement.style.cursor = tile ? 'pointer' : '';
     if (tile?.x === hoverTile?.x && tile?.y === hoverTile?.y) return;
@@ -816,7 +849,7 @@ export function createScene(
         .filter((c) => c.d <= c.r && c.d < toMiddle)
         .sort((a, b) => a.d - b.d)[0];
       if (near) onPerson(near.i);
-      else onTap(cell);
+      else onTap(cell, treeUnder(px, py));
     },
     hover(px, py) {
       if (!globeOpen) hoverAt(cellAt(px, py));
@@ -1471,6 +1504,8 @@ export function createScene(
   const mateAt = new Vector2(NaN, NaN);
   // The next tree to fall in each cell of the drawn forest, and what a falling one is made of.
   let standing = new Map<string, Standing>();
+  /** Every tree drawn, with the cell it grows on, for taps. */
+  let trunks: Trunk[] = [];
   const fallen = { round: models.crown(), pine: models.pineCrown() };
   const tints = new Map<string, MeshLambertMaterial>();
   const tinted = (color: Color) => {
@@ -1694,6 +1729,7 @@ export function createScene(
       around,
     );
     standing = props.standing;
+    trunks = props.trunks;
     shakes.length = 0;
     landMeshes = [ground, walls, water, ...props.batches.map((b) => instanced(b, around))];
     scene.add(...landMeshes);
@@ -2077,6 +2113,10 @@ export function createScene(
   return {
     screenOf,
     intent,
+    goTo(to) {
+      walkTo = to;
+    },
+    going: () => walkTo !== null,
     zoom,
     setMe(me) {
       Object.assign(meTarget, me);
@@ -2478,6 +2518,7 @@ function layout(
     );
   }
   const standing = new Map<string, Standing>();
+  const trunks: Trunk[] = [];
   const open = new Set(tiles.map((t) => `${t.x},${t.y}`));
   const center = new Vector3();
   const plain = new Color(1, 1, 1);
@@ -2530,6 +2571,7 @@ function layout(
         const hue = pine ? C.pine : C.crowns[Math.floor(r(32 + i) * C.crowns.length)]!;
         const color = new Color(hue).multiplyScalar(0.94 + 0.12 * r(36 + i));
         (pine ? pines : round).colors.push(color);
+        if (n >= gone) trunks.push({ x: tx, y: gy, z: tz, s, cell: { x, y } });
         if (n === gone)
           standing.set(`${x},${y}`, { x: tx, y: gy - 0.02, z: tz, s, turn, pine, color });
       });
@@ -2582,5 +2624,5 @@ function layout(
   // Every batch gets instance colours so all share one material setup; props stay as painted.
   for (const b of all) while (b.colors.length < b.matrices.length) b.colors.push(plain);
   const radius = Math.max(...tiles.map((t) => Math.hypot(t.x - center.x, t.y - center.z))) + 1.5;
-  return { batches: all.filter((b) => b.matrices.length > 0), center, radius, standing };
+  return { batches: all.filter((b) => b.matrices.length > 0), center, radius, standing, trunks };
 }

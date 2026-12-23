@@ -6,6 +6,7 @@ import { whereIs } from '../../src/sim/recipes';
 import { newWorld, type State } from '../../src/sim/state';
 import { key } from '../../src/sim/world';
 import { wayIn } from '../sim/helpers';
+import { pack } from './helpers';
 
 type Hooks = { peek: () => State; act: (a: object) => void };
 const world = (page: Page) => page.evaluate(() => (window as unknown as Hooks).peek());
@@ -90,7 +91,7 @@ test('an old working dug through is looked into, and gives its part with its sen
   expect(after.pack).toContain('wire-gauze');
   expect(after.recipes).toContain('safety-lamp');
   // The book says where the other part lies.
-  await page.locator('button.book').click();
+  await pack(page, 'Make');
   await expect(page.getByRole('dialog')).toContainText('in an old working, under a hill');
 });
 

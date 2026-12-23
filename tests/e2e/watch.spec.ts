@@ -3,6 +3,7 @@ import { DAY_SECONDS, START_HOUR } from '../../src/balance';
 import { toSave } from '../../src/save/format';
 import type { State } from '../../src/sim/state';
 import { grow } from '../sim/player';
+import { pack } from './helpers';
 
 type Hooks = {
   peek: () => State;
@@ -31,7 +32,7 @@ test('the explorer makes a watchtower from its parts and posts a guard on it', a
   await page.waitForSelector('#scene canvas[data-frames]');
 
   // The recipe says what a guard does before it is made, and how a watch works.
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await expect(page.getByText('Post a guard there: they see far')).toBeVisible();
   await page.getByRole('button', { name: 'Set down a watchtower' }).click();
   await expect

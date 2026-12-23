@@ -82,7 +82,7 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
       stickId = e.pointerId;
       stickAt = p;
       stickTravel = 0;
-      stickT = performance.now();
+      stickT = e.timeStamp;
       base.hidden = false;
       drawStick(0, 0);
       return;
@@ -133,7 +133,8 @@ export function attachInput(el: HTMLElement, on: InputHandlers): void {
       base.hidden = true;
       on.stick(0, 0);
       // A quick touch on the stick's side that never moved is a tap, so things there can be tapped.
-      const quick = performance.now() - stickT < TAP_MS;
+      // By when the finger moved, not when a busy page got to it.
+      const quick = e.timeStamp - stickT < TAP_MS;
       if (e.type === 'pointerup' && quick && stickTravel <= TAP_SLOP) tapAt(local(e));
       return;
     }

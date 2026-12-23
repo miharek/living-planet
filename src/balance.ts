@@ -704,6 +704,8 @@ export const NIGHT = {
   /** Fullness lost a second: empty in about two game days. */
   hungerPerSecond: 1 / (2 * 8 * 60),
   /** Near warmth the explorer eats from the town's food when fullness falls below this. */
+  /** At this fullness or less, eating is offered on the main screen. */
+  askBelow: 0.5,
   eatBelow: 0.6,
   /** A meal: food it takes from the town's stores, and fullness it gives. */
   meal: { food: 4, fills: 0.4 },

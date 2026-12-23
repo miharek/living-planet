@@ -1321,3 +1321,22 @@ Cycles 2 and 3, the bag, the blanket and the furnace, decided along the way:
 - Tests that made things far from camp now carry what they use; those that counted a gather in the
   stores count what is carried too. None was dropped.
 - Save version 24: `bag`, empty in an older world.
+
+Cycle 4, a tap does the thing. The owner, 23 December 2026: "i click on a tile and it opens a menu
+where i can cut grass?"
+
+- Taken as the first thing that annoyed them. The sheet of buildings and "Clear to grass" was the
+  town builder's answer to a tap; now the explorer goes and does it.
+- The mist is walked to as well, as "Unknown land" was one more menu. Scouts are sent from Look at the land.
+- Buildings, finds and people keep their sheets: there is something to read or decide there.
+- Tests that choose land look at the land first. None was dropped.
+
+Cycle 5, one place for each question. The owner, 23 December 2026: "whole user interface is not
+propely thought out..."
+
+- Every feature had added its own button: up to eleven beside the big one. Now the big button and the
+  world answer "what can I do here", the pack "what have I got and what can I make of it", and the
+  card at the top "how is the town".
+- Thing first, then place: a building is picked, then put down. Place first made every tap a menu.
+- At most three other moves are shown. Eating shows once half hungry; before that it is in the pack.
+- The counts open the pack, not the ledger: they are what the pack holds.

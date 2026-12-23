@@ -6,15 +6,15 @@ import type { Action } from '../sim/actions';
 import type { AwayReport } from '../sim/explore';
 import { atCamp, stacks } from '../sim/bag';
 import { byFurnace } from '../sim/smelt';
+import { NIGHT } from '../balance';
 import type { Age } from '../sim/lean';
 import type { State } from '../sim/state';
 import { AwayModal } from './AwayModal';
-import { Blanket } from './Blanket';
 import { Furnace } from './Furnace';
 import { Intro } from './Intro';
 import { Modal } from './Modal';
+import { Pack, placingLine, type PackTab, type Placing } from './Pack';
 import { PersonCard } from './PersonCard';
-import { RecipeBook } from './RecipeBook';
 import { Pops, type Pop } from './Pops';
 import { TileSheet } from './TileSheet';
 import { Toasts } from './Toasts';
@@ -26,6 +26,8 @@ interface Props {
   name: string;
   state: Signal<State>;
   selected: Signal<{ x: number; y: number } | null>;
+  /** What a tap on land places, while choosing where to build, or null. */
+  placing: Signal<Placing | null>;
   who: Signal<number | null>;
   notice: Signal<string | null>;
   report: Signal<AwayReport | null>;
@@ -66,9 +68,10 @@ interface Props {
 }
 
 /** The world panel, open on one of its tabs, or closed. */
-const panel = signal<'world' | 'ledger' | 'research' | 'book' | 'pack' | 'furnace' | 'town' | null>(
-  null,
-);
+const panel = signal<'world' | 'ledger' | 'research' | 'pack' | 'furnace' | 'town' | null>(null);
+
+/** The pack's tab, kept while it is closed. */
+const packTab = signal<PackTab>('Carry');
 
 /** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
 
@@ -124,12 +127,6 @@ export function Game(props: Props) {
         close={() => (report.value = null)}
       />
     );
-  else if (panel.value === 'book')
-    modal = (
-      <Modal title="Recipe book" action="Close" close={() => (panel.value = null)}>
-        <RecipeBook state={state.value} act={act} />
-      </Modal>
-    );
   else if (panel.value === 'furnace')
     modal = (
       <Modal title="The furnace" action="Done" close={() => (panel.value = null)}>
@@ -138,9 +135,25 @@ export function Game(props: Props) {
     );
   else if (panel.value === 'pack')
     modal = (
-      <Modal title="Your pack" action="Close" close={() => (panel.value = null)}>
-        <Blanket state={state.value} act={act} />
-      </Modal>
+      <Pack
+        state={state.value}
+        tab={packTab}
+        act={act}
+        place={(what) => {
+          panel.value = null;
+          props.placing.value = what;
+        }}
+        mate={
+          props.mate.value && {
+            name: props.mate.value.name,
+            show: () => {
+              panel.value = null;
+              props.who.value = props.mate.value!.i;
+            },
+          }
+        }
+        close={() => (panel.value = null)}
+      />
     );
   else if (panel.value === 'town' && props.visit.value)
     modal = (
@@ -173,7 +186,8 @@ export function Game(props: Props) {
   const near = props.nearest.value;
   // A cave mouth in reach is the way on: it beats the vehicle and the nearest cell.
   const cave = props.cave.value;
-  const lead = visit ? 'visit' : cave ? 'cave' : boarding ? 'ride' : 'near';
+  const furnace = byFurnace(state.value);
+  const lead = visit ? 'visit' : cave ? 'cave' : boarding ? 'ride' : furnace ? 'furnace' : 'near';
   const main =
     lead === 'visit'
       ? { verb: `Visit ${visit!.name}`, go: () => (panel.value = 'town') }
@@ -181,7 +195,38 @@ export function Game(props: Props) {
         ? { verb: cave!, go: () => act({ type: CAVE_MOVES[cave!] }) }
         : lead === 'ride'
           ? { verb: boarding!, go: () => act({ type: 'ride' }) }
-          : near && { verb: near.verb, go: props.doNearest };
+          : lead === 'furnace'
+            ? { verb: 'Work the furnace', go: () => (panel.value = 'furnace') }
+            : near && { verb: near.verb, go: props.doNearest };
+  const chip = (name: string, verb: string, go: () => void) => (
+    <button key={name} class={`${name} card`} onClick={go}>
+      {verb}
+    </button>
+  );
+  const { ride, haul, lay, step, canEat } = props;
+  const also = [
+    ride.value && lead !== 'ride' && chip('ride', ride.value, () => act({ type: 'ride' })),
+    haul.value && chip('haul', haul.value, () => act({ type: 'haul' })),
+    lay.value &&
+      chip('lay', 'Lay road', () => act({ type: 'craft', recipe: 'road', ...lay.value! })),
+    atCamp(state.value) &&
+      stacks(state.value.bag).length > 0 &&
+      chip('stow', 'Put it all down', () => act({ type: 'stow' })),
+    step.value &&
+      chip('step', 'Drop stones to step on', () => act({ type: 'drop', ...step.value! })),
+    // Only once hungry: before that a meal is in the pack.
+    canEat.value &&
+      state.value.body.fullness <= NIGHT.askBelow &&
+      chip('eat', 'Eat', () => act({ type: 'eat' })),
+    furnace &&
+      lead !== 'furnace' &&
+      chip('smelt', 'Work the furnace', () => (panel.value = 'furnace')),
+    // A full store is only worth the big button, when nothing else is there.
+    near &&
+      lead !== 'near' &&
+      !near.verb.endsWith('full') &&
+      chip('near', near.verb, props.doNearest),
+  ].filter(Boolean);
   const free = !selected.value && props.who.value === null && !modal;
   return (
     <>
@@ -192,9 +237,10 @@ export function Game(props: Props) {
           selected.value = null;
           panel.value = 'world';
         }}
-        ledger={() => {
+        pack={() => {
           selected.value = null;
-          panel.value = 'ledger';
+          packTab.value = 'Carry';
+          panel.value = 'pack';
         }}
       />
       <Toasts toasts={toasts} />
@@ -216,77 +262,30 @@ export function Game(props: Props) {
       />
       <PersonCard state={state} who={props.who} act={act} />
       {/* The one button: never over a sheet, a card or a dialog (docs/PLANET.md section 16). */}
-      {main && free && (
+      {/* Choosing where a building goes is a moment of its own: nothing else is offered. */}
+      {free && props.placing.value && (
+        <>
+          <p class="placing card">{placingLine(props.placing.value)}</p>
+          <button class="do card" onClick={() => (props.placing.value = null)}>
+            Done building
+          </button>
+        </>
+      )}
+      {/* The one button: never over a sheet, a card or a dialog (docs/PLANET.md section 16). */}
+      {free && !props.placing.value && main && (
         <Do
           verb={main.verb}
           go={main.go}
           press={lead === 'near' && near!.blow ? props.press : undefined}
         />
       )}
-      {free && (
-        <button class="book card" onClick={() => (panel.value = 'book')}>
-          Recipes
-        </button>
-      )}
-      {free && (
+      {free && !props.placing.value && (
         <button class="pack-button card" onClick={() => (panel.value = 'pack')}>
           Pack
         </button>
       )}
-      {/* The side buttons, stacked from the bottom; a short screen wraps them leftward. */}
-      {free && (
-        <div class="side">
-          {/* A full store is only worth the big button, when nothing else is there. */}
-          {near && lead !== 'near' && !near.verb.endsWith('full') && (
-            <button class="near card" onClick={props.doNearest}>
-              {near.verb}
-            </button>
-          )}
-          {props.mate.value && (
-            <button class="mate card" onClick={() => (props.who.value = props.mate.value!.i)}>
-              With {props.mate.value.name}
-            </button>
-          )}
-          {props.canEat.value && (
-            <button class="eat card" onClick={() => act({ type: 'eat' })}>
-              Eat
-            </button>
-          )}
-          {props.ride.value && lead !== 'ride' && (
-            <button class="ride card" onClick={() => act({ type: 'ride' })}>
-              {props.ride.value}
-            </button>
-          )}
-          {props.haul.value && (
-            <button class="haul card" onClick={() => act({ type: 'haul' })}>
-              {props.haul.value}
-            </button>
-          )}
-          {atCamp(state.value) && stacks(state.value.bag).length > 0 && (
-            <button class="stow card" onClick={() => act({ type: 'stow' })}>
-              Put it all down
-            </button>
-          )}
-          {byFurnace(state.value) && (
-            <button class="smelt card" onClick={() => (panel.value = 'furnace')}>
-              Work the furnace
-            </button>
-          )}
-          {props.step.value && (
-            <button class="step card" onClick={() => act({ type: 'drop', ...props.step.value! })}>
-              Drop stones to step on
-            </button>
-          )}
-          {props.lay.value && (
-            <button
-              class="lay card"
-              onClick={() => act({ type: 'craft', recipe: 'road', ...props.lay.value! })}
-            >
-              Lay road
-            </button>
-          )}
-        </div>
-      )}
+      {/* What else can be done right here, the most telling first; three at most. */}
+      {free && !props.placing.value && <div class="side">{also.slice(0, 3)}</div>}
       {modal}
     </>
   );

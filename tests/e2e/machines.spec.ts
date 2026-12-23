@@ -4,6 +4,7 @@ import { toSave } from '../../src/save/format';
 import { veinAt } from '../../src/sim/machines';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc } from '../../src/sim/world';
+import { pack } from './helpers';
 
 const world = (page: Page) =>
   page.evaluate(() => (window as unknown as { peek: () => State }).peek());
@@ -49,7 +50,7 @@ test('on a vein the one button says Mine, and a drill set down there digs ore on
   };
   await expect.poll(won, { timeout: 15000 }).toBeGreaterThanOrEqual(ore);
   await page.mouse.up();
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await expect(page.getByTestId('recipe-book')).toContainText('Furnace');
   await page.getByRole('button', { name: 'Set down a drill' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
@@ -66,7 +67,7 @@ test('a furnace set down from the book makes metal known', async ({ page }) => {
   await page.goto('/?seed=1&hour=12&wood=60&stone=40&still');
   await page.waitForSelector('#scene canvas[data-frames]');
   await expect(page.getByTestId('stock-metal')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await page.getByRole('button', { name: 'Set down a furnace' }).click();
   await expect
     .poll(async () => (await world(page)).buildings.map((b) => b.type))

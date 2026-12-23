@@ -5,6 +5,7 @@ import { craftSpot, hint, whereIs } from '../../src/sim/recipes';
 import { newWorld, type State } from '../../src/sim/state';
 import { paceOf } from '../../src/sim/works';
 import { disc, key, natural } from '../../src/sim/world';
+import { pack } from './helpers';
 
 type Hooks = {
   act: (a: object) => void;
@@ -59,7 +60,7 @@ async function walkTo(page: Page, x: number, y: number) {
 test('the book points the way to the bike parts', async ({ page }) => {
   await page.goto('/?seed=1&hour=12&still');
   await page.waitForSelector('#scene canvas[data-frames]');
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   const book = page.getByTestId('recipe-book');
   await expect(book).toContainText('Bike');
   await expect(book).toContainText('A workshop close by');
@@ -94,7 +95,7 @@ test('a part found on foot shows the helpers the cottage, and one starts on thei
       canBuild(home, 'hut', x, y) === null,
   )!;
   await act(page, { type: 'build', building: 'hut', x: hx, y: hy });
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await page.getByRole('button', { name: 'Show your helpers the cottage' }).click();
   await expect.poll(async () => (await world(page)).made).toHaveProperty('cottage');
   await expect(page.getByTestId('recipe-book')).toContainText('Your helpers know it.');

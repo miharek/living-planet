@@ -20,7 +20,9 @@ Play it at https://miharek.github.io/living-planet/
   follows how far east you are.
 - Zoom out past the farthest view for the globe: the whole planet, what you have explored
   bright, home lit at night.
-- Gather by hand: hold the one button (or E) to cut trees, break rock and mine, blow by blow;
+- Tap a tree, a rock or water and you walk over and work it; tap the ground to walk there.
+  To build, pick it in the Pack, then tap where it goes.
+- Gather by hand: or hold the one button (or E) to cut trees, break rock and mine, blow by blow;
   the pieces fall to the ground, and walking over them picks them up. Fish at water and pick
   on grass for food. A cut tree stands as a stump until it grows back. "Look closer" opens a
   building, plan or find within reach.
@@ -30,8 +32,9 @@ Play it at https://miharek.github.io/living-planet/
   camps, where the rest is kept. Away from them you use only what you carry.
 - Make: "Pack" opens a blanket. Push things together, two or more, and see what they could be.
   Beside a furnace, pump the bellows and hold the heat to melt ore.
-- The bar shows only what you can use where you stand; a tap on it opens the town's ledger.
-- Craft: the Recipes button opens the recipe book. A stone axe, a pickaxe, a workbench and
+- The bar shows only what you can use where you stand; a tap on it opens the Pack. The town's numbers
+  are in the card below it.
+- Craft: Make, in the Pack, is the recipe book. A stone axe, a pickaxe, a workbench and
   a campfire are known from the start; a fishing rod, a sickle and a handcart are found in
   ruins and under cairns, with the parts they need. Each recipe lists what is still to get.
   Tools make gathering give more; the workbench and campfire are set down beside you.

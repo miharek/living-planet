@@ -775,17 +775,6 @@ button {
 }
 
 /* The recipe book, lower right above the one button (step 2, crafting). */
-.book {
-  position: fixed;
-  right: 16px;
-  bottom: calc(108px + env(safe-area-inset-bottom));
-  min-height: 44px;
-  padding: 0 18px;
-  border: none;
-  font: inherit;
-  color: var(--ink);
-}
-
 .recipes .missing,
 .tile-sheet .missing {
   margin: 0;
@@ -1076,7 +1065,7 @@ button {
 /* The blanket: what is carried, a middle to put things together in, and the camp (run 5). */
 .pack-button {
   position: fixed;
-  right: 122px;
+  right: 16px;
   bottom: calc(108px + env(safe-area-inset-bottom));
   min-height: 44px;
   padding: 0 18px;
@@ -1316,4 +1305,43 @@ button {
 }
 .pump:disabled {
   opacity: 0.5;
+}
+
+/* Choosing where to build: said above the button that ends it. */
+.placing {
+  position: fixed;
+  right: 16px;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 10px 18px;
+  pointer-events: none;
+}
+
+.build-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.build-list button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  text-align: left;
+  border: 1.5px solid rgb(20 34 43 / 0.18);
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.build-list .does,
+.build-list .note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
 }

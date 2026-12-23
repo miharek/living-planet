@@ -4,6 +4,7 @@ import { toSave } from '../../src/save/format';
 import { caveOf, cavesNear, FIREDAMP, type Cave } from '../../src/sim/caves';
 import { craftSpot, whereIs } from '../../src/sim/recipes';
 import { newWorld, type State } from '../../src/sim/state';
+import { pack } from './helpers';
 
 type Hooks = { peek: () => State; act: (a: object) => void };
 const world = (page: Page) => page.evaluate(() => (window as unknown as Hooks).peek());
@@ -61,7 +62,7 @@ test('with both parts, the lamp is made, the way opens, and the Crystal Hall lie
   context,
 }) => {
   await open(page, { ...base, me: { x: 0, y: 0, facing: 0 } });
-  await page.locator('button.book').click();
+  await pack(page, 'Make');
   const book = page.getByRole('dialog');
   await book.getByText('How it works').last().click();
   await expect(book).toContainText("Humphry Davy's lamp of 1815");

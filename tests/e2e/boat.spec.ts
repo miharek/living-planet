@@ -3,6 +3,7 @@ import { toSave } from '../../src/save/format';
 import { canPlace } from '../../src/sim/buildings';
 import { newWorld, type State } from '../../src/sim/state';
 import { AROUND, disc, shallowAt } from '../../src/sim/world';
+import { pack } from './helpers';
 
 const world = (page: Page) =>
   page.evaluate(() => (window as unknown as { peek: () => State }).peek());
@@ -36,7 +37,7 @@ test('the explorer builds a shipyard, makes a boat and rows it out over the shal
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await page.getByRole('button', { name: 'Set down a shipyard' }).click();
   await page.getByRole('button', { name: 'Make a boat' }).click();
   await expect.poll(async () => (await world(page)).pack).toEqual(['boat']);

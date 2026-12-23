@@ -12,9 +12,9 @@ export function Intro({ name, close }: { name: string; close: () => void }) {
           : 'Walk with W, A, S and D. Drag to look around, and scroll out to see the planet.'}
       </p>
       <p>
-        {touch ? 'Tap the button at the bottom' : 'Press E'} to chop, break or pick what is beside
-        you, and open Recipes to make tools and a fire for the night. The parts of a bike lie out
-        there: find them and ride farther. Huts bring helpers who work while you are away.
+        {touch ? 'Tap' : 'Click'} a tree or a rock and you go and cut it down. Open your Pack to
+        make tools and a fire for the night, and to build huts, which bring helpers. The parts of a
+        bike lie out there: find them and ride farther.
       </p>
     </Modal>
   );

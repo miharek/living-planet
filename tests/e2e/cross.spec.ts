@@ -4,6 +4,7 @@ import { toSave } from '../../src/save/format';
 import { fallsOver } from '../../src/sim/cross';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, natural } from '../../src/sim/world';
+import { pack } from './helpers';
 
 type Hooks = { act: (a: object) => void; peek: () => State };
 const world = (page: Page) => page.evaluate(() => (window as unknown as Hooks).peek());
@@ -77,7 +78,7 @@ test('stones dropped from the button can be stepped on', async ({ page }) => {
 
 test('a raft made by hand carries the explorer over the shallows', async ({ page }) => {
   await open(page, { resources: { ...base.resources, wood: RECIPE_NUMBERS.raft.wood } }, 1);
-  await page.getByRole('button', { name: 'Recipes' }).click();
+  await pack(page, 'Make');
   await page.getByRole('button', { name: 'Make a raft' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Ride the raft' }).click();

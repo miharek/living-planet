@@ -520,7 +520,7 @@ and picking go into the town's stores at once. Trees, rocks and veins are cut:
   can the stores be used. Making and stepping stones take from the bag first. Plans
   and buildings take from the stores, as before. A meal comes from the bag if it can.
 - The bar shows the stores at camp ("Camp") and what is carried elsewhere ("On you").
-- "Pack" opens the blanket: what is carried, the pile if at camp, and a middle. Things
+- The pack's Carry tab is the blanket: what is carried, the pile if at camp, and a middle. Things
   dragged onto each other, or tapped, go into the middle, which shows every known recipe
   made of exactly those kinds, the ones that can be made now first, and says if something
   more would make another. A drag between bag and pile moves a stack. "Put it all
@@ -1253,9 +1253,19 @@ Controls:
 - Turn the view with a two-finger twist, or Q and E, about the middle of the
   screen. It turns in eighths of a full turn: a twist settles on the nearest
   eighth when the fingers lift.
-- Tap a cell to select it: the cell under the tap on the ground as drawn,
-  hills included. A tap on the mist selects the nearest frontier cell. A drag
-  longer than 6 px is not a tap.
+- A tap does the thing tapped (run 5). A tree, rock or vein: the explorer walks
+  up and cuts it down, blow after blow, then goes over its pieces. Water: they
+  walk to it and fish. Bare land or the mist: they walk there. A ring marks the
+  thing being worked. Walking, another tap, the button, a sheet or building ends it.
+  On a town's own ground a tap only says they will not like it.
+- A tap on a building, a plan, a find, a named place, a cave mouth or a person
+  opens its sheet or card. Below, a tap opens the cell's sheet as before.
+- Building is chosen in the pack, thing first: a tap then puts it there, or says why
+  it cannot stand there. "Look at the land" there makes a tap open the cell's sheet
+  instead: what fits, clearing land, and on the mist sending a scout. "Done
+  building" ends either.
+- The tap picks the frontmost tree under it, else the cell on the ground as drawn,
+  hills included. A drag longer than 6 px is not a tap.
 - A world with buildings opens with the middle of its buildings in the middle
   of the screen.
 - After exploring, the tile sheet closes and the view moves only as far as
@@ -1267,10 +1277,15 @@ Components:
   how warm and fed the explorer is. The world's name and age are in the world panel,
   which tapping it opens. When food or firewood has run out it says "Out of
   food: work is slower". Toasts carry no numbers.
-- **Resource bar**, top: each resource the player knows, as an icon and a count,
-  ringed when its store is full. Caps, rates, helpers and plans are in the ledger,
-  which tapping it opens. The owner asked for this on 22 December 2026: the world
-  comes first, and the numbers of the town wait until asked for.
+- **Resource bar**, top: what can be used here, as icons and counts. A tap opens the
+  pack. Caps, rates, helpers and plans are in the world panel's ledger.
+- **The one button**, bottom right: the next step here. A town to visit, a cave
+  mouth, a vehicle, a furnace, then the nearest thing.
+- **Pack**, above it, the one place for what the player has and can do with it:
+  Carry (the blanket, a meal, who walks along), Make (the recipes) and Build.
+- **What else can be done here**, above the pack: at most three, in this order: ride or
+  get off, load or unload, lay road, put it all down, drop stones, eat (once half
+  hungry), the furnace, the nearest thing.
 - **Tile sheet**, a bottom sheet that appears on selection. From 1024 px wide it
   is a panel at the bottom right instead, with the buildings in two columns so
   every card shows at once:

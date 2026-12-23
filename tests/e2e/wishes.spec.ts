@@ -4,6 +4,7 @@ import type { State } from '../../src/sim/state';
 import { companion, residents } from '../../src/sim/wishes';
 import { apply } from '../../src/sim/actions';
 import { grow } from '../sim/player';
+import { pack } from './helpers';
 
 type Hooks = {
   act: (a: object) => void;
@@ -42,6 +43,7 @@ test('someone is asked along from their home, and their wish comes true on the w
   await expect(page.getByTestId('title-companion')).toContainText(`${r.name} wishes to`);
 
   // Their button opens their card.
+  await pack(page, 'Carry');
   await page.getByRole('button', { name: `With ${r.name}` }).click();
   await expect(page.locator('[data-person]')).toContainText('Walking with you.');
   await page.locator('[data-person]').getByRole('button', { name: 'Close' }).click();
