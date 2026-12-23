@@ -161,7 +161,7 @@ test('on a wide screen the sheet is a panel at the side showing every building',
 
 test('the clock runs', async ({ page }) => {
   // Eight real seconds before midday: loading now takes more than three on a busy machine.
-  await open(page, 10.6, false);
+  await open(page, 10.6, false, false);
   await expect(page.getByText('morning')).toBeVisible();
   await expect(page.getByText('midday')).toBeVisible({ timeout: 15000 });
 });

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
  * Opens the game on a fixed seed at `hour` and waits for its first frame. Time stands still
  * unless `still` is false, so screenshots of the scene can be compared.
  */
-export async function open(page: Page, hour = 12, still = true): Promise<void> {
+export async function open(page: Page, hour = 12, still = true, look = true): Promise<void> {
   // With the old start's stock in: these tests are about later play, not the first chops.
   await page.goto(`/?seed=1&hour=${hour}&wood=60&stone=10${still ? '&still' : ''}`);
   await page.waitForSelector('#scene canvas[data-frames]');
@@ -14,7 +14,7 @@ export async function open(page: Page, hour = 12, still = true): Promise<void> {
   await page.evaluate(() => (window as unknown as { zoom: (f: number) => void }).zoom(0.3));
   await page.waitForTimeout(100);
   // These tests choose cells to build on, which takes the pack's Build tab since run 5: else a tap walks there.
-  await building(page);
+  if (look) await building(page);
 }
 
 /** Opens the pack on one of its tabs. */
