@@ -4,6 +4,7 @@ import { toSave } from '../../src/save/format';
 import { caveMouthAt, openAt } from '../../src/sim/caves';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, natural } from '../../src/sim/world';
+import { building } from './helpers';
 
 type Hooks = {
   screenOf: (x: number, y: number) => { x: number; y: number };
@@ -94,6 +95,8 @@ test.describe('on a phone', () => {
     );
     await page.goto('/?still');
     await page.waitForSelector('#scene canvas[data-frames]');
+    // Looking at the land, as a tap on bare ground walks there since run 5.
+    await building(page);
     // Left of the middle, where a touch starts the thumb stick, and clear of the bar and card.
     await page.touchscreen.tap(80, 480);
     await expect(page.locator('[data-tile]')).toBeVisible();

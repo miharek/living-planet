@@ -77,6 +77,8 @@ export const VIEW = {
   step: 6,
   /** The nearest-thing button reaches this far from the character, in cells. */
   reach: 1.6,
+  /** A way to a tapped place is looked for this far round the character, in cells. */
+  way: 20,
   /** Walk actions are sent this often while the player asks to walk, in seconds. */
   tick: 0.1,
 };

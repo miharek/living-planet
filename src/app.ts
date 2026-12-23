@@ -49,6 +49,7 @@ import {
 import { atCamp, places, stacks } from './sim/bag';
 import { bridgeAhead, crossed, fallsOver, stepAhead } from './sim/cross';
 import { cannotStrike, cutAt, cuttable } from './sim/cut';
+import { wayTo } from './sim/way';
 import { residents, WISHES } from './sim/wishes';
 import {
   article,
@@ -1017,14 +1018,16 @@ function tapped(tile: { x: number; y: number } | null, tree: { x: number; y: num
   who.value = null;
   notice.value = null;
   job.value = null;
-  view.goTo(null);
+  view.goTo([]);
   const s = state.peek();
   const what = placing.peek();
   if (what && what !== 'look' && !depthOf(s)) {
     if (tile) put(what, tile.x, tile.y);
     return;
   }
-  const at = placing.peek() || depthOf(s) ? tile : (tree ?? tile);
+  // A building or a find under the finger comes before a tree whose crown reaches over it.
+  const thing = tile && hasSheet(s, tile.x, tile.y);
+  const at = placing.peek() || depthOf(s) || thing ? tile : (tree ?? tile);
   if (!at || placing.peek() || depthOf(s) || hasSheet(s, at.x, at.y)) {
     selected.value = at;
     return;
@@ -1034,9 +1037,13 @@ function tapped(tile: { x: number; y: number } | null, tree: { x: number; y: num
     selected.value = null;
     return;
   }
-  view.goTo(at);
-  if (s.riding) return;
+  if (s.riding) return view.goTo([at]);
   const kind = kindAt(s, at.x, at.y);
+  const { path, short } = wayTo(s, at.x, at.y);
+  view.goTo(path);
+  // What stands in the way is said, with what would get them over.
+  if (short > VIEW.reach && kind !== 'water')
+    return toast('Water lies in the way. Fell a tree over it, drop stones, or make a raft.');
   const vein = veinAt(s, at.x, at.y);
   if (vein && kind === 'rock') toast(`${VEINS[vein].name}. ${VEINS[vein].said}`);
   if (!cuttable(kind) && (kind !== 'water' || crossed(s, at.x, at.y))) return;
@@ -1094,7 +1101,7 @@ function work() {
     // The first water in reach on the way there is as good as the spot tapped.
     const near = nearestGather(s, (x, y) => kindAt(s, x, y) === 'water');
     if (near) {
-      view.goTo(null);
+      view.goTo([]);
       stop();
       return act({ type: 'gather', x: near.x, y: near.y });
     }
@@ -1104,10 +1111,10 @@ function work() {
   if (why) {
     // Down, or nothing more to be had: over to where it stood, for the pieces.
     const full = why.endsWith('full');
-    view.goTo(full ? null : at);
+    view.goTo(full ? [] : [at]);
     return stop(full ? why : null);
   }
-  view.goTo(null);
+  view.goTo([]);
   if (performance.now() - lastBlow >= CUTTING.every * 1000) strikeAt(at.x, at.y);
 }
 
@@ -1155,7 +1162,7 @@ setInterval(() => {
   // Sent to a place there is no way straight to, they stop rather than push at the shore.
   const went = Math.hypot(result.state.me.x - before.me.x, result.state.me.y - before.me.y);
   stuck = went < 0.02 ? stuck + 1 : 0;
-  if (stuck > 4 && view.going()) view.goTo(null);
+  if (stuck > 4 && view.going()) view.goTo([]);
   pickedUp(before, result.state);
 }, VIEW.tick * 1000);
 effect(() => view.setHour(clock(state.value).hour));

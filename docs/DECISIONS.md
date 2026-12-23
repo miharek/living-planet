@@ -1340,3 +1340,6 @@ propely thought out..."
 - Thing first, then place: a building is picked, then put down. Place first made every tap a menu.
 - At most three other moves are shown. Eating shows once half hungry; before that it is in the pack.
 - The counts open the pack, not the ledger: they are what the pack holds.
+- A tap finds the way round water and houses. Before, the explorer walked up to the shore and stood
+  there. With no way round, a felled tree, stones or a raft are named: the water is the puzzle.
+- A building or a find under the finger comes before a tree whose crown reaches over it.

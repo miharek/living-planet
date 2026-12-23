@@ -1255,7 +1255,9 @@ Controls:
   eighth when the fingers lift.
 - A tap does the thing tapped (run 5). A tree, rock or vein: the explorer walks
   up and cuts it down, blow after blow, then goes over its pieces. Water: they
-  walk to it and fish. Bare land or the mist: they walk there. A ring marks the
+  walk to it and fish. Bare land or the mist: they walk there, round
+  water and houses (`wayTo`); with no way on foot, what would get them over is said.
+  A ring marks the
   thing being worked. Walking, another tap, the button, a sheet or building ends it.
   On a town's own ground a tap only says they will not like it.
 - A tap on a building, a plan, a find, a named place, a cave mouth or a person

@@ -400,8 +400,8 @@ export interface WorldView {
   /** Where the ground at a tile's centre shows on the canvas, in CSS pixels. */
   /** Where a cell's ground, or a point `lift` above it, shows on screen. */
   screenOf(x: number, y: number, lift?: number): { x: number; y: number };
-  /** Walks the character straight to a place, or no further (null). The stick and keys end it. */
-  goTo(to: { x: number; y: number } | null): void;
+  /** Walks the character by these places in turn, or no further (none). The stick and keys end it. */
+  goTo(path: { x: number; y: number }[]): void;
   /** Whether the character is on the way to a place. */
   going(): boolean;
 }
@@ -763,6 +763,8 @@ export function createScene(
   let stick = { x: 0, y: 0 };
   const held = new Set<string>();
   let walkTo: { x: number; y: number } | null = null;
+  /** Where to after that. */
+  let way: { x: number; y: number }[] = [];
   /** A push on screen, up the screen negative, as a direction on the ground. */
   const onGround = (sx: number, sy: number) => {
     const back = viewDir(view.yaw, new Vector3());
@@ -784,7 +786,8 @@ export function createScene(
       const [dx, dy] = [walkTo.x - meTarget.x, walkTo.y - meTarget.y];
       const len = Math.hypot(dx, dy);
       if (len > 0.15) return { dx: dx / len, dy: dy / len };
-      walkTo = null;
+      walkTo = way.shift() ?? null;
+      if (walkTo) return intent();
     }
     return { dx: 0, dy: 0 };
   }
@@ -817,7 +820,9 @@ export function createScene(
     },
     zoom,
     doubleTap(px, py) {
-      if (globeOpen || !land) return;
+      // The first tap already sent them on their way.
+      if (globeOpen || !land || walkTo) return;
+      way = [];
       const { from, dir } = view.rayAt(px, py);
       // Below, the floor is level: walk to where the ray meets it.
       if (below && dir.y < 0) {
@@ -2113,8 +2118,8 @@ export function createScene(
   return {
     screenOf,
     intent,
-    goTo(to) {
-      walkTo = to;
+    goTo(path) {
+      [walkTo = null, ...way] = path;
     },
     going: () => walkTo !== null,
     zoom,

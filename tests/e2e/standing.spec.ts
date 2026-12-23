@@ -46,7 +46,7 @@ test('felling trees in a town’s own ground is said, and kept in its standing',
     await act(page, { type: 'walk', dx: 0, dy: -1, seconds: WALK.longest });
   expect((await world(page)).me.y).toBeLessThanOrEqual(ty + 1.5);
 
-  // Its sheet says whose wood it is before anything is done.
+  // Tapped, whose wood it is is said before anything is done.
   await page.evaluate(() => (window as unknown as Hooks).zoom(0.6));
   await page.waitForTimeout(300);
   const at = await page.evaluate(
@@ -54,12 +54,13 @@ test('felling trees in a town’s own ground is said, and kept in its standing',
     [tx, ty],
   );
   await page.mouse.click(at.x, at.y);
-  const sheet = page.locator('[data-tile]');
-  await expect(sheet).toHaveAttribute('data-tile', `${tx},${ty}`);
+  // A tap says it, opens nothing and fells nothing (run 5): that takes the button.
   const name = groundName(base, 0);
-  await expect(page.getByTestId('ground')).toHaveText(
+  await expect(page.getByRole('status')).toContainText(
     `This is ${name}. They will not like it felled.`,
   );
+  await expect(page.locator('[data-tile]')).toHaveCount(0);
+  expect((await world(page)).cut).toEqual({});
 
   await act(page, { type: 'gather', x: tx, y: ty });
   const wood = name.replace(/ of .*/, '');
@@ -72,7 +73,6 @@ test('felling trees in a town’s own ground is said, and kept in its standing',
   await page.waitForTimeout(300);
   expect(opened).toBeGreaterThan((await triangles()) * 0.6);
 
-  await page.getByRole('button', { name: 'Close' }).click();
   await page.locator('.title-card').click();
   const standing = page.getByTestId('standing');
   await expect(standing).toContainText(`${townName(base, 0)}: friendly`);
