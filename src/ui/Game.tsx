@@ -4,9 +4,11 @@ import type { Settings } from '../save/settings';
 import type { importText } from '../save/transfer';
 import type { Action } from '../sim/actions';
 import type { AwayReport } from '../sim/explore';
+import { atCamp, stacks } from '../sim/bag';
 import type { Age } from '../sim/lean';
 import type { State } from '../sim/state';
 import { AwayModal } from './AwayModal';
+import { Blanket } from './Blanket';
 import { Intro } from './Intro';
 import { Modal } from './Modal';
 import { PersonCard } from './PersonCard';
@@ -62,7 +64,7 @@ interface Props {
 }
 
 /** The world panel, open on one of its tabs, or closed. */
-const panel = signal<'world' | 'ledger' | 'research' | 'book' | 'town' | null>(null);
+const panel = signal<'world' | 'ledger' | 'research' | 'book' | 'pack' | 'town' | null>(null);
 
 /** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
 
@@ -122,6 +124,12 @@ export function Game(props: Props) {
     modal = (
       <Modal title="Recipe book" action="Close" close={() => (panel.value = null)}>
         <RecipeBook state={state.value} act={act} />
+      </Modal>
+    );
+  else if (panel.value === 'pack')
+    modal = (
+      <Modal title="Your pack" action="Close" close={() => (panel.value = null)}>
+        <Blanket state={state.value} act={act} />
       </Modal>
     );
   else if (panel.value === 'town' && props.visit.value)
@@ -210,11 +218,16 @@ export function Game(props: Props) {
           Recipes
         </button>
       )}
+      {free && (
+        <button class="pack-button card" onClick={() => (panel.value = 'pack')}>
+          Pack
+        </button>
+      )}
       {/* The side buttons, stacked from the bottom; a short screen wraps them leftward. */}
       {free && (
         <div class="side">
           {/* A full store is only worth the big button, when nothing else is there. */}
-          {near && lead !== 'near' && !near.verb.endsWith('storage is full') && (
+          {near && lead !== 'near' && !near.verb.endsWith('full') && (
             <button class="near card" onClick={props.doNearest}>
               {near.verb}
             </button>
@@ -237,6 +250,11 @@ export function Game(props: Props) {
           {props.haul.value && (
             <button class="haul card" onClick={() => act({ type: 'haul' })}>
               {props.haul.value}
+            </button>
+          )}
+          {atCamp(state.value) && stacks(state.value.bag).length > 0 && (
+            <button class="stow card" onClick={() => act({ type: 'stow' })}>
+              Put it all down
             </button>
           )}
           {props.step.value && (

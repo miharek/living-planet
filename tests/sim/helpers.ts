@@ -1,6 +1,6 @@
 import { apply, type Action } from '../../src/sim/actions';
 import { BUILDINGS, type BuildingId } from '../../src/sim/buildings';
-import { noResources, newWorld, type State } from '../../src/sim/state';
+import { noResources, newWorld, type Resource, type State } from '../../src/sim/state';
 import { findHere } from '../../src/sim/finds';
 import { cellsOf } from '../../src/sim/rooms';
 import { AROUND, disc, key, revealed, terrain, type Land, type Terrain } from '../../src/sim/world';
@@ -70,6 +70,12 @@ export function spot(
   }
   throw new Error('No tile in reach passes the test');
 }
+
+/** The same world with as much as is in the stores carried too, to make things far from camp. */
+export const laden = (state: State): State => ({ ...state, bag: { ...state.resources } });
+
+/** How much of a thing there is, carried or in the stores. */
+export const owned = (state: State, res: Resource) => state.resources[res] + (state.bag[res] ?? 0);
 
 /** Applies a move that must succeed. */
 export function must(state: State, action: Action): State {

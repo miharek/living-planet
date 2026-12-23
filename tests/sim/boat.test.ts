@@ -9,7 +9,7 @@ import { seaDepth } from '../../src/sim/planet';
 import { craftSpot, RECIPES, stash } from '../../src/sim/recipes';
 import { newWorld, type State } from '../../src/sim/state';
 import { AROUND, disc, natural, revealed, shallowAt } from '../../src/sim/world';
-import { must, rich } from './helpers';
+import { must, rich, laden } from './helpers';
 
 const BOAT_PARTS = ['hull-planks', 'oars', 'rudder'];
 
@@ -72,8 +72,9 @@ describe('the shipyard and the boat (run 1, the seas)', () => {
     )!;
     let s: State = { ...s0, me: { x: sx, y: sy, facing: 0 }, pack: [...BOAT_PARTS] };
     expect(apply(s, { type: 'craft', recipe: 'boat' }).ok).toBe(false);
-    s = must(s, { type: 'craft', recipe: 'shipyard', ...craftSpot(s, 'shipyard')! });
-    s = must(s, { type: 'craft', recipe: 'boat' });
+    s = must(laden(s), { type: 'craft', recipe: 'shipyard', ...craftSpot(s, 'shipyard')! });
+    // The shipyard is a camp of its own, so nothing need be carried to it (run 5).
+    s = must({ ...s, bag: {} }, { type: 'craft', recipe: 'boat' });
     expect(s.pack).toEqual(['boat']);
     const boat = s.vehicles.boat!;
     expect(shallowAt(s, boat.x, boat.y)).toBe(true);

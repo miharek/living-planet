@@ -5,7 +5,7 @@ import { blowsFor, cutAt } from '../../src/sim/cut';
 import { isSpent } from '../../src/sim/gather';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, terrain, type Terrain } from '../../src/sim/world';
-import { must, seamBeside } from './helpers';
+import { must, owned, seamBeside } from './helpers';
 
 /** The explorer beside the nearest cell of a kind, `off` cells from its middle. */
 function beside(kind: Terrain, off = 1.2) {
@@ -66,7 +66,7 @@ describe('cutting by hand', () => {
     expect(lying(down) + down.resources.wood).toBe(GATHER.forest.wood * TOOLS['stone-axe'].forest);
   });
 
-  it('leaves what a full store refuses on the ground', () => {
+  it('leaves what no longer fits on the ground', () => {
     const { s, x, y } = beside('forest');
     const full = { ...blows(s, x, y, CUT.forest.byHand) };
     const [d] = full.drops.length ? full.drops : [{ x, y, res: 'wood' as const, n: 1 }];
@@ -75,6 +75,7 @@ describe('cutting by hand', () => {
       drops: [d!],
       me: { x: d!.x, y: d!.y, facing: 0 },
       resources: { ...full.resources, wood: 99999 },
+      bag: { wood: 60 },
     };
     expect(must(w, { type: 'walk', dx: 0.01, dy: 0, seconds: 0.01 }).drops).toHaveLength(1);
   });
@@ -88,7 +89,7 @@ describe('cutting by hand', () => {
     };
     const after = blows(s, ...seam, CUT.tin.blows);
     expect(after.drops).toEqual([]);
-    expect(after.resources.ore + after.resources.tin).toBeGreaterThan(0);
+    expect(owned(after, 'ore') + owned(after, 'tin')).toBeGreaterThan(0);
   });
 
   it('strikes only what can be cut, and within reach', () => {

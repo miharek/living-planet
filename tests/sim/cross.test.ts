@@ -60,11 +60,14 @@ describe('crossing water', () => {
     const from = stand(x - dx, y - dy, dx, dy);
     const cells = fallsOver(from, x, y);
     expect(bridgeAhead(from)).toEqual({ x, y });
+    const laden = { ...from, bag: { wood: 60 }, resources: { ...from.resources, wood: 1e4 } };
+    expect(bridgeAhead(laden)).toEqual({ x, y });
     expect(bridgeAhead({ ...from, me: { ...from.me, facing: Math.atan2(-dx, -dy) } })).not.toEqual({
       x,
       y,
     });
     const s = fell(from, x, y);
+    expect(fell(laden, x, y).crossings).toEqual(s.crossings);
     expect(cells.length).toBeGreaterThan(0);
     for (const [cx, cy] of cells) expect(s.crossings[key(cx, cy)]).toBe(dx ? 'log-x' : 'log-y');
     // The trunk is the bridge, so it leaves no wood.

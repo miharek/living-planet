@@ -142,7 +142,7 @@ describe("each town's own ground (run 2, cycle 1)", () => {
     const [x, y] = forests().inside!;
     let w = at(x, y);
     for (let i = 0; i < NEIGHBOUR.acts + 3; i++)
-      w = move({ ...w, spent: [], time: w.time + i }, { type: 'gather', x, y });
+      w = move({ ...w, bag: {}, spent: [], time: w.time + i }, { type: 'gather', x, y });
     expect(w.neighbour.acts.length).toBe(NEIGHBOUR.acts);
     expect(w.neighbour.standing).toBeGreaterThanOrEqual(0);
   });

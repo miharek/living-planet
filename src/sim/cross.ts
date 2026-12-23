@@ -1,4 +1,5 @@
 import { CROSS, VIEW } from '../balance';
+import { onHand, pay } from './bag';
 import { depthOf } from './caves';
 import { cannotGather, kindAt } from './gather';
 import { nearX } from './planet';
@@ -54,14 +55,13 @@ export function cannotDrop(state: State, x: number, y: number): string | null {
   if (crossed(state, x, y)) return 'You can already walk here';
   if (!shallowAt(state, x, y)) return 'Too deep: the stones would sink out of sight';
   if (Math.hypot(nearX(x - state.me.x), y - state.me.y) > VIEW.reach) return 'Too far to reach';
-  const short = CROSS.stones - Math.floor(state.resources.stone);
+  const short = CROSS.stones - Math.floor(onHand(state, 'stone'));
   return short > 0 ? `${short} more stone fills it` : null;
 }
 
 /** Drops stones into the shallow cell (x, y), to step on. */
 export const dropStones = (state: State, x: number, y: number): State => ({
-  ...state,
-  resources: { ...state.resources, stone: state.resources.stone - CROSS.stones },
+  ...pay(state, { stone: CROSS.stones }),
   crossings: { ...state.crossings, [key(x, y)]: 'stones' },
 });
 
@@ -91,7 +91,8 @@ export function bridgeAhead(state: State): { x: number; y: number } | null {
     .filter(
       ([cx, cy]) =>
         kindAt(state, cx, cy) === 'forest' &&
-        cannotGather(state, cx, cy) === null &&
+        // Full hands do not stop a bridge: it gives nothing to carry.
+        (cannotGather(state, cx, cy)?.endsWith('full') ?? true) &&
         fallsOver(state, cx, cy).length > 0,
     )
     .sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y));

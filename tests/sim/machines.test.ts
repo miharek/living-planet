@@ -16,7 +16,7 @@ import { linked, machineWhy, veinAt, VEINS } from '../../src/sim/machines';
 import { missing } from '../../src/sim/recipes';
 import { known, newWorld, type Placed, type State } from '../../src/sim/state';
 import { disc, terrain } from '../../src/sim/world';
-import { must, rich, spot } from './helpers';
+import { must, rich, spot, laden, owned } from './helpers';
 
 const DRILL = BUILDING_NUMBERS.drill.machine;
 const FURNACE = BUILDING_NUMBERS.furnace.machine;
@@ -68,16 +68,16 @@ describe('ore', () => {
     const at = vein(s);
     const bare = standOn(s, at.x, at.y);
     const broke = must(bare, { type: 'gather', ...at });
-    expect(broke.resources.stone - bare.resources.stone).toBeGreaterThan(0);
-    expect(broke.resources.ore).toBe(0);
+    expect(owned(broke, 'stone') - owned(bare, 'stone')).toBeGreaterThan(0);
+    expect(owned(broke, 'ore')).toBe(0);
     const picked = { ...bare, pack: ['pickaxe'] };
     expect(HAND.ore).toBe('Mine');
     expect(nearestGather(picked)?.kind).toBe('ore');
     const mined = must(picked, { type: 'gather', ...at });
-    expect(mined.resources.ore).toBe(
+    expect(owned(mined, 'ore')).toBe(
       GATHER.ore.ore * (TOOLS.pickaxe as Record<string, number>).ore!,
     );
-    expect(mined.resources.stone).toBe(picked.resources.stone);
+    expect(owned(mined, 'stone')).toBe(owned(picked, 'stone'));
     expect(known(mined, 'ore')).toBe(true);
     expect(known(s, 'ore')).toBe(false);
   });
@@ -88,7 +88,7 @@ describe('machines', () => {
     const s = world(100);
     const at = vein(s);
     expect(missing(s, 'drill')).toContain('A copper or iron vein within reach');
-    const by = standOn(s, at.x, at.y - 1);
+    const by = laden(standOn(s, at.x, at.y - 1));
     expect(missing(by, 'drill')).toEqual([]);
     const after = must(by, { type: 'craft', recipe: 'drill', ...at });
     expect(after.buildings.at(-1)).toEqual({ type: 'drill', ...at });
@@ -99,7 +99,11 @@ describe('machines', () => {
   it('keep the rock under a drill: it cannot be cleared away', () => {
     const s = world(100);
     const at = vein(s);
-    const after = must(standOn(s, at.x, at.y - 1), { type: 'craft', recipe: 'drill', ...at });
+    const after = must(laden(standOn(s, at.x, at.y - 1)), {
+      type: 'craft',
+      recipe: 'drill',
+      ...at,
+    });
     expect(apply(after, { type: 'clear', ...at })).toEqual({
       ok: false,
       reason: 'Something is built here',

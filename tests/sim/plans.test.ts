@@ -89,7 +89,10 @@ describe('plans', () => {
     // The farm waits behind the hut for wood, but nothing ahead of it wants stone.
     s = must(s, { type: 'build', building: 'farm', ...grass(s) });
     const rock = spot(s, (_x, _y, t) => t === 'rock');
-    s = must(beside(s, rock.x, rock.y), { type: 'gather', ...rock });
+    s = must({ ...beside(s, rock.x, rock.y), bag: {} }, { type: 'gather', ...rock });
+    // Away from camp it is carried, and the plan gets it once it is put down there (run 5).
+    expect([s.bag, s.plans[1]!.delivered]).toEqual([GATHER.rock, {}]);
+    s = must({ ...s, me: { x: 0, y: 0, facing: 0 } }, { type: 'stow' });
     expect(s.plans[1]!.delivered).toEqual(GATHER.rock);
   });
 

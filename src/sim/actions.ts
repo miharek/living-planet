@@ -50,6 +50,7 @@ import {
 import { clock } from './time';
 import { cannotStrike, collect, cutAt, strike } from './cut';
 import { cannotDrop, crossed, dropStones } from './cross';
+import { cannotStow, carry, stow } from './bag';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
 import {
@@ -128,6 +129,9 @@ export type Action =
   /** Asks the person living at "x,y,k" to walk along, or sends whoever does home (wishes). */
   | { type: 'invite'; at: string }
   | { type: 'part' }
+  /** Puts one thing, or all of them, down at camp, or takes up a stack from it (bag.ts). */
+  | { type: 'stow'; res?: Resource }
+  | { type: 'carry'; res: Resource }
   /** Goes down into the cave at a mouth in reach, or up out of it (run 3, caves). */
   | { type: 'go-in' }
   | { type: 'go-out' }
@@ -253,6 +257,14 @@ function move(state: State, action: Action): Result {
     case 'invite': {
       const why = cannotInvite(state, action.at);
       return why ? fail(why) : { ok: true, state: invite(state, action.at) };
+    }
+    case 'stow': {
+      const why = cannotStow(state, action.res);
+      return why ? fail(why) : { ok: true, state: stow(state, action.res) };
+    }
+    case 'carry': {
+      const why = cannotStow(state, action.res, true);
+      return why ? fail(why) : { ok: true, state: carry(state, action.res) };
     }
     case 'part':
       return state.companion

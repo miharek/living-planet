@@ -37,9 +37,18 @@ test('on a vein the one button says Mine, and a drill set down there digs ore on
   if (await begin.isVisible()) await begin.click();
   const mine = page.getByRole('button', { name: 'Mine' });
   await expect(mine).toBeVisible();
-  await mine.click();
+  // Held, it strikes till a lump comes away (run 5); it is there to pick up, or picked up.
+  const b = (await mine.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
   const ore = GATHER.ore.ore * TOOLS.pickaxe.ore;
-  await expect(page.locator('.pop')).toContainText(`+${ore} ore`);
+  const won = async () => {
+    const w = await world(page);
+    const lying = w.drops.reduce((n, d) => n + (d.res === 'ore' ? d.n : 0), 0);
+    return w.resources.ore + (w.bag.ore ?? 0) + lying;
+  };
+  await expect.poll(won, { timeout: 15000 }).toBeGreaterThanOrEqual(ore);
+  await page.mouse.up();
   await page.getByRole('button', { name: 'Recipes' }).click();
   await expect(page.getByTestId('recipe-book')).toContainText('Furnace');
   await page.getByRole('button', { name: 'Set down a drill' }).click();

@@ -329,7 +329,8 @@ describe('what lies only below (run 3, cycle 2)', () => {
           const s = { ...inCave(l, c), me: { x, y, facing: 0, depth: 1 } };
           const kind = seamAt(l, 1, n[0]!, n[1]!) === 'tin' ? 'tin' : 'ore';
           const after = move(s, { type: 'gather', x: n[0]!, y: n[1]! });
-          expect(after.resources[kind]).toBeGreaterThan(s.resources[kind]);
+          // Below, it goes into the bag (run 5).
+          expect(after.bag[kind] ?? 0).toBeGreaterThan(0);
           expect(apply(after, { type: 'gather', x: n[0]!, y: n[1]! })).toEqual({
             ok: false,
             reason: 'It grows back soon',

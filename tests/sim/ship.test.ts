@@ -9,7 +9,7 @@ import { homeLand, landmassOf, nearestUnseen, openSea, signOf } from '../../src/
 import { newWorld, type State } from '../../src/sim/state';
 import { AROUND, disc, natural, revealed, shallowAt } from '../../src/sim/world';
 import { landName } from '../../src/sim/names';
-import { must, rich } from './helpers';
+import { must, rich, laden } from './helpers';
 
 const sample = (v: number) =>
   JSON.parse(readFileSync(new URL(`./saves/v${v}.json`, import.meta.url), 'utf8'));
@@ -106,8 +106,10 @@ describe('the ship (run 1, the seas)', { timeout: 60_000 }, () => {
       resources: { ...s0.resources, metal: 100 },
       pack: ['keel', 'sail', 'compass'],
     };
-    expect(missing(s, 'ship')).toEqual(['A shipyard close by']);
-    s = must(s, { type: 'craft', recipe: 'shipyard', ...craftSpot(s, 'shipyard')! });
+    expect(missing(laden(s), 'ship')).toEqual(['A shipyard close by']);
+    s = must(laden(s), { type: 'craft', recipe: 'shipyard', ...craftSpot(s, 'shipyard')! });
+    // More than anyone carries: the shipyard is a camp of its own (run 5).
+    s = { ...s, bag: {} };
     expect(missing(s, 'ship')).toEqual([]);
     s = must(s, { type: 'craft', recipe: 'ship' });
     const ship = s.vehicles.ship!;
@@ -129,7 +131,7 @@ describe('the ship (run 1, the seas)', { timeout: 60_000 }, () => {
       resources: { ...s0.resources, metal: 100 },
       pack: ['keel', 'sail', 'compass'],
     };
-    s = must(s, { type: 'craft', recipe: 'shipyard', ...craftSpot(s, 'shipyard')! });
+    s = must(laden(s), { type: 'craft', recipe: 'shipyard', ...craftSpot(s, 'shipyard')! });
     expect(missing(s, 'ship')).toEqual(['A shipyard on the open sea close by']);
     expect(apply(s, { type: 'craft', recipe: 'ship' }).ok).toBe(false);
   });

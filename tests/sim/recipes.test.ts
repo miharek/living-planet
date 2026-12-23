@@ -16,7 +16,7 @@ import {
 } from '../../src/sim/recipes';
 import { newWorld, noResources, type State } from '../../src/sim/state';
 import { disc, terrain } from '../../src/sim/world';
-import { must, rich, spot } from './helpers';
+import { must, rich, spot, laden, owned } from './helpers';
 
 const standOn = (state: State, x: number, y: number): State => ({
   ...state,
@@ -62,7 +62,7 @@ describe('recipes', () => {
     expect(state.resources.stone - after.resources.stone).toBe(RECIPE_NUMBERS['stone-axe'].stone);
     const tree = spot(after, (_x, _y, t) => t === 'forest');
     const chopped = must(standOn(after, tree.x, tree.y), { type: 'gather', ...tree });
-    expect(chopped.resources.wood - after.resources.wood).toBe(
+    expect(owned(chopped, 'wood') - owned(after, 'wood')).toBe(
       GATHER.forest.wood * TOOLS['stone-axe'].forest,
     );
     expect(apply(after, { type: 'craft', recipe: 'stone-axe' })).toEqual({
@@ -90,7 +90,7 @@ describe('recipes', () => {
     const benched = withBench(state);
     expect(missing(benched, 'pickaxe')).toEqual([]);
     expect(must(benched, { type: 'craft', recipe: 'pickaxe' }).pack).toEqual(['pickaxe']);
-    const far = standOn(benched, 0, VIEW.reach + 6);
+    const far = laden(standOn(benched, 0, VIEW.reach + 6));
     expect(missing(far, 'pickaxe')).toEqual(['A workbench close by']);
   });
 

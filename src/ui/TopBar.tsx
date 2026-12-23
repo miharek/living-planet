@@ -1,4 +1,5 @@
 import type { Signal } from '@preact/signals';
+import { atCamp } from '../sim/bag';
 import { caps, hunger, warmth } from '../sim/economy';
 import { PROJECTS, teaching } from '../sim/research';
 import { BASICS, known, RESOURCES, type State } from '../sim/state';
@@ -13,8 +14,8 @@ import { Icon } from './Cost';
 import { capital, short } from './text';
 
 /**
- * What the player sees of themselves (the owner, 22 December 2026): what they carry as icons and
- * counts, then the compass, the day, and how warm and fed they are. Caps, rates and helpers are
+ * What the player sees of themselves (the owner, 22 December 2026): what they can use here as icons
+ * and counts, then the compass, the day, and how warm and fed they are. Caps, rates and helpers are
  * in the ledger, which the counts open; the town, its age and its studies in the world panel.
  */
 export function TopBar(props: {
@@ -26,6 +27,11 @@ export function TopBar(props: {
   const s = props.state.value;
   const { day, hour } = clock(s);
   const cap = caps(s);
+  // At camp what is kept there, elsewhere what is carried: what can be used here (run 5).
+  const camp = atCamp(s);
+  const shown = RESOURCES.filter((res) =>
+    camp ? BASICS.includes(res) || known(s, res) : (s.bag[res] ?? 0) >= 1,
+  );
   const fed = hunger(s);
   const warm = warmth(s);
   const out = fed < 1 && warm < 1 ? 'food and firewood' : fed < 1 ? 'food' : 'firewood';
@@ -38,11 +44,16 @@ export function TopBar(props: {
     <header class="top">
       {/* No label, so a screen reader reads the amounts themselves. */}
       <button class="resource-bar" onClick={props.ledger}>
-        {RESOURCES.filter((res) => BASICS.includes(res) || known(s, res)).map((res) => {
-          const amount = Math.floor(s.resources[res]);
-          const full = amount >= cap[res];
+        <span class="where">{camp ? 'Camp' : 'On you'}</span>
+        {shown.map((res) => {
+          const amount = Math.floor(camp ? s.resources[res] : s.bag[res]!);
+          const full = camp && amount >= cap[res];
           return (
-            <span key={res} class={full ? 'cell is-full' : 'cell'} data-testid={`stock-${res}`}>
+            <span
+              key={res}
+              class={full ? 'cell is-full' : 'cell'}
+              data-testid={`${camp ? 'stock' : 'bag'}-${res}`}
+            >
               <Icon res={res} />
               <span class="sr-only">{capital(res)} </span>
               <span class="amount">{short(amount)}</span>

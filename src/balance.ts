@@ -481,6 +481,18 @@ export const CUTTING = {
 };
 
 /**
+ * What the explorer carries (sim/bag.ts): `places`, each a stack of one thing, and `cart` more
+ * with a handcart. The stores are reached within `near` cells of home, a store building or one of `yards`.
+ */
+export const BAG = {
+  places: 6,
+  cart: 4,
+  stack: 10,
+  near: 4,
+  yards: ['workshop', 'garage', 'shipyard'],
+} as const;
+
+/**
  * Crossing water by hand (sim/cross.ts): a felled tree reaches over `log` cells, and `stones` fill
  * a shallow one, `ahead` cells in front of the explorer. A tree nearer than `close` cells falls
  * the way the explorer faces; one is ahead when this much of the way to it is `facing`.

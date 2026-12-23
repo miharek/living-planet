@@ -1,3 +1,4 @@
+import { pay } from './bag';
 import {
   AWAY_REPORT_MIN_SECONDS,
   DAY_SECONDS,
@@ -45,7 +46,8 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 /** Null if the explorer can eat a meal now, otherwise the one reason they cannot. */
 export function cannotEat(state: State): string | null {
   if (state.body.fullness > 1 - NIGHT.meal.fills) return 'Not hungry yet';
-  if (state.resources.food < NIGHT.meal.food) return 'The town has no food to spare';
+  if (Math.max(state.bag.food ?? 0, state.resources.food) < NIGHT.meal.food)
+    return 'The town has no food to spare';
   return null;
 }
 
@@ -53,7 +55,11 @@ export function cannotEat(state: State): string | null {
 export function eat(state: State): State {
   return {
     ...state,
-    resources: { ...state.resources, food: state.resources.food - NIGHT.meal.food },
+    ...((state.bag.food ?? 0) >= NIGHT.meal.food
+      ? { bag: pay(state, { food: NIGHT.meal.food }).bag }
+      : {
+          resources: { ...state.resources, food: state.resources.food - NIGHT.meal.food },
+        }),
     body: { ...state.body, fullness: clamp(state.body.fullness + NIGHT.meal.fills) },
   };
 }

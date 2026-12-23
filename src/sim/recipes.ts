@@ -10,6 +10,7 @@ import {
   type VehicleId,
 } from '../balance';
 import { aName, BUILDINGS, canPlace, type BuildingId } from './buildings';
+import { onHand, pay } from './bag';
 import { FIND_NAMES, findAt, type FindId } from './finds';
 import { hash2 } from './hash';
 import { BARRIER, nearX } from './planet';
@@ -740,7 +741,7 @@ export function missing(state: State, id: RecipeId): string[] {
   const out: string[] = [];
   const need = RECIPE_NUMBERS[id] as Partial<Record<Resource, number>>;
   for (const res of RESOURCES) {
-    const short = Math.ceil((need[res] ?? 0) - state.resources[res]);
+    const short = Math.ceil((need[res] ?? 0) - onHand(state, res));
     if (short > 0) out.push(`${short} more ${res}`);
   }
   const counts = new Map<PartId, number>();
@@ -783,13 +784,11 @@ export function cannotCraft(state: State, id: RecipeId, x?: number, y?: number):
 /** Makes a recipe: takes its materials and parts, and adds the tool or sets the building down. */
 export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
   const r = RECIPES[id];
-  const resources = { ...state.resources };
-  for (const [res, n] of Object.entries(RECIPE_NUMBERS[id]) as [Resource, number][])
-    resources[res] -= n;
+  const { bag, resources } = pay(state, RECIPE_NUMBERS[id]);
   const pack = [...state.pack];
   for (const p of r.parts) pack.splice(pack.indexOf(p), 1);
   if ('tool' in r.makes) {
-    const made = { ...state, resources, pack: [...pack, r.makes.tool] };
+    const made = { ...state, bag, resources, pack: [...pack, r.makes.tool] };
     // A vehicle stands where it is made (P3a); a boat on the water beside its shipyard.
     if (!(r.makes.tool in VEHICLES)) return made;
     const me = { x: state.me.x, y: state.me.y };
@@ -799,8 +798,30 @@ export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
     return { ...made, vehicles: { ...state.vehicles, [r.makes.tool]: at } };
   }
   if ('grow' in r.makes)
-    return { ...state, resources, pack, made: { ...state.made, [id]: state.time } };
+    return { ...state, bag, resources, pack, made: { ...state.made, [id]: state.time } };
   const depth = depthOf(state);
   const buildings = [...state.buildings, { type: r.makes.building, x, y, ...(depth && { depth }) }];
-  return { ...state, resources, pack, buildings };
+  return { ...state, bag, resources, pack, buildings };
+}
+
+/** A thing on the blanket: a material or a part. */
+export type Thing = Resource | PartId;
+
+/** Everything a recipe is made of, each kind once. */
+export const madeOf = (id: RecipeId): Thing[] => [
+  ...(Object.keys(RECIPE_NUMBERS[id]) as Resource[]),
+  ...new Set(RECIPES[id].parts),
+];
+
+/**
+ * What things put together make (docs/DECISIONS.md, run 5): the known recipes made of exactly
+ * these kinds, and whether something more would make one.
+ */
+export function fits(state: State, things: Thing[]): { makes: RecipeId[]; more: boolean } {
+  if (!things.length) return { makes: [], more: false };
+  const near = (Object.keys(RECIPES) as RecipeId[]).filter(
+    (id) => knows(state, id) && things.every((t) => madeOf(id).includes(t)),
+  );
+  const makes = near.filter((id) => madeOf(id).length === things.length);
+  return { makes, more: near.length > makes.length };
 }

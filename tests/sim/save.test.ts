@@ -317,6 +317,14 @@ describe('save', () => {
     expect(() => fromSave(odd)).toThrow('This save could not be read');
   });
 
+  it('opens a version 23 world with an empty bag, and keeps what is carried', () => {
+    expect(fromSave(sample(23)).state.bag).toEqual({});
+    expect(fromSave(sample(24)).state.bag).toEqual({ wood: 7, stone: 3 });
+    const odd = sample(24);
+    odd.bag.gold = 1;
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

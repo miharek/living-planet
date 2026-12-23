@@ -3,7 +3,6 @@ import { RECIPE_NUMBERS, VEHICLES } from '../balance';
 import type { Action } from '../sim/actions';
 import {
   carried,
-  craftSpot,
   knows,
   missing,
   PARTS,
@@ -12,6 +11,7 @@ import {
   type RecipeId,
 } from '../sim/recipes';
 import type { State } from '../sim/state';
+import { craftOf } from './Blanket';
 import { listOf } from './text';
 
 const ids = Object.keys(RECIPES) as RecipeId[];
@@ -52,7 +52,7 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
   return (
     <>
       <p>
-        Made from the town's stores, with parts you carry.
+        Made from what you carry, and at camp from what is kept there too.
         {hidden > 0 &&
           ` ${hidden} more ${hidden === 1 ? 'recipe lies' : 'recipes lie'} out there, in old ruins and under cairns.`}
       </p>
@@ -92,18 +92,7 @@ export function RecipeBook({ state: s, act }: { state: State; act: (a: Action) =
                     </ul>
                   </>
                 ) : (
-                  <button
-                    class="primary"
-                    onClick={() =>
-                      act({
-                        type: 'craft',
-                        recipe: id,
-                        ...(building && 'building' in r.makes
-                          ? craftSpot(s, r.makes.building)
-                          : {}),
-                      })
-                    }
-                  >
+                  <button class="primary" onClick={() => act(craftOf(s, id))}>
                     {building
                       ? `Set down a ${r.name.toLowerCase()}`
                       : 'grow' in r.makes

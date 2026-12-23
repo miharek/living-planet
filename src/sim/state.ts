@@ -119,6 +119,8 @@ export interface State extends Land {
   /** Real seconds the world has run since it began. */
   time: number;
   resources: Resources;
+  /** What the explorer carries; the stores above stay at camp (bag.ts). */
+  bag: Partial<Resources>;
   /** Lifetime totals produced, by buildings and by gathering. */
   produced: Resources;
   /** Buildings in the order they were built; helpers are handed out in this order. */
@@ -283,6 +285,7 @@ export function newWorld(seed: number): State {
     reveals: [[0, 0, START.revealRadius]],
     time: 0,
     resources: { ...START_RESOURCES },
+    bag: {},
     produced: noResources(),
     buildings: [],
     plans: [],

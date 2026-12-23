@@ -1,6 +1,6 @@
 import { CUT, CUTTING, SPENT_MOST } from '../balance';
 import { below, depthOf } from './caves';
-import { addCapped, caps } from './economy';
+import { takeIn } from './bag';
 import { cannotGather, kindAt, spend, yieldOf } from './gather';
 import { fallsOver, layLog } from './cross';
 import { hash2 } from './hash';
@@ -32,7 +32,11 @@ export const cutAt = (state: State, x: number, y: number): { down: number; blows
 /** Null if a blow can be struck at (x, y), otherwise the one reason not. */
 export function cannotStrike(state: State, x: number, y: number): string | null {
   if (!cuttable(kindAt(state, x, y))) return 'There is nothing to cut here';
-  return cannotGather(state, x, y);
+  const why = cannotGather(state, x, y);
+  // A bridge gives nothing to carry, so full hands do not stop it.
+  return why?.endsWith('full') && kindAt(state, x, y) === 'forest' && fallsOver(state, x, y).length
+    ? null
+    : why;
 }
 
 /** Strikes one blow at (x, y); the last one of a piece brings it down. */
@@ -87,17 +91,19 @@ function drop(state: State, x: number, y: number, kind: Cuttable, piece: number)
   return [...state.drops, ...fresh].slice(-SPENT_MOST);
 }
 
-/** Picks up what lies within reach of the explorer's feet; what a full store refuses stays. */
+/** Picks up what lies within reach of the explorer's feet; what no longer fits stays. */
 export function collect(state: State): State {
   if (!state.drops.length) return state;
-  const cap = caps(state);
   const depth = depthOf(state);
   let s = state;
-  const drops = state.drops.filter((d) => {
+  const drops = state.drops.flatMap((d) => {
     const near = Math.hypot(nearX(d.x - s.me.x), d.y - s.me.y) <= CUTTING.pick;
-    if (!near || (d.depth ?? 0) !== depth || s.resources[d.res] >= cap[d.res]) return true;
-    s = addCapped(s, { [d.res]: d.n });
-    return false;
+    if (!near || (d.depth ?? 0) !== depth) return [d];
+    const taken = takeIn(s, { [d.res]: d.n });
+    const left = taken.left[d.res] ?? 0;
+    if (left === d.n) return [d];
+    s = taken.state;
+    return left ? [{ ...d, n: left }] : [];
   });
-  return drops.length === state.drops.length ? state : { ...s, drops };
+  return s === state ? state : { ...s, drops };
 }

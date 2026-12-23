@@ -9,7 +9,7 @@ import { placeName } from '../../src/sim/names';
 import { missing, RECIPES } from '../../src/sim/recipes';
 import { newWorld, type Placed, type State } from '../../src/sim/state';
 import { key } from '../../src/sim/world';
-import { must, rich } from './helpers';
+import { must, rich, laden } from './helpers';
 
 const RATE = BUILDING_NUMBERS.mine.machine;
 const STEPS = [
@@ -81,7 +81,7 @@ describe('the mine (run 3, cycle 3)', () => {
     const up = F.s;
     expect(missing(up, 'mine')).toContain('A seam in a cave wall within reach');
     expect(apply(up, { type: 'craft', recipe: 'mine', x: 2, y: 0 }).ok).toBe(false);
-    const by = { ...F.s, me: { x: F.from[0], y: F.from[1], facing: 0, depth: 1 } };
+    const by = laden({ ...F.s, me: { x: F.from[0], y: F.from[1], facing: 0, depth: 1 } });
     expect(missing(by, 'mine')).toEqual([]);
     // Not on the open floor.
     expect(apply(by, { type: 'craft', recipe: 'mine', x: F.from[0], y: F.from[1] })).toEqual({

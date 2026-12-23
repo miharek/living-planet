@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDING_NUMBERS, GATHER, REGROW, SPENT_MOST, VIEW } from '../../src/balance';
+import { BAG, BUILDING_NUMBERS, GATHER, REGROW, SPENT_MOST, VIEW } from '../../src/balance';
 import { apply } from '../../src/sim/actions';
 import { advance } from '../../src/sim/economy';
 import { HAND, isSpent, nearestGather, yieldOf } from '../../src/sim/gather';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, key, terrain, type Terrain } from '../../src/sim/world';
-import { must, rich, spot } from './helpers';
+import { must, owned, rich, spot } from './helpers';
 
 /** The world with the explorer standing on (x, y). */
 const standOn = (state: State, x: number, y: number): State => ({
@@ -22,7 +22,7 @@ describe('gathering by hand', () => {
     expect(yieldOf(by, at.x, at.y)).toEqual({ wood: GATHER.forest.wood });
     const axe = { ...by, pack: ['stone-axe'] };
     const after = must(axe, { type: 'gather', ...at });
-    expect(yieldOf(axe, at.x, at.y)).toEqual({ wood: after.resources.wood });
+    expect(yieldOf(axe, at.x, at.y)).toEqual({ wood: owned(after, 'wood') });
   });
 
   it.each([
@@ -35,24 +35,28 @@ describe('gathering by hand', () => {
     const at = cellOf(state, kind);
     const after = must(standOn(state, at.x, at.y + 1), { type: 'gather', ...at });
     const gives = GATHER[kind] as Partial<Record<typeof res, number>>;
-    expect(after.resources[res] - state.resources[res]).toBe(gives[res]);
+    expect(owned(after, res) - owned(state, res)).toBe(gives[res]);
     expect(apply(standOn(state, at.x, at.y + VIEW.reach + 1), { type: 'gather', ...at })).toEqual({
       ok: false,
       reason: 'Too far to reach',
     });
   });
 
-  it('gives nothing on sand, and stops at the cap', () => {
+  it('gives nothing on sand, and stops when the pile at camp and the bag are full', () => {
     const sand = cellOf(rich(1, 100), 'sand');
     expect(apply(standOn(rich(1, 100), sand.x, sand.y), { type: 'gather', ...sand })).toEqual({
       ok: false,
       reason: 'Nothing to gather here',
     });
-    const tree = cellOf(rich(1, 150), 'forest');
-    expect(apply(standOn(rich(1, 150), tree.x, tree.y), { type: 'gather', ...tree })).toEqual({
-      ok: false,
-      reason: 'Wood storage is full',
-    });
+    const laden: State = { ...rich(1, 150), bag: { wood: BAG.places * BAG.stack } };
+    const by = (from: number, to: number) => {
+      const [x, y] = disc(0, 0, to).find(
+        ([x, y]) => Math.hypot(x, y) >= from && terrain(laden, x, y) === 'forest',
+      )!;
+      return apply(standOn(laden, x, y), { type: 'gather', x, y });
+    };
+    expect(by(0, BAG.near - 1)).toEqual({ ok: false, reason: 'Wood storage is full' });
+    expect(by(BAG.near + 1, 20)).toEqual({ ok: false, reason: 'Your hands are full' });
   });
 
   it('leaves a cell spent until it grows back', () => {
@@ -74,7 +78,7 @@ describe('gathering by hand', () => {
     expect(cells.length).toBeGreaterThan(SPENT_MOST);
     for (const [x, y] of cells) {
       const r = apply(standOn(state, x, y), { type: 'gather', x, y });
-      if (r.ok) state = { ...r.state, resources: { ...r.state.resources, food: 0 } };
+      if (r.ok) state = { ...r.state, resources: { ...r.state.resources, food: 0 }, bag: {} };
     }
     expect(state.spent.length).toBe(SPENT_MOST);
     const [x, y] = cells.at(-1)!;
@@ -92,8 +96,12 @@ describe('gathering by hand', () => {
         t === 'grass' && disc(x, y, 1).some(([fx, fy]) => terrain(state, fx, fy) === 'forest'),
     );
     expect(nearestGather(standOn(state, by.x, by.y))?.kind).not.toBe('grass');
-    // With the wood store full, no tree is offered.
-    const full = { ...state, resources: { ...state.resources, wood: 150 } };
+    // With no more room for wood, no tree is offered.
+    const full = {
+      ...state,
+      resources: { ...state.resources, wood: 150 },
+      bag: { wood: BAG.places * BAG.stack },
+    };
     expect(nearestGather(standOn(full, by.x, by.y))?.kind).not.toBe('forest');
   });
 

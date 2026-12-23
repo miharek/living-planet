@@ -94,6 +94,7 @@ describe('levels 1 and 2, placed by the seed (P2)', () => {
           got = {
             ...got,
             resources: { ...got.resources, wood: 150, stone: 150, metal: 150 },
+            bag: { wood: 150, stone: 150, metal: 150 },
           };
           if (RECIPES[id].at) {
             // A place that needs something beside it, as a shipyard needs water, is set down

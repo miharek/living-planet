@@ -1,7 +1,7 @@
 import { GATHER, REGROW, SPENT_MOST, VIEW } from '../balance';
 import { planAt } from './plans';
 import { toolFactor } from './recipes';
-import { addCapped, caps } from './economy';
+import { atCamp, takeIn, takesIn } from './bag';
 import { veinAt } from './ore';
 import { below, depthOf, openBelow, seamAt, seamGives } from './caves';
 import { covered } from './rooms';
@@ -72,10 +72,11 @@ export function cannotGather(state: State, x: number, y: number): string | null 
   if (depthOf(state) && builtAt(state, x, y) >= 0) return 'A mine digs here';
   if (!depthOf(state) && planAt(state, x, y) >= 0) return 'Something is planned here';
   if (isSpent(state, x, y)) return 'It grows back soon';
-  const full = (Object.keys(GATHER[kind]) as Resource[]).find(
-    (res) => state.resources[res] >= caps(state)[res],
-  );
-  return full ? `${full[0]!.toUpperCase()}${full.slice(1)} storage is full` : null;
+  const full = (Object.keys(GATHER[kind]) as Resource[]).find((res) => !takesIn(state, res));
+  if (!full) return null;
+  return atCamp(state)
+    ? `${full[0]!.toUpperCase()}${full.slice(1)} storage is full`
+    : 'Your hands are full';
 }
 
 /** What gathering (x, y) by hand gives, with the tools carried: { wood: 6 }. */
@@ -87,9 +88,9 @@ export function yieldOf(state: State, x: number, y: number): Partial<Record<Reso
   );
 }
 
-/** Gathers (x, y) into the town's stores and leaves it spent; forgets what has grown back. */
+/** Gathers (x, y) into the bag, or at camp the stores, and leaves it spent; forgets what has grown back. */
 export const gather = (state: State, x: number, y: number): State =>
-  spend(addCapped(state, yieldOf(state, x, y)), x, y);
+  spend(takeIn(state, yieldOf(state, x, y)).state, x, y);
 
 /** Leaves (x, y) spent until it grows back; forgets what has grown back. */
 export function spend(state: State, x: number, y: number): State {

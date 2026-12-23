@@ -2,6 +2,7 @@ import { people, whoAt } from './render/life';
 import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
 import {
+  BAG,
   BUILDING_NUMBERS,
   AUTOSAVE_SECONDS,
   AWAY_CAP_SECONDS,
@@ -45,6 +46,7 @@ import {
   terrain,
   worldName,
 } from './sim/world';
+import { atCamp, places, stacks } from './sim/bag';
 import { bridgeAhead, fallsOver, stepAhead } from './sim/cross';
 import { cutAt, cuttable } from './sim/cut';
 import { residents, WISHES } from './sim/wishes';
@@ -189,12 +191,23 @@ function sayFull(before: State, after: State) {
     ];
 }
 
+/** Whether every place in the bag holds a full stack. */
+const laden = (s: State) =>
+  stacks(s.bag).reduce((n, { n: held }) => n + held, 0) >= places(s) * BAG.stack;
+
+/** Says once that nothing more can be carried, and what to do about it. */
+function sayHands(before: State, after: State) {
+  if (laden(after) && !laden(before) && !atCamp(after))
+    toasts.value = [...toasts.peek(), 'Your hands are full. Carry it back to camp.'];
+}
+
 /** Says what the explorer picked up off the ground on a walk or with a blow. */
 function pickedUp(before: State, after: State) {
   const got = gained(before, after);
   if (!got) return;
   popAt(view.screenOf(after.me.x, after.me.y), got);
   sayFull(before, after);
+  sayHands(before, after);
 }
 
 /** The only way the game state changes on a player's move. */
@@ -241,7 +254,10 @@ function act(action: Action) {
     popAt(at, text);
   }
   // A store filled by hand is said once, as the button then moves on to other cells.
-  if (result.ok && action.type === 'gather') sayFull(before, result.state);
+  if (result.ok && action.type === 'gather') {
+    sayFull(before, result.state);
+    sayHands(before, result.state);
+  }
   // A part or a recipe found has its name and its sentence (docs/PLANET.md section 16).
   const loot = result.ok && action.type === 'search' && lootAt(before, action.x, action.y);
   // It is said now, before anything waiting, as it is the moment's news.
@@ -876,7 +892,7 @@ const nearest = computed((): Near | null => {
   if (s.riding) return null;
   for (const [cx, cy] of disc(Math.round(x), Math.round(y), Math.ceil(VIEW.reach))) {
     const why = cannotGather(s, cx, cy);
-    if (why?.endsWith('storage is full')) return { x: cx, y: cy, verb: why, gather: false };
+    if (why?.endsWith('full')) return { x: cx, y: cy, verb: why, gather: false };
   }
   return null;
 });
