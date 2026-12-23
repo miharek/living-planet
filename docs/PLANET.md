@@ -843,3 +843,6 @@ One line for each shipped step or cycle, newest last, in this form:
 - [shipped] 2026-12-18 · Run 3 underground, cycle 4, with the end-of-run fixes · make the safety lamp, stand on the hole with the ladder, tap Go down and walk to the Crystal Hall · 7d95c29, 1fd7409
 - [shipped] 2026-12-22 · The owner asks for a new look · open the game on a phone and walk round your town: shingled roofs, timber frames, leaves and grass, then zoom in on a house and a villager · 1c2208c
 - [shipped] 2026-12-22 · Run 4 society, cycle 1 · tap a home, ask someone along, and walk the way the title card says until their wish comes true · f930733
+- [shipped] 2026-12-23 · Run 5 by hand, cycle 1 · hold the button at a tree by a river till it says Fell it over the water, then walk across the trunk; drop stones or make a raft where it is too wide · 3641d92
+- [shipped] 2026-12-23 · Run 5 by hand, cycle 2 · walk away from home, fill your hands, tap Pack and push wood onto stone; back at camp tap Put it all down · e0355e3
+- [shipped] 2026-12-23 · Run 5 by hand, cycle 3 · set down a furnace, carry ore and wood to it, tap Work the furnace and hold the heat in the gold · c82c8de

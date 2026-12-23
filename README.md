@@ -20,16 +20,17 @@ Play it at https://miharek.github.io/living-planet/
   follows how far east you are.
 - Zoom out past the farthest view for the globe: the whole planet, what you have explored
   bright, home lit at night.
-- Gather by hand: the one button (or E) names the nearest thing and what comes in ("Chop for
-  wood"). Chop a tree for wood, break a rock for stone, fish at water or pick on grass for
-  food; it goes to the town's stores. A bench or fire set down beside you does not get in
-  the way of gathering, and a full store is said on screen. Beside a vehicle or in a met
-  town the big button says Ride or Visit instead, and a compass on the title card turns with
-  the view, so "land lies to the west" can be found. Trades, recipes learned and vehicles
-  made are each said in a toast.
-  A chopped tree stands as a stump and a broken rock sits low until they grow back. "Look
-  closer" opens a building, plan or find within reach. A new world starts with no wood or
-  stone: the first hut is a few minutes of chopping.
+- Gather by hand: hold the one button (or E) to cut trees, break rock and mine, blow by blow;
+  the pieces fall to the ground, and walking over them picks them up. Fish at water and pick
+  on grass for food. A cut tree stands as a stump until it grows back. "Look closer" opens a
+  building, plan or find within reach.
+- Cross water your own way: a tree felled at the water's edge that reaches the far side is a
+  bridge, stones fill the shallows to step on, and logs make a raft.
+- Carry and keep: six places of ten on you, more with a handcart. Home, stores and yards are
+  camps, where the rest is kept. Away from them you use only what you carry.
+- Make: "Pack" opens a blanket. Push things together, two or more, and see what they could be.
+  Beside a furnace, pump the bellows and hold the heat to melt ore.
+- The bar shows only what you can use where you stand; a tap on it opens the town's ledger.
 - Craft: the Recipes button opens the recipe book. A stone axe, a pickaxe, a workbench and
   a campfire are known from the start; a fishing rod, a sickle and a handcart are found in
   ruins and under cairns, with the parts they need. Each recipe lists what is still to get.
