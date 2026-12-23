@@ -48,6 +48,8 @@ import {
   type Terrain,
 } from './world';
 import { clock } from './time';
+import { cannotStrike, collect, cutAt, strike } from './cut';
+import { cannotDrop, crossed, dropStones } from './cross';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
 import {
@@ -94,6 +96,10 @@ export type Action =
   | { type: 'build'; building: BuildingId; x: number; y: number }
   | { type: 'remove'; x: number; y: number }
   | { type: 'gather'; x: number; y: number }
+  /** One blow at the tree, rock or vein on (x, y) (cut.ts). */
+  | { type: 'strike'; x: number; y: number }
+  /** Drops stones into the shallow water on (x, y), to step on (cross.ts). */
+  | { type: 'drop'; x: number; y: number }
   | { type: 'explore'; x: number; y: number }
   | { type: 'search'; x: number; y: number }
   | { type: 'clear'; x: number; y: number }
@@ -145,7 +151,7 @@ export function apply(state: State, action: Action): Result {
   // Walking brings nothing in: it skips the plans and scouts, as it comes many times a second.
   if (action.type === 'walk') {
     const walked = walk(state, action.dx, action.dy, action.seconds);
-    return walked.ok ? { ok: true, state: fulfil(walked.state) } : walked;
+    return walked.ok ? { ok: true, state: fulfil(collect(walked.state)) } : walked;
   }
   const result = move(state, action);
   return result.ok ? { ok: true, state: settle(deliver(improve(scout(result.state)))) } : result;
@@ -179,6 +185,19 @@ function move(state: State, action: Action): Result {
       if (why) return fail(why);
       const { x, y } = action;
       return { ok: true, state: wrongAt(gather(state, x, y), x, y, kindAt(state, x, y)) };
+    }
+    case 'strike': {
+      const { x, y } = action;
+      const why = cannotStrike(state, x, y);
+      if (why) return fail(why);
+      const after = strike(state, x, y);
+      // The first piece down is the wrong done in a town's ground, not each one.
+      const first = !cutAt(state, x, y).down && cutAt(after, x, y).down === 1;
+      return { ok: true, state: first ? wrongAt(after, x, y, kindAt(state, x, y)) : after };
+    }
+    case 'drop': {
+      const why = cannotDrop(state, action.x, action.y);
+      return why ? fail(why) : { ok: true, state: dropStones(state, action.x, action.y) };
     }
     case 'search':
       return search(state, action.x, action.y);
@@ -588,7 +607,9 @@ function walk(state: State, dx: number, dy: number, seconds: number): Result {
   const open = (nx: number, ny: number) =>
     (afloat
       ? floats(Math.round(nx), Math.round(ny))
-      : !barred.includes(terrain(state, Math.round(nx), Math.round(ny)))) && free(nx, ny);
+      : !barred.includes(terrain(state, Math.round(nx), Math.round(ny))) ||
+        // A trunk or stones carry a walker, not wheels.
+        (!vehicle && crossed(state, Math.round(nx), Math.round(ny)))) && free(nx, ny);
   const landing = (nx: number, ny: number) =>
     afloat && !BARRIER.includes(terrain(state, Math.round(nx), Math.round(ny))) && free(nx, ny);
   let moored: { x: number; y: number } | null = null;

@@ -1,4 +1,5 @@
 import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
+import { useRef } from 'preact/hooks';
 import type { Settings } from '../save/settings';
 import type { importText } from '../save/transfer';
 import type { Action } from '../sim/actions';
@@ -32,12 +33,22 @@ interface Props {
   replace: (next: ReturnType<typeof importText> | 'new') => void;
   act: (action: Action) => void;
   /** The nearest thing and the button's word for it, or null. */
-  nearest: ReadonlySignal<{ x: number; y: number; verb: string; gather: boolean } | null>;
+  nearest: ReadonlySignal<{
+    x: number;
+    y: number;
+    verb: string;
+    gather: boolean;
+    blow?: true;
+  } | null>;
   doNearest: () => void;
+  /** The button held down or let go: held at a tree or a rock, it strikes blow after blow. */
+  press: (down: boolean) => void;
   /** Whether the explorer can eat a meal now, from the town's food. */
   canEat: ReadonlySignal<boolean>;
   /** "Ride the bike" or Get off, when a vehicle can be got on or off here, or null (P3a). */
   ride: ReadonlySignal<string | null>;
+  /** The shallow water ahead that stones would fill, or null (sim/cross.ts). */
+  step: ReadonlySignal<{ x: number; y: number } | null>;
   /** Load the van or Unload, when the van can do either here, or null (P3b). */
   haul: ReadonlySignal<'Load the van' | 'Unload' | null>;
   /** The cell underfoot a road can be laid on while riding, or null (P3b). */
@@ -62,6 +73,37 @@ const CAVE_MOVES = {
   'Go down': 'go-down',
   'Go up': 'go-up',
 } as const;
+
+/** The one button. At a tree or a rock it strikes as it is pressed, and on while it is held. */
+function Do(props: { verb: string; go: () => void; press?: (down: boolean) => void }) {
+  const struck = useRef(false);
+  return (
+    <button
+      class={props.press ? 'do card is-blow' : 'do card'}
+      onPointerDown={() => {
+        struck.current = !!props.press;
+        if (!props.press) return;
+        const { press } = props;
+        press(true);
+        const up = () => {
+          press(false);
+          removeEventListener('pointerup', up);
+          removeEventListener('pointercancel', up);
+        };
+        addEventListener('pointerup', up);
+        addEventListener('pointercancel', up);
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        // The press already struck; a key or a screen reader comes only as a click.
+        if (!struck.current) props.go();
+        struck.current = false;
+      }}
+    >
+      {props.verb}
+    </button>
+  );
+}
 
 export function Game(props: Props) {
   const { name, state, selected, notice, report, toasts, pops, intro, act } = props;
@@ -157,9 +199,11 @@ export function Game(props: Props) {
       <PersonCard state={state} who={props.who} act={act} />
       {/* The one button: never over a sheet, a card or a dialog (docs/PLANET.md section 16). */}
       {main && free && (
-        <button class="do card" onClick={main.go}>
-          {main.verb}
-        </button>
+        <Do
+          verb={main.verb}
+          go={main.go}
+          press={lead === 'near' && near!.blow ? props.press : undefined}
+        />
       )}
       {free && (
         <button class="book card" onClick={() => (panel.value = 'book')}>
@@ -193,6 +237,11 @@ export function Game(props: Props) {
           {props.haul.value && (
             <button class="haul card" onClick={() => act({ type: 'haul' })}>
               {props.haul.value}
+            </button>
+          )}
+          {props.step.value && (
+            <button class="step card" onClick={() => act({ type: 'drop', ...props.step.value! })}>
+              Drop stones to step on
             </button>
           )}
           {props.lay.value && (

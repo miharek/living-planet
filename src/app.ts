@@ -7,6 +7,8 @@ import {
   AWAY_CAP_SECONDS,
   AWAY_REPORT_MIN_SECONDS,
   CAVES,
+  CUT,
+  CUTTING,
   DAY_SECONDS,
   START_HOUR,
   LOW_FOOD_MINUTES,
@@ -43,6 +45,8 @@ import {
   terrain,
   worldName,
 } from './sim/world';
+import { bridgeAhead, fallsOver, stepAhead } from './sim/cross';
+import { cutAt, cuttable } from './sim/cut';
 import { residents, WISHES } from './sim/wishes';
 import { article, BUILDINGS, builtAt, caps, idle, nameOf } from './sim/buildings';
 import { planCost } from './sim/plans';
@@ -155,6 +159,44 @@ let popId = 0;
 /** How far above the last a pop made right after it stands, in pixels. */
 const POP_STACK = 26;
 
+function popAt(at: { x: number; y: number }, text: string) {
+  // Kept on screen, as a cell in reach may lie just past its edge.
+  const x = Math.min(Math.max(at.x, 110), innerWidth - 110);
+  // One made right after another stacks above it rather than over it.
+  const y = Math.max(at.y, 140);
+  const under = pops.value.filter((p) => Math.abs(p.x - x) < 120 && p.y > y - 120).length;
+  const pop = { id: ++popId, text, x, y: y - under * POP_STACK };
+  pops.value = [...pops.value, pop];
+  setTimeout(() => (pops.value = pops.value.filter((p) => p !== pop)), 1400);
+}
+
+/** What a move brought in: "+3 wood", or nothing. */
+const gained = (before: State, after: State) =>
+  RESOURCES.filter((r) => after.produced[r] > before.produced[r])
+    .map((r) => `+${Math.round(after.produced[r] - before.produced[r])} ${r}`)
+    .join(' ');
+
+/** Says once that a store was just filled by hand. */
+function sayFull(before: State, after: State) {
+  const cap = caps(after);
+  const filled = RESOURCES.filter(
+    (r) => after.resources[r] >= cap[r] && before.resources[r] < cap[r],
+  );
+  if (filled.length)
+    toasts.value = [
+      ...toasts.peek(),
+      `${capital(listOf(filled))} storage is full.${filled.every((r) => r in BUILDING_NUMBERS.storehouse.storage) ? ' A storehouse holds more.' : ''}`,
+    ];
+}
+
+/** Says what the explorer picked up off the ground on a walk or with a blow. */
+function pickedUp(before: State, after: State) {
+  const got = gained(before, after);
+  if (!got) return;
+  popAt(view.screenOf(after.me.x, after.me.y), got);
+  sayFull(before, after);
+}
+
 /** The only way the game state changes on a player's move. */
 function act(action: Action) {
   const before = state.value;
@@ -195,30 +237,11 @@ function act(action: Action) {
         ? 'grow' in RECIPES[action.recipe].makes
           ? 'Your helpers know it now'
           : `${RECIPES[action.recipe].name} made`
-        : RESOURCES.filter((r) => result.state.produced[r] > before.produced[r])
-            .map((r) => `+${Math.round(result.state.produced[r] - before.produced[r])} ${r}`)
-            .join(' ');
-    // Kept on screen, as a cell in reach may lie just past its edge.
-    const x = Math.min(Math.max(at.x, 110), innerWidth - 110);
-    // One made right after another stacks above it rather than over it.
-    const y = Math.max(at.y, 140);
-    const under = pops.value.filter((p) => Math.abs(p.x - x) < 120 && p.y > y - 120).length;
-    const pop = { id: ++popId, text, x, y: y - under * POP_STACK };
-    pops.value = [...pops.value, pop];
-    setTimeout(() => (pops.value = pops.value.filter((p) => p !== pop)), 1400);
+        : gained(before, result.state);
+    popAt(at, text);
   }
   // A store filled by hand is said once, as the button then moves on to other cells.
-  if (result.ok && action.type === 'gather') {
-    const cap = caps(result.state);
-    const filled = RESOURCES.filter(
-      (r) => result.state.resources[r] >= cap[r] && before.resources[r] < cap[r],
-    );
-    if (filled.length)
-      toasts.value = [
-        ...toasts.peek(),
-        `${capital(listOf(filled))} storage is full.${filled.every((r) => r in BUILDING_NUMBERS.storehouse.storage) ? ' A storehouse holds more.' : ''}`,
-      ];
-  }
+  if (result.ok && action.type === 'gather') sayFull(before, result.state);
   // A part or a recipe found has its name and its sentence (docs/PLANET.md section 16).
   const loot = result.ok && action.type === 'search' && lootAt(before, action.x, action.y);
   // It is said now, before anything waiting, as it is the moment's news.
@@ -328,7 +351,7 @@ const view = createScene(
     who.value = i;
     selected.value = null;
   },
-  () => doNearest(),
+  (down) => press(down),
 );
 // Escape closes the tile sheet; an open dialog handles its own Escape.
 addEventListener('keydown', (e) => {
@@ -609,6 +632,13 @@ effect(() => {
 const reveals = computed(() => state.value.reveals);
 // Spent cells change when one is gathered or grows back, not on every tick.
 const spent = computed(() => spentNow(state.value).join(' '));
+// Trees and rocks part of the way down, by their pieces: a blow alone does not lay the land again.
+const cut = computed(() =>
+  Object.entries(state.value.cut)
+    .filter(([k, c]) => c.down && !k.includes(':'))
+    .map(([k, c]) => `${k} ${c.down}`)
+    .join('|'),
+);
 const cleared = computed(() => state.value.cleared);
 // Plans rise as materials come in, in fifths, so they are drawn again a few times, not on
 // every tick.
@@ -674,7 +704,15 @@ effect(() => {
   const known = revealed(land);
   const [cx, cy] = windowAt.value.split(',').map(Number) as [number, number];
   const tiles = disc(cx, cy, VIEW.radius).map(([x, y]) => ({ x, y, terrain: terrain(land, x, y) }));
-  view.setLand(tiles, frontier(land, known), now.value, known, new Set(spent.value.split(' ')));
+  const down = cut.value.split('|').map((c) => c.split(' '));
+  view.setLand(
+    tiles,
+    frontier(land, known),
+    now.value,
+    known,
+    new Set(spent.value.split(' ')),
+    new Map(down.map(([k, n]) => [k!, Number(n)])),
+  );
 });
 // Vehicles where they stand; the one ridden goes with the character, so only getting on or
 // off, or making one, redraws them (P3a, P3b).
@@ -698,6 +736,14 @@ const caveAt = computed(() => {
   // What is dug, and a mine set down, redraws it too (run 3, cycles 2 and 3).
   const mines = s.buildings.filter((b) => b.depth).length;
   return `${d} ${Math.round(x / VIEW.step) * VIEW.step} ${Math.round(y / VIEW.step) * VIEW.step} ${s.dug.length} ${mines}`;
+});
+const crossings = computed(() => state.value.crossings);
+const drops = computed(() => state.value.drops);
+effect(() => {
+  const depth = +(caveAt.value.split(' ')[0] || 0);
+  // Below, the river overhead is out of sight.
+  view.setCrossings(depth ? {} : crossings.value);
+  view.setDrops(drops.value.filter((d) => (d.depth ?? 0) === depth));
 });
 effect(() => {
   if (!caveAt.value) return view.setCave(null);
@@ -759,6 +805,8 @@ const lay = computed(() => {
   const at = craftSpot(s, 'road');
   return at && at.x === Math.round(s.me.x) && at.y === Math.round(s.me.y) ? at : null;
 });
+/** The shallow water ahead that stones would fill, for its button, or null (cross.ts). */
+const step = computed(() => stepAhead(state.value));
 /** Ride or Get off, for the button, or null when neither can be done here. */
 const ride = computed(() => {
   const s = state.value;
@@ -773,7 +821,7 @@ effect(() => {
 });
 
 /** The nearest thing, the button's word for it, and the move it makes if not a sheet. */
-type Near = { x: number; y: number; verb: string; gather: boolean; act?: Action };
+type Near = { x: number; y: number; verb: string; gather: boolean; act?: Action; blow?: true };
 
 /**
  * The nearest thing to the character and the button's word for it. A find in reach comes
@@ -804,14 +852,21 @@ const nearest = computed((): Near | null => {
   };
   // Riding, only fishing is done from the seat: no chopping from a boat or a bike.
   const seat = (cx: number, cy: number) => !s.riding || kindAt(s, cx, cy) === 'water';
+  const bridge = s.riding ? null : bridgeAhead(s);
   const cell =
-    nearestGather(s, (cx, cy) => seat(cx, cy) && onScreen(cx, cy)) ?? nearestGather(s, seat);
+    (bridge && { ...bridge, kind: 'forest' as const }) ??
+    nearestGather(s, (cx, cy) => seat(cx, cy) && onScreen(cx, cy)) ??
+    nearestGather(s, seat);
   const hand = cell && {
     x: cell.x,
     y: cell.y,
     // What comes in, without a number: numbers stay in the bar (screen rule 4).
-    verb: `${HAND[cell.kind]} for ${listOf(Object.keys(yieldOf(s, cell.x, cell.y)))}`,
+    verb:
+      cell.kind === 'forest' && fallsOver(s, cell.x, cell.y).length
+        ? 'Fell it over the water'
+        : `${HAND[cell.kind]} for ${listOf(Object.keys(yieldOf(s, cell.x, cell.y)))}`,
     gather: true,
+    ...(cuttable(cell.kind) && { blow: true as const }),
   };
   if (hand && cell.kind !== 'grass') return hand;
   // Roads lie underfoot: the button passes over them (P3b).
@@ -858,15 +913,60 @@ function nearBelow(s: State): Near | null {
       y: cy,
       verb: `Mine for ${listOf(Object.keys(yieldOf(s, cx, cy)))}`,
       gather: true,
+      blow: true,
     };
   return { x: cx, y: cy, verb: 'Dig here', gather: false, act: { type: 'dig', x: cx, y: cy } };
 }
 
-/** The one button, or E: does the nearest thing, never under a sheet, a card or a dialog. */
+/** The nearest thing, unless a sheet, a card or a dialog is open over the world. */
+const target = () =>
+  selected.peek() || who.peek() !== null || document.querySelector('[role="dialog"]')
+    ? null
+    : nearest.peek();
+
+/** The blow lands this long after the arm starts to swing, in milliseconds. */
+const LANDS = 170;
+let swinging: ReturnType<typeof setInterval> | undefined;
+let lastBlow = -Infinity;
+
+/** One blow at the tree, rock or vein in reach (sim/cut.ts); false when there is none. */
+function blow(): boolean {
+  if (!target()?.blow) return false;
+  // Tapping fast is a little quicker than holding, not without end.
+  if (performance.now() - lastBlow < CUTTING.every * 600) return true;
+  lastBlow = performance.now();
+  const { x, y } = target()!;
+  const kind = kindAt(state.peek(), x, y);
+  const { pack } = state.peek();
+  const tool = !cuttable(kind) || !CUT[kind].tools.some((t) => pack.includes(t as never));
+  view.swing(tool ? null : kind === 'forest' ? 'axe' : 'pick');
+  setTimeout(() => {
+    const before = state.peek();
+    const result = apply(before, { type: 'strike', x, y });
+    if (!result.ok) return;
+    const fells = cutAt(before, x, y).down !== cutAt(result.state, x, y).down;
+    view.strike(x, y, kind, fells);
+    state.value = result.state;
+    // A blow is kept by the autosave, as walking is; a piece brought down is saved at once.
+    if (fells) saveNow();
+    pickedUp(before, result.state);
+  }, LANDS);
+  return true;
+}
+
+/** The one button or E goes down or up: held, it strikes blow after blow. */
+function press(down: boolean) {
+  clearInterval(swinging);
+  if (!down) return;
+  if (!blow()) return doNearest();
+  swinging = setInterval(() => blow() || clearInterval(swinging), CUTTING.every * 1000);
+}
+
+/** Does the nearest thing once. */
 function doNearest() {
-  const t = nearest.peek();
-  if (!t || selected.peek() || who.peek() !== null || document.querySelector('[role="dialog"]'))
-    return;
+  const t = target();
+  if (!t) return;
+  if (t.blow) return void blow();
   if (t.gather) return act({ type: 'gather', x: t.x, y: t.y });
   // A dig opens the cell a short while after the press; the button says so meanwhile.
   if (t.act?.type === 'dig') {
@@ -889,7 +989,10 @@ setInterval(() => {
   const { dx, dy } = view.intent();
   if (!dx && !dy) return;
   const result = apply(state.peek(), { type: 'walk', dx, dy, seconds: VIEW.tick });
-  if (result.ok) state.value = result.state;
+  if (!result.ok) return;
+  const before = state.peek();
+  state.value = result.state;
+  pickedUp(before, result.state);
 }, VIEW.tick * 1000);
 effect(() => view.setHour(clock(state.value).hour));
 // The dark closes in around the explorer at night, by the hour where they stand.
@@ -999,10 +1102,12 @@ render(
     act,
     nearest,
     doNearest,
+    press,
     canEat,
     ride,
     haul: haulWord,
     lay,
+    step,
     visit,
     cave,
     mate,

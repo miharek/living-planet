@@ -88,10 +88,13 @@ export function yieldOf(state: State, x: number, y: number): Partial<Record<Reso
 }
 
 /** Gathers (x, y) into the town's stores and leaves it spent; forgets what has grown back. */
-export function gather(state: State, x: number, y: number): State {
-  const after = addCapped(state, yieldOf(state, x, y));
+export const gather = (state: State, x: number, y: number): State =>
+  spend(addCapped(state, yieldOf(state, x, y)), x, y);
+
+/** Leaves (x, y) spent until it grows back; forgets what has grown back. */
+export function spend(state: State, x: number, y: number): State {
   const kept = state.spent.filter((e) => !grown(state, e)).slice(-(SPENT_MOST - 1));
-  return { ...after, spent: [...kept, [spot(state, x, y), state.time]] };
+  return { ...state, spent: [...kept, [spot(state, x, y), state.time]] };
 }
 
 /**

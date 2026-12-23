@@ -60,7 +60,9 @@ test('a building close by brings the one button, which opens its sheet', async (
   await expect(page.getByRole('button', { name: 'Look closer' })).toHaveCount(0);
 });
 
-test('beside a tree the one button says Chop, and a chop brings wood home', async ({ page }) => {
+test('beside a tree the one button says Chop, and held it fells one and brings wood home', async ({
+  page,
+}) => {
   await begin(page);
   const land = newWorld(1);
   // The nearest tree with open ground before it, walked to through the same door as a thumb.
@@ -78,11 +80,28 @@ test('beside a tree the one button says Chop, and a chop brings wood home', asyn
   const button = page.getByRole('button', { name: 'Chop for wood' });
   await expect(button).toBeVisible();
   const before = (await world(page)).resources.wood;
-  await button.click();
-  await expect(page.locator('.pop')).toContainText(`+${GATHER.forest.wood} wood`);
+  const b = (await button.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  const cut = () =>
+    world(page).then((w) => Object.values(w.cut).reduce((n, c) => n + c.down, w.spent.length));
+  await expect.poll(cut, { timeout: 15000 }).toBeGreaterThan(0);
+  await page.mouse.up();
+  // Its wood lies on the ground until walked over; every bit of it is there to pick up.
+  const all = async () => {
+    const w = await world(page);
+    return w.resources.wood - before + w.drops.reduce((n, d) => n + d.n, 0);
+  };
+  expect(await all()).toBeGreaterThanOrEqual(GATHER.forest.wood);
+  for (let i = 0; i < 60; i++) {
+    const { me, drops } = await world(page);
+    const d = drops[0];
+    if (!d) break;
+    await act({ type: 'walk', dx: d.x - me.x, dy: d.y - me.y, seconds: 0.1 });
+  }
   const after = await world(page);
-  expect(after.resources.wood).toBe(before + GATHER.forest.wood);
-  expect(after.spent.length).toBe(1);
+  expect(after.drops).toEqual([]);
+  expect(after.resources.wood).toBeGreaterThanOrEqual(before + GATHER.forest.wood);
 });
 
 test('a campfire set down beside the trees leaves the one button chopping', async ({ page }) => {
@@ -98,14 +117,17 @@ test('a campfire set down beside the trees leaves the one button chopping', asyn
   await expect(page.locator('button.do')).toHaveText(/^Chop for/);
 });
 
-test('holding E gathers once, not every tree in reach', async ({ page }) => {
+test('E tapped once strikes one blow, however often the key repeats', async ({ page }) => {
   await page.goto('/?seed=1&hour=12&still');
   await page.waitForSelector('#scene canvas[data-frames]');
   await page.locator('#scene canvas').focus();
   await page.keyboard.down('e');
   for (let i = 0; i < 5; i++) await page.keyboard.down('e');
   await page.keyboard.up('e');
-  expect((await world(page)).spent.length).toBe(1);
+  const blows = async () => Object.values((await world(page)).cut).map((c) => c.blows);
+  await expect.poll(blows).toEqual([1]);
+  await page.waitForTimeout(700);
+  expect(await blows()).toEqual([1]);
 });
 
 test.describe('on a phone', () => {

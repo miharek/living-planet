@@ -1279,3 +1279,29 @@ Decided along the way:
   until someone comes along.
 - The explorer shows through roofs and trees in flat, cooler colours. Mountains have spurs,
   gullies and snow instead of being plain cones.
+
+## Run 5, by hand: cutting, crossing, carrying, making, 23 December 2026
+
+The owner: "I still dont like game mechanics. Its still a idle game that i wait and gather
+resources... no exploring", then, on the player's screen, "i mean i have resource count and like
+interface", and after five rounds of drawings, "Everything needs to be properly thought out and
+smart" and "I want finished game so i can enjoy it".
+
+The idea of the run: things work because of what they are, not because a recipe says so. Each
+cycle is playable on its own: (1) cutting by blows and crossing water, (2) a bag to carry and a
+camp to keep things at, (3) making by pushing things together, (4) machines worked by hand first.
+
+Cycle 1, decided along the way:
+
+- A tree becomes a bridge only if it reaches the far side. At first any tree by the water fell in,
+  and a wide lake ate the wood for nothing.
+- The button offers the tree ahead that would bridge before a nearer one, or nobody would find it.
+- Four ways to fall, not eight: a walker crosses cells side to side, so a slanted trunk could not
+  be walked.
+- Stones and trunks are for good, as nothing the player built is lost.
+- The raft needs no found part. The rowing boat and the ship still do, and are 2.5 and 5 times as
+  fast.
+- Checked on seeds 1 to 4 within 30 cells of home: 63, 19, 2 and 21 places a tree makes a bridge.
+- Caps, rates and helpers left the bar for the ledger. The tests that read them there now read
+  them in the ledger; none was dropped.
+- Save version 23: `cut`, `drops` and `crossings`, empty in an older world.

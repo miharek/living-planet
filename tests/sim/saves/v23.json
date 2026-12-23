@@ -1,0 +1,215 @@
+{
+  "version": 23,
+  "seed": 1,
+  "origin": {
+    "x": 5572,
+    "y": 1218
+  },
+  "reveals": [
+    [0, 0, 3],
+    [4, 0, 2],
+    [5, 0, 2]
+  ],
+  "time": 960,
+  "resources": {
+    "wood": 0,
+    "stone": 12,
+    "food": 33.5,
+    "supplies": 6,
+    "bricks": 7,
+    "ore": 12,
+    "metal": 3,
+    "tin": 2
+  },
+  "produced": {
+    "wood": 64,
+    "stone": 2,
+    "food": 3.5,
+    "supplies": 0,
+    "bricks": 9,
+    "ore": 40,
+    "metal": 9,
+    "tin": 2
+  },
+  "buildings": [
+    {
+      "type": "hut",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "type": "woodcutter",
+      "x": -1,
+      "y": -1
+    },
+    {
+      "type": "mine",
+      "x": 4,
+      "y": -6,
+      "depth": 1
+    }
+  ],
+  "insights": ["cartography"],
+  "age": "first",
+  "found": ["5,-2"],
+  "cleared": ["2,1"],
+  "plans": [
+    {
+      "type": "quarry",
+      "x": 2,
+      "y": 0,
+      "delivered": {
+        "wood": 6
+      }
+    }
+  ],
+  "trips": [
+    {
+      "x": 6,
+      "y": 0,
+      "home": [0, 0],
+      "left": 950,
+      "path": [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [5, 0],
+        [6, 0]
+      ],
+      "sees": 2,
+      "walked": 6
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "home": [0, 0]
+    }
+  ],
+  "explored": 1,
+  "journal": [
+    {
+      "x": 5,
+      "y": -2,
+      "day": 2,
+      "by": "Mira"
+    }
+  ],
+  "knowledge": 12.5,
+  "studying": "carpentry",
+  "progress": {
+    "carpentry": 20,
+    "cartography": 45
+  },
+  "me": {
+    "x": 3,
+    "y": -2,
+    "facing": 1,
+    "depth": 1
+  },
+  "mapped": [38235, 38236, 38747, 38748],
+  "spent": [["0,1", 900]],
+  "pack": ["stone-axe", "cracked-gear", "bike", "van", "boat", "ship"],
+  "recipes": ["handcart"],
+  "body": {
+    "warmth": 0.4,
+    "fullness": 0.75
+  },
+  "works": [
+    {
+      "x": 1,
+      "y": 0,
+      "to": 2,
+      "since": 900,
+      "delivered": {
+        "wood": 12
+      }
+    }
+  ],
+  "made": {
+    "cottage": 880
+  },
+  "vehicles": {
+    "bike": {
+      "x": 3,
+      "y": -2
+    },
+    "van": {
+      "x": -1.5,
+      "y": 0.5
+    },
+    "boat": {
+      "x": -4.5,
+      "y": 6
+    },
+    "ship": {
+      "x": -5.5,
+      "y": 7
+    }
+  },
+  "riding": "bike",
+  "cargo": {
+    "wood": 12,
+    "stone": 4
+  },
+  "neighbour": {
+    "met": 700,
+    "standing": 0.7,
+    "trades": 2,
+    "taught": true,
+    "acts": [
+      {
+        "day": 1,
+        "cause": "You felled trees in the Alder Wood.",
+        "delta": -0.05
+      },
+      {
+        "day": 2,
+        "cause": "A fair trade.",
+        "delta": 0.1
+      }
+    ],
+    "told": 0
+  },
+  "reached": [600],
+  "landfalls": [
+    {
+      "x": -900,
+      "y": 40,
+      "day": 3
+    }
+  ],
+  "towns": [
+    {
+      "met": 3600,
+      "standing": 0.6,
+      "trades": 1,
+      "taught": false,
+      "acts": [],
+      "told": 0
+    }
+  ],
+  "people": {
+    "1,0": {
+      "standing": 0.35,
+      "acts": [
+        {
+          "day": 2,
+          "cause": "You stopped the work on their home.",
+          "delta": -0.15
+        }
+      ]
+    }
+  },
+  "companion": { "at": "1,0,1", "goal": { "x": 9, "y": -14 } },
+  "callings": { "1,0,0": { "name": "Mira", "wish": "old", "day": 2, "place": "the Heron Stones" } },
+  "cut": { "2,-3": { "down": 1, "blows": 2 } },
+  "drops": [{ "x": 1.5, "y": -2.25, "res": "wood", "n": 2 }],
+  "crossings": { "4,1": "log-x", "4,2": "stones" },
+  "guards": [],
+  "homeSince": 960,
+  "pilfers": [],
+  "savedAt": 1800000000000,
+  "dug": ["1:3,1"]
+}

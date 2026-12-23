@@ -1,10 +1,7 @@
 import type { Signal } from '@preact/signals';
-import { idle as idleOf } from '../sim/buildings';
-import { caps, effectiveRates, helpers, hunger, warmth } from '../sim/economy';
-import { AGE_NAMES, type Age } from '../sim/lean';
-import { needOf } from '../sim/plans';
+import { caps, hunger, warmth } from '../sim/economy';
 import { PROJECTS, teaching } from '../sim/research';
-import { BASICS, known, RESOURCES, type Resource, type State } from '../sim/state';
+import { BASICS, known, RESOURCES, type State } from '../sim/state';
 import { clock, phaseAt, season } from '../sim/time';
 import { cold, nearWarmth, worn } from '../sim/night';
 import { signOf } from '../sim/sea';
@@ -13,12 +10,12 @@ import { CAVES, VEHICLES } from '../balance';
 import { depthOf, mouthNear } from '../sim/caves';
 import { placeName } from '../sim/names';
 import { Icon } from './Cost';
-import { capital, num, short } from './text';
+import { capital, short } from './text';
 
 /**
- * The title card and the resource bar (SPEC section 17). The owner wants everything at a
- * glance: each store's amount, cap and rate a minute, and helpers at work with the idle ones.
- * The title card opens the world panel; the bar opens the ledger.
+ * What the player sees of themselves (the owner, 22 December 2026): what they carry as icons and
+ * counts, then the compass, the day, and how warm and fed they are. Caps, rates and helpers are
+ * in the ledger, which the counts open; the town, its age and its studies in the world panel.
  */
 export function TopBar(props: {
   name: string;
@@ -29,74 +26,40 @@ export function TopBar(props: {
   const s = props.state.value;
   const { day, hour } = clock(s);
   const cap = caps(s);
-  const rate = effectiveRates(s);
   const fed = hunger(s);
   const warm = warmth(s);
   const out = fed < 1 && warm < 1 ? 'food and firewood' : fed < 1 ? 'food' : 'firewood';
-  const crew = helpers(s);
-  // Buildings that need a helper and have none: said here so they are never missed.
-  const idle = idleOf(s).filter(Boolean).length;
   const study = PROJECTS.find((p) => p.id === s.studying);
   const sign = s.riding && VEHICLES[s.riding].on ? signOf(s) : null;
   // Below, the card names the cave and how deep the explorer is (run 3, caves).
   const depth = depthOf(s);
   const mouth = depth ? mouthNear(s, s.me.x, s.me.y, CAVES.window) : null;
-  const cell = (res: Resource) => {
-    const amount = Math.floor(s.resources[res]);
-    // An empty store that plans are taking from is filling them, not idle: say so.
-    const toPlans =
-      amount < 1 && rate[res] > 0 && s.plans.some((_, i) => (needOf(s, i)[res] ?? 0) > 0);
-    return (
-      <span
-        key={res}
-        class={amount >= cap[res] ? 'cell is-full' : 'cell'}
-        data-testid={`stock-${res}`}
-      >
-        <span class="label">
-          <Icon res={res} />
-          {capital(res)}
-        </span>
-        <span class="amount">
-          {short(amount)}
-          <small>/{short(cap[res])}</small>
-        </span>
-        <span class={rate[res] < 0 ? 'rate is-falling' : 'rate'}>
-          {toPlans
-            ? 'into plans'
-            : rate[res]
-              ? `${rate[res] > 0 ? '+' : '−'}${num(Math.abs(rate[res]))}/min`
-              : '\u00a0'}
-        </span>
-      </span>
-    );
-  };
   return (
     <header class="top">
-      <button
-        class="card title-card"
-        onClick={props.open}
-        aria-label={`${props.name}, world panel`}
-      >
+      {/* No label, so a screen reader reads the amounts themselves. */}
+      <button class="resource-bar" onClick={props.ledger}>
+        {RESOURCES.filter((res) => BASICS.includes(res) || known(s, res)).map((res) => {
+          const amount = Math.floor(s.resources[res]);
+          const full = amount >= cap[res];
+          return (
+            <span key={res} class={full ? 'cell is-full' : 'cell'} data-testid={`stock-${res}`}>
+              <Icon res={res} />
+              <span class="sr-only">{capital(res)} </span>
+              <span class="amount">{short(amount)}</span>
+              {full && <span class="sr-only"> full</span>}
+            </span>
+          );
+        })}
+      </button>
+      <button class="title-card" onClick={props.open} aria-label={`${props.name}, world panel`}>
         {/* Turns with the view, so "west" in a hint can be found on screen. */}
         <span class="compass" aria-hidden="true" data-testid="compass">
           <b>N</b>
         </span>
-        <strong>{props.name}</strong>
-        <span>
+        <span class="day">
           Day {day} · {season(s)} · {phaseAt(hour)}
         </span>
-        <span class="age">{capital(AGE_NAMES[s.age as Age])}</span>
-        {study && (
-          // Words and a bar, no number: the main screen keeps its numbers to the bar.
-          <span class="study" data-testid="title-study">
-            Studying {study.name.toLowerCase()}
-            <i
-              style={{
-                width: `${Math.min(100, (100 * (s.progress[study.id] ?? 0)) / study.when.study)}%`,
-              }}
-            />
-          </span>
-        )}
+        <Body state={s} />
         {!study && teaching(s) > 0 && (
           <span class="study is-idle" data-testid="title-study">
             Choose what to study
@@ -121,23 +84,6 @@ export function TopBar(props: {
             {depth}
           </span>
         )}
-        <Body state={s} />
-      </button>
-      {/* No label, so a screen reader reads the amounts themselves. */}
-      <button class="card resource-bar" onClick={props.ledger}>
-        {BASICS.map(cell)}
-        <span class="cell">
-          <span class="label">Helpers</span>
-          <span class="amount" data-testid="bar-helpers">
-            {crew.used}
-            <small>/{crew.total}</small>
-          </span>
-          <span class="rate is-falling" data-testid="bar-idle">
-            {idle ? `${idle} idle` : '\u00a0'}
-          </span>
-        </span>
-        {/* Materials join the grid, five to a row, once the player knows them. */}
-        {RESOURCES.filter((res) => !BASICS.includes(res) && known(s, res)).map(cell)}
       </button>
     </header>
   );
@@ -155,11 +101,15 @@ function Body({ state }: { state: State }) {
     <span class="body" data-testid="title-body">
       <span class="feel" data-warmth={warmth.toFixed(3)}>
         {word(WARMTH, warmth)}
-        <i class="is-warm" style={{ width: `${100 * warmth}%` }} />
+        <span class="meter">
+          <i class="is-warm" style={{ width: `${100 * warmth}%` }} />
+        </span>
       </span>
       <span class="feel" data-fullness={fullness.toFixed(3)}>
         {word(FULLNESS, fullness)}
-        <i class="is-full" style={{ width: `${100 * fullness}%` }} />
+        <span class="meter">
+          <i class="is-fed" style={{ width: `${100 * fullness}%` }} />
+        </span>
       </span>
       {worn(state) ? (
         <span class="hungry">

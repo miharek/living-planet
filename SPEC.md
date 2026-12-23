@@ -371,7 +371,7 @@ Rules:
   empty stocks, caps and saves come from the list. The four basics (wood, stone, food,
   supplies) are always known. A material is known once the player has some, has ever made
   some, or has a building that makes it.
-- The resource bar shows the basics and helpers, then each known material. On a phone the
+- The resource bar shows the basics, then each known material. On a phone the
   bar is a grid five cells wide, so materials make a second row. On a screen 720 px or wider
   every cell sits in one row.
 - Bricks are the first material. The kiln (40 wood, 20 stone, one helper, on grass or sand
@@ -460,9 +460,15 @@ for example to grow a town into the woods or level a rock outcrop.
 
 ## 13. Gathering, production and time away
 
-Gathering by hand (step 1, docs/DECISIONS.md): the explorer gathers what is
-within reach (`VIEW.reach`), into the town's stores, so the player can never get
-stuck:
+Gathering by hand (step 1 and run 5, docs/DECISIONS.md): the explorer gathers
+what is within reach (`VIEW.reach`), so the player can never get stuck. Fishing
+and picking go into the town's stores at once. Trees, rocks and veins are cut:
+
+- Pressing the button (or E) strikes a blow, and holding it strikes on. A cell
+  holds three pieces (`CUT`); a tree takes 5 blows by hand and 3 with an axe.
+- A piece that comes down leaves its bits on the ground, and walking over them
+  picks them up. What a full store refuses stays where it lies.
+- The table gives what one piece gives. The cell is spent once all are down.
 
 | Cell | Verb | Gives | Grows back after |
 | --- | --- | --- | --- |
@@ -489,6 +495,15 @@ stuck:
 - A trade, a recipe learned from a town and a vehicle made each get a toast in words;
   the town panel keeps a learned line, and lists trade and teaching before its people.
 - A cell a building or plan stands on cannot be cleared.
+- Crossing water by hand (run 5, `sim/cross.ts`). Water stops a walker, and there
+  are three ways over it that need no recipe found:
+  - A tree falls away from whoever cuts it. One at the water's edge that reaches
+    dry ground on the far side, over at most 3 cells, lies there as a bridge and
+    leaves no wood. The button then says "Fell it over the water". A tree that
+    would not reach gives its wood as any other.
+  - 4 stone fill the shallow cell ahead, from "Drop stones to step on".
+  - A raft (12 wood, by hand, at the edge of the shallows) floats at 0.8x walking.
+  Trunks and stones stay for good and carry a walker, not wheels. Boats pass.
 - A gathered cell is spent until it grows back: a stump for a tree, a low stone
   for a rock. The state keeps at most 64 spent cells, forgetting what has grown
   back.
@@ -521,6 +536,7 @@ section 6):
 | Car | ridden: 4x walking on land | 10 wood, 20 metal, an engine, a steering wheel | garage | start |
 | Van | ridden: 3x walking, carries 120 | 30 wood, 25 metal, a gearbox, a cargo bed | garage | found |
 | Shipyard | building, beside water | 40 wood, 12 stone | by hand | start |
+| Raft | floats: 0.8x walking, shallow water only | 12 wood | by hand, at the water | start |
 | Boat | rowed: 2x walking, shallow water only | 24 wood, hull planks, a pair of oars, a rudder | shipyard | start |
 | Ship | sailed: 4x walking, any water | 80 wood, 20 metal, a ship's keel, a sail, a compass | shipyard on the open sea | start |
 | Bow saw | tool: 2x wood again | 10 wood, 4 metal, a strip of spring steel | workbench | found, across the sea |
@@ -1229,18 +1245,14 @@ Controls:
 
 Components:
 
-- **Title card**, top left: world name, day, season, phase and age. Tapping it
-  opens the world panel. When food or firewood has run out it says "Out of
+- **Title card**, top left: the compass, day, season and phase, and thin bars for
+  how warm and fed the explorer is. The world's name and age are in the world panel,
+  which tapping it opens. When food or firewood has run out it says "Out of
   food: work is slower". Toasts carry no numbers.
-- **Resource bar**, top: the four resources, each with its icon, amount and
-  cap, and the rate a minute in small text, and helpers at work out of all,
-  with how many buildings stand idle. A store at 0 that plans are taking
-  from says "into plans" in place of its rate, so stock going into a
-  scaffold never looks like nothing being made. On a wide screen it sits in the middle
-  of the screen, in larger text from 1280 px. Tapping it opens the ledger.
-  REWORK R2 took it away; the owner brought it back the same day, wanting it
-  all at a glance. With nothing selected, the day and the bar are the numbers
-  on the main screen.
+- **Resource bar**, top: each resource the player knows, as an icon and a count,
+  ringed when its store is full. Caps, rates, helpers and plans are in the ledger,
+  which tapping it opens. The owner asked for this on 22 December 2026: the world
+  comes first, and the numbers of the town wait until asked for.
 - **Tile sheet**, a bottom sheet that appears on selection. From 1024 px wide it
   is a panel at the bottom right instead, with the buildings in two columns so
   every card shows at once:

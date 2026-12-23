@@ -188,6 +188,8 @@ export const RECIPE_NUMBERS = {
   shipyard: { wood: 40, stone: 12 },
   boat: { wood: 24 },
   ship: { wood: 80, metal: 20 },
+  // Run 5: the first way over water that floats, made by hand.
+  raft: { wood: 12 },
   // Run 1, cycle 4: from the people across the sea.
   'bow-saw': { wood: 10, metal: 4 },
   // Run 2, cycle 4: the first defence.
@@ -234,6 +236,7 @@ export const TOOLS = {
   van: {},
   boat: {},
   ship: {},
+  raft: {},
   // Run 1, cycle 4: held only by the people across the sea.
   'bow-saw': { forest: 2 },
   // Run 3, cycle 2: carried for the deep air below; it gathers nothing.
@@ -252,6 +255,7 @@ export const VEHICLES = {
   van: { pace: 3, barred: ['rock'] as const, reach: 1.5, carries: 120, on: null },
   boat: { pace: 2, barred: [] as const, reach: 1.5, carries: 0, on: 'shallow' as const },
   ship: { pace: 4, barred: [] as const, reach: 1.5, carries: 0, on: 'water' as const },
+  raft: { pace: 0.8, barred: [] as const, reach: 1.5, carries: 0, on: 'shallow' as const },
 };
 
 /**
@@ -454,6 +458,34 @@ export const GATHER = {
   // A tin seam in a cave wall (run 3, cycle 2): tin is found only below.
   tin: { tin: 2 },
 };
+
+/**
+ * Cutting by hand (sim/cut.ts): a cell holds `pieces`, trees or lumps, each of which gives what
+ * GATHER says, in `bits` that lie on the ground. A piece takes `byHand` blows, or `blows` with
+ * one of `tools`.
+ */
+export const CUT = {
+  forest: { pieces: 3, bits: 3, byHand: 5, blows: 3, tools: ['stone-axe', 'bow-saw'] },
+  rock: { pieces: 3, bits: 2, byHand: 6, blows: 3, tools: ['pickaxe'] },
+  ore: { pieces: 3, bits: 2, byHand: 6, blows: 4, tools: ['pickaxe'] },
+  tin: { pieces: 3, bits: 2, byHand: 6, blows: 4, tools: ['pickaxe'] },
+};
+export const CUTTING = {
+  /** Seconds between blows while the button is held. */
+  every: 0.42,
+  /** What comes away lies this share of the way to the explorer, give or take `spread` cells. */
+  toward: 0.35,
+  spread: 0.7,
+  /** It is picked up from this near, in cells. */
+  pick: 0.6,
+};
+
+/**
+ * Crossing water by hand (sim/cross.ts): a felled tree reaches over `log` cells, and `stones` fill
+ * a shallow one, `ahead` cells in front of the explorer. A tree nearer than `close` cells falls
+ * the way the explorer faces; one is ahead when this much of the way to it is `facing`.
+ */
+export const CROSS = { log: 3, stones: 4, ahead: 1, close: 0.5, facing: 0.7 };
 
 /** Game seconds a gathered cell stays spent before it grows back, by its terrain. */
 export const REGROW = { forest: 180, rock: 300, water: 60, grass: 90, ore: 240, tin: 240 };

@@ -139,8 +139,9 @@ what you can see, you can see. The map fills in where you have been.
   today. Double tapping the ground walks there.
 - Desktop: WASD or arrows, drag to turn, wheel to zoom, E for the nearest
   thing.
-- The character does not chop or mine by hand. Helpers do the work. The
-  character explores, finds, decides, builds and travels.
+- The character cuts trees, breaks rock and mines by hand, blow by blow, and
+  makes their own way over water (the owner, 22 December 2026: "no exploring no
+  like minecraft style cutting trees"). Helpers keep the town going besides.
 - Plans can be placed anywhere on screen.
 - While the player is away the character stays put and the town works.
 

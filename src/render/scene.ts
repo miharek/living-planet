@@ -15,6 +15,7 @@ import {
   InstancedMesh,
   type Material,
   Matrix4,
+  Quaternion,
   Mesh,
   GreaterDepth,
   MeshBasicMaterial,
@@ -34,7 +35,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NIGHT, SCOUT, SIGHTS, VEHICLES, VIEW, type VehicleId } from '../balance';
+import { CUT, NIGHT, SCOUT, SIGHTS, VEHICLES, VIEW, type VehicleId } from '../balance';
 import { BUILDINGS, workersOf } from '../sim/buildings';
 import { hash2 } from '../sim/hash';
 import { cellsOf, quarterOf, roomAt, roomOf, rooms, walled, type Room } from '../sim/rooms';
@@ -48,6 +49,7 @@ import { bend, bendAll, bendAt } from './bend';
 import { BEND, createCamera, START_YAW, viewDir } from './camera';
 import { createGlobe } from './globe';
 import { attachInput } from './input';
+import type { Crossing } from '../sim/cross';
 import { createLand, WATER_LEVEL, type Land } from './land';
 import {
   creatures,
@@ -275,6 +277,17 @@ function ringGeometry(): BufferGeometry {
   return geo;
 }
 
+/** A tree still standing: where, how big and turned, and its colour. */
+interface Standing {
+  x: number;
+  y: number;
+  z: number;
+  s: number;
+  turn: number;
+  pine: boolean;
+  color: Color;
+}
+
 interface Batch {
   geometry: BufferGeometry;
   material: Material;
@@ -319,9 +332,19 @@ export interface WorldView {
     season: Season,
     known: Set<string>,
     spent?: Set<string>,
+    /** Pieces already down in each cell cut part of the way. */
+    cut?: Map<string, number>,
   ): void;
   /** Where the character stands and faces; the drawing glides there. */
   setMe(me: { x: number; y: number; facing: number }): void;
+  /** Swings the character's arm once, with the tool it holds, if any. */
+  swing(tool: 'axe' | 'pick' | null): void;
+  /** A blow lands on the cell: it shakes and sheds chips; `fells` brings its next piece down. */
+  strike(x: number, y: number, kind: string, fells: boolean): void;
+  /** What lies on the ground to be picked up, on the character's level. */
+  setDrops(drops: { x: number; y: number; res: Resource; n: number }[]): void;
+  /** What lies over the water to walk on, by cell "x,y" (sim/cross.ts). */
+  setCrossings(crossings: Record<string, Crossing>): void;
   /** Whether someone from the town walks behind the character. */
   setMate(on: boolean): void;
   /** Where each vehicle stands, and the one the character rides, or null (P3a, P3b). */
@@ -430,7 +453,7 @@ export function createScene(
   /** Gets the index of a person tapped, in the list given to setPeople. */
   onPerson: (index: number) => void = () => undefined,
   /** The nearest-thing button's key, E or Enter on the map, was pressed. */
-  onAction: () => void = () => undefined,
+  onAction: (down: boolean) => void = () => undefined,
 ): WorldView {
   // The stencil lets the mist draw only where no land was drawn.
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true });
@@ -502,6 +525,7 @@ export function createScene(
   let frontierNow: [number, number][] = [];
   let knownNow = new Set<string>();
   let spentNow = new Set<string>();
+  let cutNow = new Map<string, number>();
   let seasonNow: Season = 'summer';
   let frontierSet = new Set<string>();
   let terrainOf = new Map<string, Terrain>();
@@ -618,6 +642,7 @@ export function createScene(
   function frame(t: number) {
     queued = false;
     const gliding = placeMe(t);
+    const cutting = placeCuts(t);
     if (walkersNow.length && flowing()) placeWalkers();
     if (peopleNow.length && flowing()) placePeople();
     if (flowing()) placeLife();
@@ -638,7 +663,7 @@ export function createScene(
         renderer.domElement.dataset.calls = `${renderer.info.render.calls} ${renderer.info.render.triangles}`;
       dirty = false;
     }
-    if (flowing() || gliding) schedule();
+    if (flowing() || gliding || cutting) schedule();
   }
   function schedule() {
     if (queued) return;
@@ -812,14 +837,21 @@ export function createScene(
       walkTo = null;
       schedule();
     } else if (k === 'e' || (k === 'enter' && e.target === canvas)) {
-      // One gather a press: a held key's repeats would strip every tree in reach at once.
-      if (!e.repeat) onAction();
+      // The app strikes at its own pace while the key is held, so its repeats are not blows.
+      if (!e.repeat) onAction(true);
     } else if (k === '+' || k === '=' || k === '-') zoom(k === '-' ? 0.8 : 1.25);
     else return;
     e.preventDefault();
   });
-  addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
-  addEventListener('blur', () => held.clear());
+  addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    held.delete(k);
+    if (k === 'e' || k === 'enter') onAction(false);
+  });
+  addEventListener('blur', () => {
+    held.clear();
+    onAction(false);
+  });
 
   /** The turn that points a +z-facing model at a neighbouring water tile, sides first. */
   const towardWater = (x: number, y: number) => {
@@ -978,6 +1010,7 @@ export function createScene(
     car: models.car,
     van: models.van,
     boat: models.boat,
+    raft: models.raft,
     ship: models.ship,
   };
   const shapes = Object.fromEntries(
@@ -1239,6 +1272,17 @@ export function createScene(
     { x: 0.045, y: 0.142, w: 0.017, len: 0.062, color: parts.armColor, tilt: 0.12 },
   ];
   LIMBS.forEach((l, i) => limbs.setColorAt(i, new Color(l.color)));
+  /** Turns the right arm alone, for a blow. */
+  function poseArm(turn: number) {
+    const l = LIMBS[3]!;
+    dummy.position.set(l.x, l.y, 0);
+    dummy.rotation.set(turn, 0, l.tilt);
+    dummy.scale.set(l.w, l.len, l.w);
+    dummy.updateMatrix();
+    limbs.setMatrixAt(3, dummy.matrix);
+    dummy.scale.setScalar(1);
+    limbs.instanceMatrix.needsUpdate = true;
+  }
   /** Poses the limbs: `swing` swings the legs one way and the arms the other. */
   function poseLimbs(swing: number) {
     LIMBS.forEach((l, i) => {
@@ -1254,6 +1298,157 @@ export function createScene(
     limbs.instanceMatrix.needsUpdate = true;
   }
   poseLimbs(0);
+  const tools = {
+    axe: new Mesh(models.tool('axe'), buildingMaterial),
+    pick: new Mesh(models.tool('pick'), buildingMaterial),
+  };
+  for (const m of Object.values(tools)) {
+    m.visible = false;
+    m.position.set(LIMBS[3]!.x, LIMBS[3]!.y, 0);
+    m.renderOrder = 2;
+    character.add(m);
+  }
+
+  // Cutting by hand: the arm's swing, the shaking tree, the falling one, chips and what lies
+  // about. All of it runs on the page's clock and only while something moves.
+  const SWING_MS = 360;
+  const FALL_MS = 750;
+  const HOLD_MS = 900;
+  let swungAt = -Infinity;
+  let holding: 'axe' | 'pick' | null = null;
+  const shakes: { mesh: InstancedMesh; i: number; at: Matrix4; t: number; way: number }[] = [];
+  const falls: { mesh: Mesh; t: number; axis: Vector3; turn: Quaternion }[] = [];
+  let chips: { x: number; y: number; z: number; v: Vector3; t: number; color: Color }[] = [];
+  let lying: { x: number; y: number; res: Resource; n: number }[] = [];
+  const BIT_COLOR: Partial<Record<Resource, string>> = {
+    wood: '#9A6A3F',
+    stone: '#A9A69C',
+    ore: '#B0623A',
+    tin: '#C9D2D8',
+  };
+  const BITS = 480;
+  /** Trunks and stones over the water near the character (sim/cross.ts). */
+  let over: Record<string, Crossing> = {};
+  /** How high the character stands: on the ground, or on what lies over the water. */
+  const footing = (x: number, y: number) =>
+    groundAt(x, y) + (key(Math.round(x), Math.round(y)) in over ? 0.05 : 0);
+  const bits = new InstancedMesh(models.bit(), buildingMaterial, BITS);
+  bits.count = 0;
+  bits.frustumCulled = false;
+  scene.add(bits);
+  /** The turn of the striking arm at `t`: up over the shoulder, then down hard; null at rest. */
+  function armAt(t: number): number | null {
+    const e = (t - swungAt) / SWING_MS;
+    if (e < 0 || e > 1) return null;
+    return e < 0.45
+      ? -0.9 - 1.8 * Math.sin((e / 0.45) * (Math.PI / 2))
+      : -2.7 + 2.1 * Math.min(1, (e - 0.45) / 0.2);
+  }
+  /** Moves what cutting set going; true while any of it still moves. */
+  function placeCuts(t: number): boolean {
+    const arm = armAt(t);
+    if (arm !== null) poseArm(arm);
+    for (const [kind, m] of Object.entries(tools)) {
+      m.visible = kind === holding && t - swungAt < HOLD_MS;
+      m.rotation.set(arm ?? -0.6, 0, LIMBS[3]!.tilt);
+    }
+    if (arm === null && t - swungAt < HOLD_MS && holding) poseArm(-0.6);
+    for (let n = shakes.length - 1; n >= 0; n--) {
+      const s = shakes[n]!;
+      const e = (t - s.t) / 320;
+      dummy.position.set(0, 0, 0);
+      const lean = e < 1 ? 0.09 * Math.sin(e * 16) * (1 - e) : 0;
+      dummy.rotation.set(Math.cos(s.way) * lean, 0, -Math.sin(s.way) * lean);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      const place = new Vector3().setFromMatrixPosition(s.at);
+      const m = dummy.matrix
+        .clone()
+        .multiply(s.at.clone().setPosition(0, 0, 0))
+        .setPosition(place);
+      s.mesh.setMatrixAt(s.i, e < 1 ? m : s.at);
+      s.mesh.instanceMatrix.needsUpdate = true;
+      if (e >= 1) shakes.splice(n, 1);
+    }
+    for (let n = falls.length - 1; n >= 0; n--) {
+      const f = falls[n]!;
+      const e = Math.max(0, (t - f.t) / FALL_MS);
+      // Slowly at first, then all at once, as a tree goes.
+      const turned = new Quaternion().setFromAxisAngle(f.axis, Math.min(1, e * e) * 1.5);
+      f.mesh.quaternion.copy(turned.multiply(f.turn));
+      if (e < 1.25) continue;
+      scene.remove(f.mesh);
+      falls.splice(n, 1);
+    }
+    chips = chips.filter((c) => t - c.t < 520);
+    placeBits(t);
+    const busy = t - swungAt < HOLD_MS || shakes.length + falls.length + chips.length > 0;
+    if (busy) dirty = true;
+    return busy;
+  }
+  const BARK = new Color('#7D5533');
+  const PEBBLE = new Color('#A9A69C');
+  function placeBits(t: number) {
+    let n = 0;
+    const put = (
+      x: number,
+      y: number,
+      z: number,
+      turn: number,
+      long: number,
+      thick: number,
+      color: Color,
+      flat = false,
+    ) => {
+      if (n >= BITS) return;
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, turn, flat ? Math.PI / 2 : 0);
+      dummy.scale.set(long, thick, thick);
+      dummy.updateMatrix();
+      bits.setMatrixAt(n, dummy.matrix);
+      bits.setColorAt(n++, color);
+    };
+    for (const d of lying) {
+      const color = new Color(BIT_COLOR[d.res] ?? '#ffffff');
+      const turn = hash2(seed, Math.round(d.x * 50), Math.round(d.y * 50)) * 6.28;
+      const y = below ? 0 : groundAt(d.x, d.y);
+      if (d.res === 'wood') put(d.x, y + 0.024, d.y, turn, 0.17, 0.048, color);
+      else put(d.x, y + 0.026, d.y, turn, 0.07, 0.06, color);
+    }
+    for (const [k, kind] of Object.entries(over)) {
+      const [x, y] = k.split(',').map(Number) as [number, number];
+      if (Math.hypot(x - meTarget.x, y - meTarget.y) > VIEW.radius) continue;
+      const top = groundAt(x, y);
+      if (kind !== 'stones') {
+        // Each cell's length overlaps the next, and at the ends the bank.
+        put(x, top - 0.01, y, kind === 'log-x' ? 0 : Math.PI / 2, 1.35, 0.13, BARK);
+        continue;
+      }
+      for (let i = 0; i < 5; i++) {
+        const [a, b] = [hash2(seed + i, x, y), hash2(seed + 9 + i, x, y)];
+        const at = i ? (i * Math.PI) / 2 + a : 0;
+        const r = i ? 0.33 : 0;
+        const wide = 0.22 + 0.1 * a;
+        put(x + r * Math.cos(at), top, y + r * Math.sin(at), b * 6, 0.09, wide, PEBBLE, true);
+      }
+    }
+    for (const c of chips) {
+      const e = (t - c.t) / 1000;
+      if (e < 0) continue;
+      put(
+        c.x + c.v.x * e,
+        c.y + c.v.y * e - 2.2 * e * e,
+        c.z + c.v.z * e,
+        e * 14,
+        0.022,
+        0.01,
+        c.color,
+      );
+    }
+    bits.count = n;
+    bits.instanceMatrix.needsUpdate = true;
+    if (bits.instanceColor) bits.instanceColor.needsUpdate = true;
+  }
   let stride = 0;
   // Behind a roof or a tree the character still shows, flat and cool, so they are never lost. It
   // is drawn after the world and before the character, only where something stands in front.
@@ -1274,6 +1469,17 @@ export function createScene(
   mate.scale.setScalar(1.3);
   mate.visible = false;
   const mateAt = new Vector2(NaN, NaN);
+  // The next tree to fall in each cell of the drawn forest, and what a falling one is made of.
+  let standing = new Map<string, Standing>();
+  const fallen = { round: models.crown(), pine: models.pineCrown() };
+  const tints = new Map<string, MeshLambertMaterial>();
+  const tinted = (color: Color) => {
+    const id = color.getHexString();
+    let m = tints.get(id);
+    if (!m)
+      tints.set(id, (m = dress(solid(new MeshLambertMaterial({ vertexColors: true, color })))));
+    return m;
+  };
   function placeMate(h: number, step: number) {
     mate.visible = !!mate.userData.on && character.visible;
     if (!mate.visible) return;
@@ -1284,7 +1490,7 @@ export function createScene(
       [x, y] = [-Math.sin(meDrawn.facing) * gap, -Math.cos(meDrawn.facing) * gap];
     const pull = Math.min(1, gap / (Math.hypot(x, y) || 1));
     mateAt.set(meDrawn.x + x * pull, meDrawn.y + y * pull);
-    const ground = wheels.riding ? h : land && !below ? groundAt(mateAt.x, mateAt.y) : 0;
+    const ground = wheels.riding ? h : land && !below ? footing(mateAt.x, mateAt.y) : 0;
     mate.position.set(mateAt.x, ground + step + (wheels.riding === 'bike' ? SADDLE : 0), mateAt.y);
     mate.rotation.set(0, Math.atan2(-x, -y), 0);
   }
@@ -1338,7 +1544,7 @@ export function createScene(
   const SADDLE = 0.03;
   /** Each vehicle's shapes as the animals' mesh draws them: the bike a frame and two wheels. */
   type Shape = {
-    kind: 'bike' | 'wheel' | 'car' | 'van' | 'boat' | 'ship';
+    kind: 'bike' | 'wheel' | 'car' | 'van' | 'boat' | 'ship' | 'raft';
     x: number;
     y: number;
     z: number;
@@ -1406,7 +1612,7 @@ export function createScene(
       Math.cos(meTarget.facing - meDrawn.facing),
     );
     meDrawn.facing += turnBy * k;
-    const h = land && !below ? groundAt(meDrawn.x, meDrawn.y) : 0;
+    const h = land && !below ? footing(meDrawn.x, meDrawn.y) : 0;
     lantern.position.set(meDrawn.x, h + LANTERN.height, meDrawn.y);
     const moving = Math.hypot(dx, dy) > 0.002;
     // Legs and arms swing while walking and settle when standing; a little bob with each step.
@@ -1483,9 +1689,12 @@ export function createScene(
       seasonNow,
       swaying,
       spentNow,
+      cutNow,
       built,
       around,
     );
+    standing = props.standing;
+    shakes.length = 0;
     landMeshes = [ground, walls, water, ...props.batches.map((b) => instanced(b, around))];
     scene.add(...landMeshes);
 
@@ -1883,6 +2092,63 @@ export function createScene(
       }
       schedule();
     },
+    swing(tool) {
+      if (reduced()) return;
+      swungAt = performance.now();
+      holding = tool;
+      schedule();
+    },
+    strike(x, y, kind, fells) {
+      if (reduced() || below) return;
+      const t = performance.now();
+      const way = Math.atan2(x - meDrawn.x, y - meDrawn.y);
+      const next = standing.get(key(x, y));
+      const [sx, sz] = next ? [next.x, next.z] : [x, y];
+      const h = groundAt(sx, sz);
+      const color = new Color(
+        kind === 'forest' ? '#D9B27C' : kind === 'rock' ? '#C9C5B8' : '#C0764A',
+      );
+      for (let i = 0; i < (fells ? 14 : 7); i++) {
+        const a = way + Math.PI + (Math.random() - 0.5) * 2.2;
+        const out = 0.25 + Math.random() * 0.45;
+        const v = new Vector3(Math.sin(a) * out, 0.35 + Math.random() * 0.5, Math.cos(a) * out);
+        chips.push({ x: sx, y: h + 0.09, z: sz, v, t, color });
+      }
+      if (next && fells) {
+        const mesh = new Mesh(next.pine ? fallen.pine : fallen.round, tinted(next.color));
+        mesh.position.set(next.x, next.y, next.z);
+        mesh.scale.setScalar(next.s);
+        // Over and away from the one who cut it.
+        const axis = new Vector3(Math.cos(way), 0, -Math.sin(way));
+        falls.push({ mesh, t, axis, turn: new Quaternion().setFromAxisAngle(up, next.turn) });
+        scene.add(mesh);
+      } else if (next)
+        for (const mesh of landMeshes)
+          if (mesh instanceof InstancedMesh)
+            for (let i = 0; i < mesh.count; i++) {
+              const e = mesh.instanceMatrix.array;
+              if (
+                Math.abs(e[i * 16 + 12]! - next.x) > 1e-4 ||
+                Math.abs(e[i * 16 + 14]! - next.z) > 1e-4
+              )
+                continue;
+              if (shakes.some((s) => s.mesh === mesh && s.i === i)) continue;
+              const at = new Matrix4();
+              mesh.getMatrixAt(i, at);
+              shakes.push({ mesh, i, at, t, way });
+            }
+      schedule();
+    },
+    setDrops(drops) {
+      lying = drops;
+      placeBits(performance.now());
+      requestRender();
+    },
+    setCrossings(crossings) {
+      over = crossings;
+      placeBits(performance.now());
+      requestRender();
+    },
     setMate(on) {
       mate.userData.on = on;
       // They start behind the character, wherever that is.
@@ -1912,7 +2178,7 @@ export function createScene(
     },
     setCave(view) {
       below = view !== null;
-      (below ? cave : scene).add(character, mate);
+      (below ? cave : scene).add(character, mate, bits);
       if (view) {
         const floorColor = new Color();
         const tint = CAVE_TINTS[Math.min(view.depth, CAVE_TINTS.length) - 1]!;
@@ -1992,8 +2258,9 @@ export function createScene(
         requestRender();
       }
     },
-    setLand(tiles, frontier, season, known, spent = new Set()) {
+    setLand(tiles, frontier, season, known, spent = new Set(), cut = new Map()) {
       spentNow = spent;
+      cutNow = cut;
       tilesNow = tiles;
       frontierNow = frontier;
       seasonNow = season;
@@ -2122,6 +2389,8 @@ function layout(
   season: Season,
   swaying: MeshLambertMaterial,
   spent: Set<string>,
+  /** Pieces already down in each cell cut part of the way. */
+  cut: Map<string, number>,
   /** Cells with a building or plan: rock there is cleared of peaks and boulders. */
   built: Set<string>,
   /** The middle of the drawn land: grass stands up only near it. */
@@ -2208,6 +2477,7 @@ function layout(
       1,
     );
   }
+  const standing = new Map<string, Standing>();
   const open = new Set(tiles.map((t) => `${t.x},${t.y}`));
   const center = new Vector3();
   const plain = new Color(1, 1, 1);
@@ -2219,7 +2489,8 @@ function layout(
     const h = land.ground(x, y);
     const used = spent.has(`${x},${y}`);
     // A broken rock sits low until it grows back.
-    const size = used ? 0.45 : 1;
+    const down = cut.get(`${x},${y}`) ?? 0;
+    const size = used ? 0.45 : 1 - 0.17 * down;
 
     const edge = [
       [0, 1],
@@ -2232,26 +2503,35 @@ function layout(
     if (kind === 'forest') {
       // Three or four trees, one to a quarter of the cell, jittered so some lean past its edge.
       const skip = r(2) < 0.45 ? -1 : Math.floor(r(3) * 4);
-      [
+      const trees = [
         [-1, -1],
         [1, -1],
         [-1, 1],
         [1, 1],
-      ].forEach(([qx, qz], i) => {
-        if (i === skip) return;
+      ].flatMap(([qx, qz], i) => {
+        if (i === skip) return [];
         const tx = x + qx! * 0.22 + (r(4 + i) - 0.5) * 0.36;
         const tz = y + qz! * 0.22 + (r(8 + i) - 0.5) * 0.36;
         const gy = land.ground(tx, tz);
-        if (land.inside(tx, tz) < 0.56 || gy < WATER_LEVEL + 0.03) return;
+        if (land.inside(tx, tz) < 0.56 || gy < WATER_LEVEL + 0.03) return [];
+        return [{ i, tx, tz, gy }];
+      });
+      // The cell's trees go down in turn, shared over the pieces it holds.
+      const gone = used ? trees.length : Math.floor((down * trees.length) / CUT.forest.pieces);
+      trees.forEach(({ i, tx, tz, gy }, n) => {
         const s = 0.8 + 0.35 * r(12 + i);
         const pine = r(16 + i) < 0.45;
         const lean = r(20 + i) < 0.25 ? 0.14 : 0.03;
         const way = r(24 + i) * 6.28;
+        const turn = r(28 + i) * 6.28;
         // A chopped tree is a stump until it grows back: a short trunk, no crown.
-        if (used) return put(stumps, tx, gy - 0.02, tz, r(28 + i) * 6.28, s * 1.2, s * 0.35);
-        put(pine ? pines : round, tx, gy - 0.02, tz, r(28 + i) * 6.28, s, s, lean, way);
+        if (n < gone) return put(stumps, tx, gy - 0.02, tz, turn, s * 1.2, s * 0.35);
+        put(pine ? pines : round, tx, gy - 0.02, tz, turn, s, s, lean, way);
         const hue = pine ? C.pine : C.crowns[Math.floor(r(32 + i) * C.crowns.length)]!;
-        (pine ? pines : round).colors.push(new Color(hue).multiplyScalar(0.94 + 0.12 * r(36 + i)));
+        const color = new Color(hue).multiplyScalar(0.94 + 0.12 * r(36 + i));
+        (pine ? pines : round).colors.push(color);
+        if (n === gone)
+          standing.set(`${x},${y}`, { x: tx, y: gy - 0.02, z: tz, s, turn, pine, color });
       });
     } else if (kind === 'rock' && !built.has(`${x},${y}`)) {
       // A vein shows as a boulder stained copper or rust (step 4, machines).
@@ -2302,5 +2582,5 @@ function layout(
   // Every batch gets instance colours so all share one material setup; props stay as painted.
   for (const b of all) while (b.colors.length < b.matrices.length) b.colors.push(plain);
   const radius = Math.max(...tiles.map((t) => Math.hypot(t.x - center.x, t.y - center.z))) + 1.5;
-  return { batches: all.filter((b) => b.matrices.length > 0), center, radius };
+  return { batches: all.filter((b) => b.matrices.length > 0), center, radius, standing };
 }

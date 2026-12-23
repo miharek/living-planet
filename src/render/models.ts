@@ -1349,6 +1349,36 @@ export const helper = (shirt: string = P.shirt) => {
 };
 
 /**
+ * A tool in the explorer's hand, hanging from the shoulder as the arm does, so both swing as one:
+ * the haft runs on past the hand, and the edge leads the swing.
+ */
+export function tool(kind: 'axe' | 'pick') {
+  const haft = paint(
+    new CylinderGeometry(0.0045, 0.0055, 0.125, 6).translate(0, -0.115, 0),
+    P.plank,
+  );
+  if (kind === 'axe')
+    return merge(
+      haft,
+      paint(new BoxGeometry(0.012, 0.034, 0.022).translate(0, -0.162, -0.006), P.rockShade),
+      paint(new BoxGeometry(0.005, 0.05, 0.026).translate(0, -0.162, -0.028), P.stone[0]),
+    );
+  const arm = (side: number) =>
+    paint(
+      new ConeGeometry(0.0085, 0.066, 5)
+        .rotateX((side * Math.PI) / 2)
+        .rotateX(side * 0.28)
+        .translate(0, -0.163, side * 0.034),
+      P.rockShade,
+    );
+  return merge(haft, arm(-1), arm(1));
+}
+
+/** A bit of what was cut, a unit long along x and white for its colour: a log, a lump, a chip. */
+export const bit = () =>
+  paint(new CylinderGeometry(0.5, 0.5, 1, 7).rotateZ(Math.PI / 2), '#ffffff');
+
+/**
  * The player's explorer, 0.21 tall and facing +z, in parts so it can walk: `body` holds the
  * torso, head, hat and pack; each limb hangs from its joint at the origin, to be swung.
  */
@@ -1477,6 +1507,20 @@ export const boat = () =>
         '#D9B98A',
       ),
     ),
+  );
+
+/** The raft: six logs side by side under two crosspieces, facing +z (run 5). */
+export const raft = () =>
+  merge(
+    ...[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((i) =>
+      paint(
+        new CylinderGeometry(0.02, 0.02, 0.3 + 0.02 * (Math.abs(i * 7) % 2), 8)
+          .rotateX(Math.PI / 2)
+          .translate(i * 0.04, -0.005, 0),
+        P.trunk,
+      ),
+    ),
+    ...[-1, 1].map((side) => box(0.25, 0.012, 0.022, 0, 0.012, side * 0.09, P.plank)),
   );
 
 /** The ship: a long dark hull with a pointed bow at +z, a mast and a square sail (run 1). */

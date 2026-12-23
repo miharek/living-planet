@@ -411,6 +411,15 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     at: null,
     known: true,
   },
+  // Run 5: over the water by hand, long before a shipyard.
+  raft: {
+    name: 'Raft',
+    does: 'Logs lashed side by side: slower than walking, but it floats. Make it at the edge of shallow water.',
+    makes: { tool: 'raft' },
+    parts: [],
+    at: null,
+    known: true,
+  },
 };
 
 /** What a find may hold besides its stores: a part, or a recipe. */
@@ -666,11 +675,18 @@ export function toolFactor(state: State, kind: string): number {
  * one out on the open sea, not a lake or a river (run 1, the seas).
  * shortcut: none would leave a boat on land beside you; a shipyard always has water by it.
  */
-function afloatBy(state: State, place: Place, sea = false): { x: number; y: number } | null {
-  const cells = state.buildings
-    .filter((b) => b.type === place && Math.hypot(b.x - state.me.x, b.y - state.me.y) <= BENCH_NEAR)
-    .flatMap((b) => AROUND.map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })))
-    .filter((c) => shallowAt(state, c.x, c.y) && (!sea || openSea(state, c.x, c.y)));
+function afloatBy(state: State, place: Place | null, sea = false): { x: number; y: number } | null {
+  // Made by hand, a raft goes on any shallow water in reach.
+  const by = place
+    ? state.buildings
+        .filter(
+          (b) => b.type === place && Math.hypot(b.x - state.me.x, b.y - state.me.y) <= BENCH_NEAR,
+        )
+        .flatMap((b) => AROUND.map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })))
+    : disc(Math.round(state.me.x), Math.round(state.me.y), Math.ceil(VIEW.reach))
+        .map(([x, y]) => ({ x, y }))
+        .filter((c) => Math.hypot(c.x - state.me.x, c.y - state.me.y) <= VIEW.reach);
+  const cells = by.filter((c) => shallowAt(state, c.x, c.y) && (!sea || openSea(state, c.x, c.y)));
   const d = (c: { x: number; y: number }) => Math.hypot(c.x - state.me.x, c.y - state.me.y);
   return cells.sort((a, b) => d(a) - d(b))[0] ?? null;
 }
@@ -734,6 +750,8 @@ export function missing(state: State, id: RecipeId): string[] {
   if (r.at && !near(state, r.at)) out.push(`A ${r.at} close by`);
   else if (r.at && seagoing(id) && !afloatBy(state, r.at, true))
     out.push(`A ${r.at} on the open sea close by`);
+  else if (!r.at && 'tool' in r.makes && r.makes.tool in VEHICLES && !afloatBy(state, null))
+    out.push('Shallow water within reach');
   if ('building' in r.makes && !craftSpot(state, r.makes.building))
     out.push(
       BUILDINGS[r.makes.building].onVein
@@ -776,7 +794,7 @@ export function craft(state: State, id: RecipeId, x = 0, y = 0): State {
     if (!(r.makes.tool in VEHICLES)) return made;
     const me = { x: state.me.x, y: state.me.y };
     const at = VEHICLES[r.makes.tool as VehicleId].on
-      ? (afloatBy(state, r.at!, seagoing(id)) ?? me)
+      ? (afloatBy(state, r.at, seagoing(id)) ?? me)
       : me;
     return { ...made, vehicles: { ...state.vehicles, [r.makes.tool]: at } };
   }

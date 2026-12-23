@@ -4,6 +4,7 @@ import { PLANET } from '../balance';
 import { chunksAround } from './planet';
 import { findStart, type Land } from './world';
 import type { WishId } from './wishes';
+import type { Crossing } from './cross';
 
 /**
  * Every resource, in the order the bar shows them. A material is added here alone: empty
@@ -142,6 +143,15 @@ export interface State extends Land {
   cleared: string[];
   /** Cells gathered by hand, as "x,y", and the game time each was spent, oldest first. */
   spent: [cell: string, at: number][];
+  /**
+   * Cells cut by hand part of the way (cut.ts), as "x,y", or "depth:x,y" below: pieces down, and
+   * blows struck at the next. Oldest first.
+   */
+  cut: Record<string, { down: number; blows: number }>;
+  /** What was cut and still lies on the ground, oldest first. */
+  drops: Drop[];
+  /** Water the explorer can walk over, by cell "x,y": what lies there (cross.ts). */
+  crossings: Record<string, Crossing>;
   /** The year (0 is the first) of the latest winter the food ran out in; absent if never. */
   hungryWinter?: number;
   /** Knowledge taught and not yet put into a study (docs/EVOLVE.md, E2). */
@@ -196,6 +206,16 @@ export interface State extends Land {
   homeSince: number;
   /** Stores taken at night by a wronged town, newest last, at most WATCH.kept. */
   pilfers: Pilfer[];
+}
+
+/** Something cut that lies on the ground until the explorer walks over it. */
+export interface Drop {
+  x: number;
+  y: number;
+  res: Resource;
+  n: number;
+  /** How deep it lies; absent on the surface. */
+  depth?: number;
 }
 
 /** A wish that came true: whose, which (wishes.ts, WISHES), on which day and where. */
@@ -275,6 +295,9 @@ export function newWorld(seed: number): State {
     cleared: [],
     dug: [],
     spent: [],
+    cut: {},
+    drops: [],
+    crossings: {},
     knowledge: 0,
     studying: null,
     progress: {},

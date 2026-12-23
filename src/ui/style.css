@@ -62,19 +62,6 @@ body {
   pointer-events: auto;
 }
 
-.title-card {
-  padding: 8px 14px;
-  display: flex;
-  flex-direction: column;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.title-card strong {
-  font-size: 15px;
-  color: var(--ink);
-}
-
 @media (min-width: 720px) {
   .top {
     top: 16px;
@@ -367,7 +354,7 @@ button:disabled {
 
 .toasts {
   position: fixed;
-  top: calc(152px + env(safe-area-inset-top));
+  top: calc(124px + env(safe-area-inset-top));
   left: 8px;
   right: 8px;
   display: flex;
@@ -441,99 +428,6 @@ button:disabled {
   * {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-.title-card {
-  border: 0;
-  text-align: left;
-  align-items: flex-start;
-  min-height: 44px;
-}
-
-.title-card .age {
-  font-size: 12px;
-}
-
-.resource-bar {
-  order: -1;
-  align-self: stretch;
-  border: 0;
-  margin: 0;
-  padding: 8px 6px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  color: var(--ink);
-}
-
-.resource-bar .cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.resource-bar .label {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.resource-bar .label .icon {
-  width: 12px;
-  height: 12px;
-}
-
-.resource-bar .label,
-.resource-bar .rate {
-  font-size: 11px;
-  color: var(--ink-2);
-}
-
-.resource-bar .amount {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.resource-bar small {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-2);
-}
-
-.resource-bar .is-full small,
-.resource-bar .rate.is-falling {
-  color: #9a6a12;
-  font-weight: 600;
-}
-
-/* A wide screen keeps the card under the bar too: side by side, a long bar ran over the card's
-   sign and its button (end-of-run review). */
-@media (min-width: 720px) {
-  .resource-bar {
-    align-self: center;
-    padding: 8px 12px;
-    /* A wide screen has room: every cell on one row, materials after helpers. */
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 96px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .resource-bar {
-    grid-auto-columns: 112px;
-  }
-
-  .resource-bar .label,
-  .resource-bar .rate,
-  .resource-bar small {
-    font-size: 13px;
-  }
-
-  .resource-bar .amount {
-    font-size: 20px;
   }
 }
 
@@ -884,7 +778,7 @@ button {
 .book {
   position: fixed;
   right: 16px;
-  bottom: calc(92px + env(safe-area-inset-bottom));
+  bottom: calc(108px + env(safe-area-inset-bottom));
   min-height: 44px;
   padding: 0 18px;
   border: none;
@@ -917,61 +811,13 @@ button {
   color: var(--ink);
 }
 
-/* The explorer's warmth and fullness on the title card (step 3, the night). */
-.title-card .body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-}
-
-.title-card .feel {
-  position: relative;
-  min-width: 64px;
-  padding-bottom: 5px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-
-.title-card .feel i {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  border-radius: 2px;
-}
-
-/* The empty track, so a bar run out still shows. */
-.title-card .feel::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  border-radius: 2px;
-  background: currentColor;
-  opacity: 0.15;
-}
-
-.title-card .feel .is-warm {
-  background: #c8702a;
-}
-
-.title-card .feel .is-full {
-  background: #6b8f5e;
-}
-
-.title-card .body .hungry {
-  flex-basis: 100%;
-}
-
 /* Eat, Ride, the van's and the road's buttons and Visit, stacked up from above the one button;
    on a short screen they wrap into a second column to the left. The left is the thumb stick's. */
 .side {
   position: fixed;
   right: 16px;
   left: 16px;
-  bottom: calc(148px + env(safe-area-inset-bottom));
+  bottom: calc(164px + env(safe-area-inset-bottom));
   top: calc(96px + env(safe-area-inset-top));
   display: flex;
   flex-direction: column-reverse;
@@ -991,19 +837,113 @@ button {
   color: var(--ink);
 }
 
-/* The compass on the title card: N turns with the view (end-of-run review). */
+/* What the player carries and how they are: drawn on the world, not on a card over it
+   (the owner, 22 December 2026). */
+.resource-bar,
+.title-card {
+  border: 0;
+  margin: 0;
+  color: #fff;
+  background: rgb(16 26 32 / 0.62);
+  border-radius: 14px;
+  text-align: left;
+}
+
+.resource-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 6px 12px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.resource-bar .cell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.resource-bar .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.resource-bar .is-full .amount {
+  color: #ffd27a;
+}
+
 .title-card {
   position: relative;
-  padding-right: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 52px;
+  max-width: min(320px, 100%);
+  padding: 8px 14px 8px 54px;
+  font-size: 13px;
 }
+
+.title-card .body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.title-card .feel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.title-card .meter {
+  width: 56px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.25);
+}
+
+.title-card .meter i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.title-card .is-warm {
+  background: #f0924a;
+}
+
+.title-card .is-fed {
+  background: #8fc77c;
+}
+
+.title-card .hungry,
+.title-card .study.is-idle {
+  flex-basis: 100%;
+  color: #ffd27a;
+  font-weight: 600;
+}
+
+.title-card .sign {
+  font-style: italic;
+}
+
+/* The compass: N turns with the view (end-of-run review). */
 .compass {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  top: 9px;
+  left: 11px;
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 1.5px solid var(--ink-2);
+  border: 1.5px solid rgb(255 255 255 / 0.75);
   transform: rotate(var(--north, 0rad));
 }
 .compass::before {
@@ -1013,7 +953,7 @@ button {
   top: 9px;
   margin-left: -4px;
   border: 4px solid transparent;
-  border-bottom: 11px solid #b3362c;
+  border-bottom: 11px solid #ff8b7c;
   border-top: 0;
 }
 .compass b {
@@ -1024,7 +964,23 @@ button {
   text-align: center;
   font-size: 10px;
   line-height: 1;
-  color: #b3362c;
+  color: #ff8b7c;
+}
+
+/* Held at a tree or a rock, the button sinks with each blow. */
+.do {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.do.is-blow {
+  min-height: 72px;
+  border-radius: 36px;
+  background: #ffcf6b;
+}
+.do.is-blow:active {
+  transform: scale(0.95);
 }
 
 .wish {

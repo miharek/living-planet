@@ -307,6 +307,16 @@ describe('save', () => {
     expect(() => fromSave(lost)).toThrow('This save could not be read');
   });
 
+  it('opens a version 22 world with nothing half cut, and keeps cuts and what lies about', () => {
+    expect(fromSave(sample(22)).state).toMatchObject({ cut: {}, drops: [] });
+    const { state } = fromSave(sample(23));
+    expect(state.cut).toEqual({ '2,-3': { down: 1, blows: 2 } });
+    expect(state.drops).toEqual([{ x: 1.5, y: -2.25, res: 'wood', n: 2 }]);
+    const odd = sample(23);
+    odd.drops[0].res = 'gold';
+    expect(() => fromSave(odd)).toThrow('This save could not be read');
+  });
+
   it('refuses a character with no place, or a map that is not chunks', () => {
     const save = sample(2);
     delete save.me.x;

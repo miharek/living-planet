@@ -5,9 +5,10 @@ import { chunksAround } from '../sim/planet';
 import { findStart } from '../sim/world';
 import { WISHES } from '../sim/wishes';
 import { RESOURCES, type State } from '../sim/state';
+import { CROSSINGS, type Crossing } from '../sim/cross';
 
 /** The save format version. Raising it needs a migration below and a sample in tests/sim/saves. */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 export type Save = State & { version: number; savedAt: number };
 
@@ -137,6 +138,8 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
   20: (old) => ({ ...old, version: 21 }),
   // Version 22 has wishes: nobody walks along yet, and nobody's wish has come true.
   21: (old) => ({ ...old, version: 22, companion: null, callings: {} }),
+  // Version 23 cuts by blows: nothing half cut, nothing on the ground or over the water.
+  22: (old) => ({ ...old, version: 23, cut: {}, drops: [], crossings: {} }),
 };
 
 /**
@@ -269,6 +272,21 @@ export function fromSave(raw: unknown): { state: State; savedAt: number } {
     s.spent.every(
       (e) => Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && isNum(e[1]),
     ) &&
+    isObj(s.cut) &&
+    Object.values(s.cut).every(
+      (c) => isObj(c) && [c.down, c.blows].every((n) => isInt(n) && (n as number) >= 0),
+    ) &&
+    Array.isArray(s.drops) &&
+    s.drops.every(
+      (d) =>
+        isObj(d) &&
+        isNum(d.x) &&
+        isNum(d.y) &&
+        some({ [d.res as string]: d.n }) &&
+        (d.depth === undefined || (isInt(d.depth) && (d.depth as number) >= 1)),
+    ) &&
+    isObj(s.crossings) &&
+    Object.values(s.crossings).every((c) => CROSSINGS.includes(c as Crossing)) &&
     (s.hungryWinter === undefined || (isInt(s.hungryWinter) && (s.hungryWinter as number) >= 0)) &&
     isNum(s.knowledge) &&
     (s.knowledge as number) >= 0 &&

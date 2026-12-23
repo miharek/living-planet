@@ -413,7 +413,9 @@ test('two fishing docks bring an insight, its toast and the stilt house', async 
     'Your people learned to build on water. New to build: stilt house.',
   );
   // Two docks are not yet enough to name an age: that takes a lean of 3.
-  await expect(page.locator('.title-card')).toContainText('The First Days');
+  await page.locator('.title-card').click();
+  await expect(page.getByRole('dialog')).toContainText('the First Days');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
   const land = revealed(state);
   const [wx, wy] = [...land]
@@ -491,7 +493,7 @@ test.describe('offline', () => {
     await context.setOffline(true);
     await page.reload();
     await page.waitForSelector('#scene canvas[data-frames]');
-    await expect(page.locator('.title-card')).toContainText('Mossford');
+    await expect(page.locator('.title-card')).toHaveAccessibleName(/^Mossford/);
   });
 });
 
@@ -807,7 +809,7 @@ test('a hut is upgraded to a cottage, and the build row says what is still to le
   await expect(sheet(page).getByRole('button', { name: /^Upgrade to house/ })).toBeVisible();
 });
 
-test('a school opens the research tab, and a study chosen there is named under the day', async ({
+test('a school opens the research tab, and a study chosen there ends the nudge', async ({
   page,
 }) => {
   // docs/EVOLVE.md, E2: a hut to staff it, and a school.
@@ -853,7 +855,7 @@ test('a school opens the research tab, and a study chosen there is named under t
   ).toBeVisible();
   expect((await current(page)).studying).toBe('carpentry');
   await panel.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByTestId('title-study')).toHaveText('Studying carpentry');
+  await expect(page.getByTestId('title-study')).toHaveCount(0);
 });
 
 test('bricks join the bar once a kiln stands, and not before', async ({ page }) => {
@@ -877,10 +879,15 @@ test('bricks join the bar once a kiln stands, and not before', async ({ page }) 
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
-  await expect(page.getByTestId('stock-bricks')).toContainText(/^Bricks0\/\d+\+\d+(\.\d)?\/min$/);
+  await expect(page.getByTestId('stock-bricks')).toHaveText(/^Bricks 0$/);
+  // What they hold and make a minute is in the ledger, which the bar opens.
+  await page.locator('.resource-bar').click();
+  await expect(page.locator('.ledger tr', { hasText: 'Bricks' })).toHaveText(
+    /^ ?Bricks0\d+\+\d+(\.\d)?$/,
+  );
 });
 
-test('a store that plans are taking from says so in the bar', async ({ page }) => {
+test('a store that plans are taking from says so in the ledger', async ({ page }) => {
   // A woodcutter at work, no wood in store, and a hut planned that takes all it cuts.
   const { state } = grow(1, ['hut', 'woodcutter']);
   const world: State = {
@@ -894,8 +901,10 @@ test('a store that plans are taking from says so in the bar', async ({ page }) =
   );
   await page.goto('/?still');
   await page.waitForSelector('#scene canvas[data-frames]');
-  await expect(page.getByTestId('stock-wood')).toContainText('into plans');
-  await expect(page.getByTestId('stock-food')).not.toContainText('into plans');
+  await page.locator('.resource-bar').click();
+  const plans = page.getByRole('dialog').locator('.plans li');
+  await expect(plans).toHaveCount(1);
+  await expect(plans).toContainText('Hut:');
 });
 
 test('no message anywhere says the player cannot afford something', async ({ page }) => {
@@ -913,9 +922,7 @@ test('no message anywhere says the player cannot afford something', async ({ pag
     expect(await why.evaluate((e) => getComputedStyle(e).color)).not.toBe('rgb(181, 72, 47)');
 });
 
-test('the resource bar shows the stores and helpers, and nothing else is a number', async ({
-  page,
-}) => {
+test('the bar shows only what there is, and nothing else is a number', async ({ page }) => {
   await open(page, 8, false);
   // A small town, a plan waiting, and the clock running for a while.
   const { moves } = grow(1, ['hut', 'woodcutter', 'dock', 'hut', 'quarry']);
@@ -926,15 +933,14 @@ test('the resource bar shows the stores and helpers, and nothing else is a numbe
   });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
-  // The owner wants it all at a glance: amount, cap and rate, and helpers at work.
-  await expect(page.getByTestId('stock-wood')).toHaveText(
-    /^Wood\d+\/\d+(\.\d)?k?(\+\d+(\.\d)?\/min|into plans)$/,
-  );
+  // The owner, 22 December 2026: counts, and no caps, rates or helpers over the world.
+  await expect(page.getByTestId('stock-wood')).toHaveText(/^Wood \d+(\.\d)?k?( full)?$/);
   const { used, total } = helpers(await current(page));
-  await expect(page.getByTestId('bar-helpers')).toHaveText(`${used}/${total}`);
   const text = await page.evaluate(() => {
     const bar = (document.querySelector('.resource-bar') as HTMLElement).innerText;
     return document.body.innerText.replace(bar, '');
   });
   expect(text.replace(/Day \d+/, '')).not.toMatch(/\d/);
+  await page.locator('.resource-bar').click();
+  await expect(page.getByTestId('helpers')).toHaveText(`${used}/${total}`);
 });
