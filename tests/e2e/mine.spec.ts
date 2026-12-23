@@ -37,7 +37,12 @@ test('below by a seam, a mine is set down from the book, and its sheet says what
   page,
 }) => {
   const facing = Math.atan2(seam[0] - from[0], seam[1] - from[1]);
-  await open(page, { ...base, me: { x: from[0], y: from[1], facing, depth: 1 } });
+  await open(page, {
+    ...base,
+    me: { x: from[0], y: from[1], facing, depth: 1 },
+    // What it is made of is carried down (run 5).
+    bag: { wood: 40, stone: 10, metal: 10 },
+  });
   await page.locator('button.book').click();
   await page.getByRole('button', { name: 'Set down a mine' }).click();
   expect((await world(page)).buildings.at(-1)).toEqual(mine);

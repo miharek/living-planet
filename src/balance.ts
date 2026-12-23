@@ -481,6 +481,19 @@ export const CUTTING = {
 };
 
 /**
+ * Smelting by hand (sim/smelt.ts): a melt's materials, the `seconds` it takes in the `gold` band
+ * of heat (0 to 1), what a press of the bellows adds, and what the heat loses a second.
+ */
+export const SMELT = {
+  uses: { ore: 2, wood: 1 },
+  makes: { metal: 1 },
+  seconds: 3,
+  gold: [0.55, 0.82],
+  pump: 0.13,
+  cools: 0.2,
+} as const;
+
+/**
  * What the explorer carries (sim/bag.ts): `places`, each a stack of one thing, and `cart` more
  * with a handcart. The stores are reached within `near` cells of home, a store building or one of `yards`.
  */

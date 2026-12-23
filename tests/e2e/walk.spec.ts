@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { GATHER, VIEW } from '../../src/balance';
+import { toSave } from '../../src/save/format';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, terrain } from '../../src/sim/world';
 
@@ -43,8 +44,21 @@ test('zooming out past the farthest view opens the globe, and zooming in closes 
 });
 
 test('a building close by brings the one button, which opens its sheet', async ({ page }) => {
-  // Stores full, so gathering by hand, which comes before a building, has nothing to offer.
-  await begin(page, '&wood=999&food=999');
+  // Stores and hands full, so gathering, which comes before a building, has nothing to offer.
+  const w = newWorld(1);
+  await page.addInitScript(
+    (save) => localStorage.setItem('living-planet.save', JSON.stringify(save)),
+    toSave(
+      {
+        ...w,
+        resources: { ...w.resources, wood: 999, food: 999, stone: 999 },
+        bag: { wood: 30, food: 30 },
+      },
+      Date.now(),
+    ),
+  );
+  await page.goto('/?hour=12');
+  await page.waitForSelector('#scene canvas[data-frames]');
   await expect(page.locator('button.do')).toHaveText(/storage is full$/);
   await expect(page.getByRole('button', { name: 'Look closer' })).toHaveCount(0);
   await page.evaluate(() =>

@@ -1305,3 +1305,19 @@ Cycle 1, decided along the way:
 - Caps, rates and helpers left the bar for the ledger. The tests that read them there now read
   them in the ledger; none was dropped.
 - Save version 23: `cut`, `drops` and `crossings`, empty in an older world.
+
+Cycles 2 and 3, the bag, the blanket and the furnace, decided along the way:
+
+- The owner liked the blanket and the circle, wants stacks, and "dtorage thst i can bring a llong
+  and other storage that is tixed". The circle waits: the blanket does its work on one screen.
+- Gathering by a camp goes on the pile at once, or home would be nothing but putting down.
+- A yard is a camp. Without that a ship on a far coast could never be built: 80 wood and 20 metal
+  are more than six places hold. A workbench is not one, or a camp would cost next to nothing.
+- Full hands do not stop a bridge, as it gives nothing to carry.
+- The blanket asks for the kinds of thing, not how many, so trying is quick; what is short is said.
+- Prices in a neighbouring town still come from the stores wherever the explorer is.
+- A furnace linked to the stores still runs on its own, as older worlds count on it. By hand is
+  many times faster, uses half the wood, and works anywhere.
+- Tests that made things far from camp now carry what they use; those that counted a gather in the
+  stores count what is carried too. None was dropped.
+- Save version 24: `bag`, empty in an older world.

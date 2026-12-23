@@ -5,10 +5,12 @@ import type { importText } from '../save/transfer';
 import type { Action } from '../sim/actions';
 import type { AwayReport } from '../sim/explore';
 import { atCamp, stacks } from '../sim/bag';
+import { byFurnace } from '../sim/smelt';
 import type { Age } from '../sim/lean';
 import type { State } from '../sim/state';
 import { AwayModal } from './AwayModal';
 import { Blanket } from './Blanket';
+import { Furnace } from './Furnace';
 import { Intro } from './Intro';
 import { Modal } from './Modal';
 import { PersonCard } from './PersonCard';
@@ -64,7 +66,9 @@ interface Props {
 }
 
 /** The world panel, open on one of its tabs, or closed. */
-const panel = signal<'world' | 'ledger' | 'research' | 'book' | 'pack' | 'town' | null>(null);
+const panel = signal<'world' | 'ledger' | 'research' | 'book' | 'pack' | 'furnace' | 'town' | null>(
+  null,
+);
 
 /** Everything on top of the scene. One modal at a time: intro, then away report, then panel. */
 
@@ -124,6 +128,12 @@ export function Game(props: Props) {
     modal = (
       <Modal title="Recipe book" action="Close" close={() => (panel.value = null)}>
         <RecipeBook state={state.value} act={act} />
+      </Modal>
+    );
+  else if (panel.value === 'furnace')
+    modal = (
+      <Modal title="The furnace" action="Done" close={() => (panel.value = null)}>
+        <Furnace state={state.value} act={act} />
       </Modal>
     );
   else if (panel.value === 'pack')
@@ -255,6 +265,11 @@ export function Game(props: Props) {
           {atCamp(state.value) && stacks(state.value.bag).length > 0 && (
             <button class="stow card" onClick={() => act({ type: 'stow' })}>
               Put it all down
+            </button>
+          )}
+          {byFurnace(state.value) && (
+            <button class="smelt card" onClick={() => (panel.value = 'furnace')}>
+              Work the furnace
             </button>
           )}
           {props.step.value && (

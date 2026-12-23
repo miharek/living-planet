@@ -21,6 +21,8 @@ function onShore(): State {
     ...base,
     me: { x, y, facing: 0 },
     resources: { ...base.resources, wood: 200, stone: 50 },
+    // Enough on them for the shipyard, which is then a camp: the boat's wood comes from there.
+    bag: { wood: 40, stone: 12 },
     pack: ['hull-planks', 'oars', 'rudder'],
   };
 }

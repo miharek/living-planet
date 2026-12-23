@@ -511,6 +511,24 @@ and picking go into the town's stores at once. Trees, rocks and veins are cut:
 - Hand gathering starts the town; a sawmill makes more wood a minute than every
   tree in reach can give, so buildings carry the economy later.
 
+### 13f. The bag, the camp, the blanket and the furnace (run 5, docs/DECISIONS.md)
+
+- The explorer carries six places (`BAG`), each a stack of 10 of one thing, and
+  four more with a handcart. What is gathered goes into the bag; within 4 cells of a
+  camp it goes on the pile there first. What fits nowhere stays on the ground.
+- A camp is home, a store building, a workshop, a garage or a shipyard. Only there
+  can the stores be used. Making and stepping stones take from the bag first. Plans
+  and buildings take from the stores, as before. A meal comes from the bag if it can.
+- The bar shows the stores at camp ("Camp") and what is carried elsewhere ("On you").
+- "Pack" opens the blanket: what is carried, the pile if at camp, and a middle. Things
+  dragged onto each other, or tapped, go into the middle, which shows every known recipe
+  made of exactly those kinds, the ones that can be made now first, and says if something
+  more would make another. A drag between bag and pile moves a stack. "Put it all
+  down" does what it says.
+- "Work the furnace", beside one: each press of the bellows raises the heat, which falls
+  on its own. Held in the gold for 3 seconds, 2 ore and 1 wood become 1 metal
+  (`SMELT`). Outside it nothing melts and nothing is lost. It needs no store near.
+
 ### 13b. Crafting and recipes (step 2, docs/DECISIONS.md)
 
 Recipes are a data table (`src/sim/recipes.ts`, materials in `RECIPE_NUMBERS`).

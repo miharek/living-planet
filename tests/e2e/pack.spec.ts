@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SMELT } from '../../src/balance';
 import { toSave } from '../../src/save/format';
 import { newWorld, type State } from '../../src/sim/state';
 import { disc, natural } from '../../src/sim/world';
@@ -52,6 +53,24 @@ test('far from camp, two things pushed together become an axe', async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   for (const b of await page.locator('.blanket button').all())
     expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+test('the furnace melts ore while the heat is held in the gold', async ({ page }) => {
+  await open(page, {
+    me: { x: ax, y: ay, facing: 0 },
+    buildings: [{ type: 'furnace', x: ax + 1, y: ay }],
+    bag: { ore: 4, wood: 3 },
+  });
+  await page.getByRole('button', { name: 'Work the furnace' }).click();
+  const heat = async () => Number(await page.getByTestId('furnace').getAttribute('data-heat'));
+  const pump = page.getByRole('button', { name: 'Pump' });
+  const metal = async () => (await world(page)).bag.metal ?? 0;
+  for (let i = 0; i < 200 && !(await metal()); i++) {
+    if ((await heat()) < SMELT.gold[0] + 0.06) await pump.dispatchEvent('pointerdown');
+    else await page.waitForTimeout(40);
+    if (i === 25) await shot(page, 'furnace');
+  }
+  expect(await metal()).toBe(SMELT.makes.metal);
 });
 
 test('at camp, things are dragged from the bag to the pile and back', async ({ page }) => {

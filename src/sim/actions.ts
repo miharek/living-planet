@@ -51,6 +51,7 @@ import { clock } from './time';
 import { cannotStrike, collect, cutAt, strike } from './cut';
 import { cannotDrop, crossed, dropStones } from './cross';
 import { cannotStow, carry, stow } from './bag';
+import { cannotSmelt, smelt } from './smelt';
 import { studyable } from './research';
 import { cannotCraft, craft, takeLoot, type Loot, type RecipeId } from './recipes';
 import {
@@ -132,6 +133,8 @@ export type Action =
   /** Puts one thing, or all of them, down at camp, or takes up a stack from it (bag.ts). */
   | { type: 'stow'; res?: Resource }
   | { type: 'carry'; res: Resource }
+  /** Pours a melt of metal at the furnace close by (smelt.ts). */
+  | { type: 'smelt' }
   /** Goes down into the cave at a mouth in reach, or up out of it (run 3, caves). */
   | { type: 'go-in' }
   | { type: 'go-out' }
@@ -265,6 +268,10 @@ function move(state: State, action: Action): Result {
     case 'carry': {
       const why = cannotStow(state, action.res, true);
       return why ? fail(why) : { ok: true, state: carry(state, action.res) };
+    }
+    case 'smelt': {
+      const why = cannotSmelt(state);
+      return why ? fail(why) : { ok: true, state: smelt(state) };
     }
     case 'part':
       return state.companion
