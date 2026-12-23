@@ -849,3 +849,4 @@ One line for each shipped step or cycle, newest last, in this form:
 - [shipped] 2026-12-23 · Run 5 by hand, cycle 3 · set down a furnace, carry ore and wood to it, tap Work the furnace and hold the heat in the gold · c82c8de
 - [shipped] 2026-12-23 · Run 5 by hand, cycle 4 · tap a tree across the water and watch the way round, tap the ground to walk there · a7554f8
 - [shipped] 2026-12-23 · Run 5 by hand, cycle 5 · open Pack, choose Build, pick the hut, then tap where it goes · a7554f8
+- [shipped] 2026-12-23 · Run 5 by hand, cycle 6 · point the mouse at a tree and click it, then close the game and come back: nothing has moved · 0f25010
